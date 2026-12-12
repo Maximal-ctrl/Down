@@ -10,7 +10,27 @@
 
 ## Design
 
-Oldschool-Eisen statt Glas und Natur: warmes Eisen-Schwarz am Abend, Gym-Plakat-Papier am Tag (automatisch nach Uhrzeit oder fest). Messing als Standard-Akzent, Ochsenblut-Rot als Signal, kantige Karten, Körnung und Vignette. Überschriften in Anton und Oswald (beide unter SIL Open Font License, liegen in `fonts/`).
+Oldschool-Eisen mit Natur: Berge, Tannenwald, Sonne und Mond in Gold- und Eisentönen. Der Himmel folgt der Uhrzeit (Morgen, Tag, Abend, Nacht), tagsüber hell wie Gym-Plakat-Papier, abends dunkel. Messing ist der Standard-Akzent, Ochsenblut-Rot das Signal. Überschriften in Anton und Oswald (SIL Open Font License, in `fonts/`).
+
+## Neu in 4.1
+
+- **Natur-Hintergrund in Gold** – Landschaft und Tag-Nacht-Himmel sind zurück, passend zum Messing-Look.
+- **Konto mit E-Mail & Passwort** – Daten liegen im Konto und auf allen Geräten. Down bleibt offline voll nutzbar; Änderungen werden beim nächsten Online-Moment hochgeladen und per Drei-Wege-Abgleich zusammengeführt (Löschungen bleiben gelöscht, nichts wird doppelt).
+- **Freunde per Code** – mit Konto einfach den Freundescode eingeben. Rangliste, Stand und Posts kommen automatisch. Links ohne Konto funktionieren weiter.
+- **Foto-Posts nach dem Training** – Foto aufnehmen oder hochladen, kurzer Text dazu. Erscheint im Kalender als Tagebuch und, mit Konto, im Feed deiner Freunde. Fotos werden verkleinert und offline zwischengespeichert.
+- **Muskel-Zuordnung geprüft** – Grundübungen gegen gängige Kinesiologie-Quellen abgeglichen (z. B. Kreuzheben, Kniebeugen, Ausfallschritte, Face Pulls, aufrechtes Rudern, Swings, Carries).
+
+## Konten einrichten (einmalig, kostenlos)
+
+Down nutzt [Supabase](https://supabase.com) als Server – im kostenlosen Tarif reicht das für viele Nutzer.
+
+1. Auf supabase.com ein Projekt anlegen.
+2. Im Dashboard **SQL Editor** öffnen, den Inhalt von `supabase/schema.sql` einfügen und ausführen. Das legt Tabellen, Zugriffsschutz (jeder sieht nur Eigenes und das seiner Freunde) und den privaten Foto-Speicher an.
+3. Unter **Project Settings → API** die *Project URL* und den *anon public key* kopieren und in `js/config.js` eintragen.
+4. Unter **Authentication → URL Configuration** die Adresse deiner Down-Seite als *Site URL* eintragen (für Bestätigungs-Mails). Wer ohne Bestätigungs-Mail starten will, schaltet unter **Authentication → Providers → Email** „Confirm email“ aus.
+5. Committen und veröffentlichen – fertig.
+
+Ohne Eintrag in `js/config.js` läuft Down wie bisher rein lokal.
 
 ## Neu in 4.0
 

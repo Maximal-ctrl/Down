@@ -4,6 +4,9 @@ import { getExercise } from './exercises.js';
 import { sortedWorkouts, workoutStats, weekCounts, weekStart, streak, records } from './stats.js';
 import { esc, icon, fmt, fmtVol, relDay, dayDiff, toast, openSheet, confirmDialog, promptDialog } from './util.js';
 import { go, refresh } from './nav.js';
+import { cloudReady, isLoggedIn, rpc } from './cloud.js';
+import { cloud, syncNow, statusText } from './sync.js';
+import { postCard, showPhotos } from './posts.js';
 
 const LIFTS = [['bench-bb', 'Bankdrücken'], ['squat', 'Kniebeuge'], ['deadlift', 'Kreuzheben'], ['ohp', 'Schulterdrücken']];
 const LB = 2.20462;
@@ -76,54 +79,101 @@ async function shareMine(text = 'Mein Trainingsstand in Down. Tipp den Link, um 
 }
 
 /* ---------- Ansicht ---------- */
+/** Alle Freunde: per Konto (Server) und per Link (lokal), ohne Doppelte */
+function allFriends() {
+  const out = [];
+  const seen = new Set();
+  if (isLoggedIn()) {
+    for (const f of cloud.friends || []) {
+      if (!f.snapshot) continue;
+      out.push({ id: f.id, name: f.name || f.snapshot.n, d: f.snapshot, cloud: true });
+      seen.add(f.snapshot.i);
+    }
+  }
+  for (const f of state.friends) if (!seen.has(f.id)) out.push({ id: f.id, name: f.name, d: f.data, cloud: false });
+  return out;
+}
+
 function rows() {
   const me = mySnapshot();
-  const list = [{ me: true, id: me.i, name: me.n, d: me }, ...state.friends.map((f) => ({ id: f.id, name: f.name, d: f.data }))];
+  const list = [{ me: true, id: me.i, name: me.n, d: me }, ...allFriends()];
   return list.map((r) => ({ ...r, wk: thisWeek(r.d) })).sort((a, b) => b.wk - a.wk || b.d.s - a.d.s || b.d.m - a.d.m);
 }
 
 function feed() {
   const items = [];
-  for (const f of state.friends) {
-    const d = f.data;
+  for (const f of allFriends()) {
+    const d = f.d;
     for (const [, name, label, value, ts] of d.p || []) items.push({ ts, f, html: `<b>${esc(f.name)}</b> hat einen Rekord gebrochen<small>${esc(name)} · ${esc(label)}</small><span class="accent">${esc(value)}</span>` });
-    if (d.lw) items.push({ ts: d.lw[1], f, html: `<b>${esc(f.name)}</b> hat trainiert<small>${esc(d.lw[0])}${d.lw[2] ? ` · ${d.lw[2]} min` : ''}</small>` });
+    if (d.lw && !f.cloud) items.push({ ts: d.lw[1], f, html: `<b>${esc(f.name)}</b> hat trainiert<small>${esc(d.lw[0])}${d.lw[2] ? ` · ${d.lw[2]} min` : ''}</small>` });
   }
   return items.filter((x) => dayDiff(x.ts) <= 21).sort((a, b) => b.ts - a.ts).slice(0, 12);
+}
+
+function cloudPosts() {
+  if (!isLoggedIn()) return '';
+  const ps = (cloud.feed || []).slice(0, 30);
+  if (!ps.length) return '';
+  return `<h2 class="sec">Posts</h2>${ps.map((p) => postCard({ id: p.id, photo: !!p.photo, text: p.text, stats: p.stats }, { name: p.name, key: 'f:' + p.id, own: false, ts: Date.parse(p.created_at) })).join('')}`;
 }
 
 export const friendsView = {
   render() {
     const lb = rows();
     const fd = feed();
-    const n = state.friends.length;
+    const n = lb.length - 1;
+    const acc = cloudReady() && isLoggedIn();
+    const head = acc
+      ? `<section class="card fr-me"><div><small>Dein Freundescode</small><b class="fr-code">${esc(cloud.me?.code || '········')}</b><small>${esc(statusText())}</small></div>
+          <button class="icon-btn" data-act="copy-code" aria-label="Code kopieren">${icon('copy')}</button></section>
+        <div class="row2 tight" style="margin-bottom:12px">
+          <button class="btn btn-primary" data-act="add-code">${icon('plus')} Freund hinzufügen</button>
+          <button class="btn btn-soft" data-act="share-code">${icon('share')} Code teilen</button>
+        </div>`
+      : `<section class="card fr-me"><div><b>Dein Stand als Link</b><small>${cloudReady() ? 'Mit Konto geht es einfacher: Code eingeben, fertig – Posts und Stand kommen automatisch.' : 'Schick ihn Freunden – sie sehen deinen Stand, du ihren, sobald sie ihren zurückschicken.'}</small></div></section>
+        ${cloudReady() ? `<button class="btn btn-primary wide" data-act="login" style="margin-bottom:10px">${icon('user')} Anmelden / Konto erstellen</button>` : ''}
+        <div class="row2 tight" style="margin-bottom:12px">
+          <button class="btn ${cloudReady() ? 'btn-soft' : 'btn-primary'}" data-act="share">${icon('share')} Teilen</button>
+          <button class="btn btn-soft" data-act="paste">${icon('plus')} Code einfügen</button>
+        </div>`;
     return `<h1 class="title">Freunde</h1>
-    <section class="card fr-me">
-      <div><b>Dein Code</b><small>Schick ihn Freunden – sie sehen deinen Stand, du ihren, sobald sie ihren zurückschicken.</small></div>
-    </section>
-    <div class="row2 tight" style="margin-bottom:12px">
-      <button class="btn btn-primary" data-act="share">${icon('share')} Teilen</button>
-      <button class="btn btn-soft" data-act="paste">${icon('plus')} Code einfügen</button>
-    </div>
-
+    ${head}
     <h2 class="sec">Rangliste · Woche</h2>
     <div class="list">${lb.map((r, i) => `<button class="lb-row ${r.me ? 'me' : ''}" ${r.me ? '' : `data-act="friend" data-id="${esc(r.id)}"`}>
       <i class="rk">${i + 1}</i><span class="avatar">${initial(r.name)}</span>
       <span><b>${esc(r.name)}${r.me ? ' (du)' : ''}</b><small>${r.d.s ? `${r.d.s} Wo. Serie · ` : ''}${r.me ? 'jetzt' : 'Stand ' + relDay(r.d.t).toLowerCase()}</small></span>
       <b>${r.wk}<small>/${r.d.g || 3}</small></b></button>`).join('')}</div>
-    ${n ? '' : `<div class="empty small">${icon('user')}<p>Noch keine Freunde. Teile deinen Code – wer seinen zurückschickt, landet hier in der Rangliste.</p></div>`}
+    ${n ? '' : `<div class="empty small">${icon('user')}<p>Noch keine Freunde. ${acc ? 'Gib den Code eines Freundes ein oder teile deinen.' : 'Teile deinen Code – wer seinen zurückschickt, landet hier.'}</p></div>`}
 
-    ${fd.length ? `<h2 class="sec">Aktivität</h2><div class="list">${fd.map((x) => `<button class="feed-item" data-act="friend" data-id="${esc(x.f.id)}"><span class="avatar">${initial(x.f.name)}</span><div>${x.html}<small>${relDay(x.ts)}</small></div></button>`).join('')}</div>` : ''}
+    ${cloudPosts()}
 
-    <p class="fine center" style="margin-top:22px">Kein Konto, kein Server. Stände kommen nur über geteilte Links.</p>`;
+    ${fd.length ? `<h2 class="sec">Rekorde</h2><div class="list">${fd.map((x) => `<button class="feed-item" data-act="friend" data-id="${esc(x.f.id)}"><span class="avatar">${initial(x.f.name)}</span><div>${x.html}<small>${relDay(x.ts)}</small></div></button>`).join('')}</div>` : ''}
+
+    <p class="fine center" style="margin-top:22px">${acc ? 'Offline? Kein Problem – Down zeigt den letzten Stand und lädt nach, sobald du online bist.' : 'Ohne Konto: Stände kommen nur über geteilte Links.'}</p>`;
   },
   mount(root, code) {
-    if (code) {
-      setTimeout(() => { addFriend(code); go('/friends', true); }, 0);
-    }
+    showPhotos(root);
+    this._h = () => refresh();
+    window.addEventListener('down:cloud', this._h);
+    if (code) setTimeout(() => { addFriend(code); go('/friends', true); }, 0);
   },
+  unmount() { window.removeEventListener('down:cloud', this._h); },
   actions: {
     share: () => shareMine(),
+    login: async () => { const { authSheet } = await import('./views.js'); authSheet(); },
+    'copy-code': async () => { try { await navigator.clipboard.writeText(cloud.me?.code || ''); toast('Code kopiert'); } catch { toast(cloud.me?.code || ''); } },
+    'share-code': async () => {
+      const text = `Trainier mit mir in Down. Mein Freundescode: ${cloud.me?.code}`;
+      if (navigator.share) { try { await navigator.share({ title: 'Down', text, url: location.origin + location.pathname }); return; } catch (e) { if (e.name === 'AbortError') return; } }
+      try { await navigator.clipboard.writeText(text); toast('Text kopiert'); } catch { toast(text); }
+    },
+    'add-code': async () => {
+      const code = await promptDialog('Freundescode eingeben', { placeholder: 'z. B. 7F3K9Q2A', ok: 'Hinzufügen' });
+      if (!code) return;
+      if (!navigator.onLine) return toast('Freunde hinzufügen geht nur online');
+      try { const f = await rpc('add_friend', { friend_code: code.trim() }); toast(`${f.name || 'Freund'} ist jetzt dabei`); await syncNow(); refresh(); }
+      catch (e) { toast(e.message); }
+    },
     paste: async () => {
       let v = '';
       try { v = (await navigator.clipboard?.readText?.()) || ''; } catch { v = ''; }
@@ -136,9 +186,9 @@ export const friendsView = {
 };
 
 function friendSheet(id) {
-  const f = state.friends.find((x) => x.id === id);
+  const f = allFriends().find((x) => x.id === id);
   if (!f) return;
-  const d = f.data, me = mySnapshot(), u = state.settings.unit;
+  const d = f.d, me = mySnapshot(), u = state.settings.unit;
   const cmp = (label, a, b, fmtFn = (x) => fmt(x, 0)) => `<b class="${a > b ? 'win' : ''}">${fmtFn(a)}</b><span>${label}</span><b class="r ${b > a ? 'win' : ''}">${fmtFn(b)}</b>`;
   const max = Math.max(1, ...d.w, ...me.w);
   const bars = (w, cls) => `<div class="fr-bars ${cls}">${w.map((v) => `<i style="height:${(v / max) * 100}%"></i>`).join('')}</div>`;
@@ -155,7 +205,7 @@ function friendSheet(id) {
       <div class="fr-cmp">${bars(me.w, 'me')}${bars(d.w, 'them')}</div></div>
     <div class="row2 tight">
       <button class="btn btn-primary" data-act="nudge">${icon('bolt')} Anstupsen</button>
-      <button class="btn btn-soft" data-act="ask">${icon('repeat')} Update</button>
+      ${f.cloud ? '' : `<button class="btn btn-soft" data-act="ask">${icon('repeat')} Update</button>`}
     </div>
     <button class="btn btn-ghost wide danger-txt" data-act="remove" style="margin-top:8px">Entfernen</button>`;
   openSheet(html, {
@@ -166,7 +216,11 @@ function friendSheet(id) {
       }
       if (a === 'ask') shareMine(`${f.name}, schick mir deinen aktuellen Down-Stand. Hier ist meiner:`);
       if (a === 'remove' && await confirmDialog(`${f.name} entfernen?`, 'Mit einem neuen Code ist die Person jederzeit wieder dabei.', 'Entfernen', true)) {
-        state.friends = state.friends.filter((x) => x.id !== id); save(true); close(); refresh();
+        if (f.cloud) {
+          if (!navigator.onLine) return toast('Entfernen geht nur online');
+          try { await rpc('remove_friend', { fid: id }); await syncNow(); } catch (e) { return toast(e.message); }
+        } else { state.friends = state.friends.filter((x) => x.id !== id); save(true); }
+        close(); refresh();
       }
     },
   });

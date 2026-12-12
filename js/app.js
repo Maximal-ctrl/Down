@@ -5,6 +5,7 @@ import { restoreRest, keepAwake } from './timer.js';
 import { setRenderer, go, markInternal } from './nav.js';
 import { initBackground, applySky, onThemeChange } from './bg.js';
 import { applyAccent } from './theme.js';
+import { initSync } from './sync.js';
 
 const viewEl = document.getElementById('view');
 let current = null, currentName = '';
@@ -109,6 +110,11 @@ window.addEventListener('down:theme', applyTheme);
 matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', applyTheme);
 window.addEventListener('down:save-error', () => toast('Speicher voll – bitte Sicherung exportieren'));
 
+/* ---------- Konto-Sync ---------- */
+// Daten von anderem Gerät angekommen → aktuelle Ansicht neu zeichnen (nicht mitten im Training)
+window.addEventListener('down:remote', () => { if (!current?.focus && !document.querySelector('.modal')) render(true); });
+window.addEventListener('down:auth', () => { if (!current?.focus) render(true); });
+
 /* ---------- Start ---------- */
 initBackground();
 applyTheme();
@@ -116,6 +122,7 @@ render();
 restoreRest();
 if (state.active) keepAwake(true);
 if (!state.settings.onboarded) showOnboarding();
+initSync();
 
 /* ---------- Offline / Updates ---------- */
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {

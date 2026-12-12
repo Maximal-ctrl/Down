@@ -21,6 +21,9 @@ import { GOAL_TYPES, goalTitle, goalProgress, paceText, addGoal, activeGoals, cu
 import { ACCENTS, accentHex, applyAccent } from './theme.js';
 import { openPicker } from './picker.js';
 import { friendsView } from './friends.js';
+import { postSection, postSheet, postOf, showPhotos } from './posts.js';
+import { cloudReady, isLoggedIn, currentUser, signIn, signUp, signOut, resetPassword } from './cloud.js';
+import { syncNow, statusText, status as syncStatus, clearCloudCache } from './sync.js';
 
 /* ====================================================================== */
 const QUOTES = [
@@ -213,7 +216,10 @@ function workoutCard(w) {
     const n = e.sets.filter((s) => s.type !== 'W').length;
     return `<li><span>${n}×</span> ${esc(ex.name)}</li>`;
   }).join('');
-  return `<button class="card wcard" data-go="/workout/${w.id}">
+  const post = postOf(w.id);
+  return `<button class="card wcard ${post?.photo ? 'has-ph' : ''}" data-go="/workout/${w.id}">
+    ${post?.photo ? `<div class="ph wc-ph"><img data-photo="p:${esc(post.id)}" alt=""></div>` : ''}
+    ${post?.text ? `<p class="wc-text">„${esc(post.text)}“</p>` : ''}
     <div class="wcard-top"><div><b>${esc(w.name)}</b><small>${relDay(w.start)} · ${fmtTime(w.start)}</small></div>${w.prs?.length ? `<span class="badge pr">${icon('trophy')} ${w.prs.length}</span>` : ''}</div>
     <div class="wcard-stats"><span>${icon('clock')} ${fmtDur(st.duration)}</span><span>${icon('dumbbell')} ${fmtVol(st.vol)}</span><span>${icon('list')} ${st.sets} Sätze</span></div>
     <ul class="wcard-ex">${lines}${w.exercises.length > 4 ? `<li class="more">+ ${w.exercises.length - 4} weitere</li>` : ''}</ul>
@@ -296,7 +302,8 @@ export function showOnboarding() {
     <div class="field"><span>Einheit</span>
       <div class="seg" id="onb-unit"><button data-act="unit" data-v="kg" class="on">kg</button><button data-act="unit" data-v="lbs">lbs</button></div></div>
     <button class="btn btn-primary wide lg" data-act="go">Los geht's ${icon('up')}</button>
-    <p class="fine">Deine Daten bleiben auf deinem Gerät. Kein Konto, kein Abo, keine Werbung.</p>
+    ${cloudReady() ? `<button class="btn btn-ghost wide" data-act="have-acc">Ich habe schon ein Konto</button>` : ''}
+    <p class="fine">Kein Abo, keine Werbung. Ohne Konto bleibt alles auf deinem Gerät.</p>
   </div>`;
   document.body.classList.add('onb-open');
   const s = openSheet(html, {
@@ -304,12 +311,17 @@ export function showOnboarding() {
     onAction: (a, el, close) => {
       if (a === 'goal') { goal = +el.dataset.v; s.el.querySelectorAll('#onb-goal button').forEach((b) => b.classList.toggle('on', b === el)); }
       if (a === 'unit') { u = el.dataset.v; s.el.querySelectorAll('#onb-unit button').forEach((b) => b.classList.toggle('on', b === el)); }
+      if (a === 'have-acc') {
+        state.settings.onboarded = true; save(true); close(); refresh();
+        setTimeout(() => authSheet(), 350);
+      }
       if (a === 'go') {
         Object.assign(state.settings, { name: s.el.querySelector('#onb-name').value.trim(), weeklyGoal: goal, unit: u, onboarded: true });
         save(true);
         close();
         refresh();
-        if (!isStandalone()) setTimeout(showInstallGuide, 500);
+        if (cloudReady() && !isLoggedIn()) setTimeout(() => authSheet({ mode: 'signup' }), 500);
+        else if (!isStandalone()) setTimeout(showInstallGuide, 500);
       }
     },
   });
@@ -572,6 +584,7 @@ const summary = {
         <div class="stat"><span>Volumen</span><b>${fmtVol(st.vol)}</b></div>
         <div class="stat"><span>Sätze</span><b>${st.sets}</b></div>
       </div>
+      ${postSection(w)}
       ${w.prs?.length ? `<h2 class="sec"><span class="sec-l">${icon('trophy')} Neue Rekorde</span></h2><div class="list">${w.prs.map((p) => `<div class="row"><span class="row-ic pr">${icon('trophy')}</span><span class="row-txt"><b>${esc(getExercise(p.exId).name)}</b><small>${esc(p.label)}</small></span><b class="accent">${esc(p.value)}</b></div>`).join('')}</div>` : ''}
       ${(w.goalsHit || []).map((gid) => (state.goals || []).find((g) => g.id === gid)).filter(Boolean).map((g) => `<section class="card goal-hit">${icon('target')}<div><b>Ziel erreicht: ${esc(goalTitle(g))}</b><small>Gesagt. Getan. Setz dir das nächste – höher.</small></div></section>`).join('')}
       ${muscleSummary(w)}
@@ -588,8 +601,11 @@ const summary = {
     if (justFinished === id) { justFinished = null; setTimeout(confetti, 250); }
     const w = state.workouts.find((x) => x.id === id);
     if (w) { const fs = fineSets([w]); bindMap(root, (k) => `· ${fmt(fs[k] || 0, 1)} Sätze`); }
+    showPhotos(root);
   },
   actions: {
+    'post-new': () => postSheet(currentWorkout()),
+    'post-edit': () => postSheet(currentWorkout()),
     share: () => shareWorkout(currentWorkout()),
     'save-rt': async () => {
       const w = currentWorkout();
@@ -642,6 +658,7 @@ function exerciseSummary(w) {
 /* ====================================================================== */
 let calMonth = null;
 const historyView = {
+  mount(root) { showPhotos(root); },
   render() {
     const ws = sortedWorkouts();
     const now = new Date();
@@ -658,7 +675,9 @@ const historyView = {
       const dt = new Date(m.getFullYear(), m.getMonth(), d);
       const on = trained.has(dt.toDateString());
       const gl = (state.goals || []).filter((g) => !g.achievedAt && new Date(g.deadline).toDateString() === dt.toDateString());
-      cells += `<span class="d ${on ? 'on' : ''} ${gl.length ? 'goal-d' : ''} ${dt.toDateString() === now.toDateString() ? 'today' : ''}" ${gl.length ? `title="Ziel: ${esc(gl.map(goalTitle).join(', '))}"` : ''}>${d}</span>`;
+      const dw = on ? ws.find((w) => new Date(w.start).toDateString() === dt.toDateString()) : null;
+      const ph = dw && state.posts.find((p) => p.photo && new Date(p.ts).toDateString() === dt.toDateString());
+      cells += `<${dw ? 'button' : 'span'} class="d ${on ? 'on' : ''} ${ph ? 'ph-d' : ''} ${gl.length ? 'goal-d' : ''} ${dt.toDateString() === now.toDateString() ? 'today' : ''}" ${dw ? `data-go="/workout/${dw.id}"` : ''} ${gl.length ? `title="Ziel: ${esc(gl.map(goalTitle).join(', '))}"` : ''}>${ph ? `<img data-photo="p:${esc(ph.id)}" alt="">` : ''}<em>${d}</em></${dw ? 'button' : 'span'}>`;
     }
     // Gruppiert nach Monat
     let groups = '', cur = '';
@@ -673,7 +692,7 @@ const historyView = {
           <div><b>${m.toLocaleDateString('de-DE', { month: 'long', year: 'numeric' })}</b><small>${monthCount} ${monthCount === 1 ? 'Training' : 'Trainings'}</small></div>
           <button class="icon-btn" data-act="m-next">${icon('chev')}</button></div>
         <div class="cal">${['M', 'D', 'M', 'D', 'F', 'S', 'S'].map((d) => `<span class="dh">${d}</span>`).join('')}${cells}</div>
-        ${(() => { const gm = (state.goals || []).filter((g) => !g.achievedAt && new Date(g.deadline).getMonth() === m.getMonth() && new Date(g.deadline).getFullYear() === m.getFullYear()); return gm.length ? `<div class="cal-goals">${gm.map((g) => `<button class="cal-goal" data-go="/goals"><i></i>${fmtDate(g.deadline, { day: 'numeric', month: 'short' })} · ${esc(goalTitle(g))}</button>`).join('')}</div>` : `<div class="cal-legend"><span><i class="lg-on"></i>Training</span><span><i class="lg-goal"></i>Ziel-Frist</span></div>`; })()}
+        ${(() => { const gm = (state.goals || []).filter((g) => !g.achievedAt && new Date(g.deadline).getMonth() === m.getMonth() && new Date(g.deadline).getFullYear() === m.getFullYear()); return gm.length ? `<div class="cal-goals">${gm.map((g) => `<button class="cal-goal" data-go="/goals"><i></i>${fmtDate(g.deadline, { day: 'numeric', month: 'short' })} · ${esc(goalTitle(g))}</button>`).join('')}</div>` : `<div class="cal-legend"><span><i class="lg-on"></i>Training</span><span><i class="lg-goal"></i>Ziel-Frist</span><span>Tag antippen = Tagebuch</span></div>`; })()}
       </section>
       ${ws.length ? groups : `<div class="empty">${icon('calendar')}<p>Hier erscheinen deine Trainings.<br>Starte dein erstes – du wirst es nicht bereuen.</p><button class="btn btn-primary" data-act="quick">${icon('play')} Training starten</button></div>`}`;
   },
@@ -687,6 +706,7 @@ const historyView = {
 
 /* ---------- Training ansehen ---------- */
 const workoutView = {
+  mount(root) { showPhotos(root); },
   render(id) {
     const w = state.workouts.find((x) => x.id === id);
     if (!w) { setTimeout(() => go('/history')); return ''; }
@@ -700,6 +720,7 @@ const workoutView = {
         <div class="stat"><span>Sätze</span><b>${st.sets}</b></div>
       </div>
       ${w.note ? `<p class="card note">${esc(w.note)}</p>` : ''}
+      ${postSection(w)}
       ${w.prs?.length ? `<div class="list prs">${w.prs.map((p) => `<div class="row"><span class="row-ic pr">${icon('trophy')}</span><span class="row-txt"><b>${esc(getExercise(p.exId).name)}</b><small>${esc(p.label)}</small></span><b class="accent">${esc(p.value)}</b></div>`).join('')}</div>` : ''}
       ${(w.goalsHit || []).map((gid) => (state.goals || []).find((g) => g.id === gid)).filter(Boolean).map((g) => `<section class="card goal-hit">${icon('target')}<div><b>Ziel erreicht: ${esc(goalTitle(g))}</b><small>Gesagt. Getan. Setz dir das nächste – höher.</small></div></section>`).join('')}
       ${muscleSummary(w)}
@@ -711,6 +732,8 @@ const workoutView = {
       </div>`;
   },
   actions: {
+    'post-new': () => postSheet(currentWorkout()),
+    'post-edit': () => postSheet(currentWorkout()),
     edit: () => { editDraft = null; go(`/workout/${currentWorkout().id}/edit`); },
     again: () => { const w = currentWorkout(); startWorkout({ name: w.name, exercises: w.exercises, routineId: w.routineId }); },
     'w-menu': async () => {
@@ -1032,7 +1055,73 @@ const exerciseView = {
 /* ====================================================================== */
 /* PROFIL                                                                  */
 /* ====================================================================== */
+function accountSection() {
+  if (!cloudReady()) {
+    return `<h2 class="sec">Konto</h2><div class="list"><button class="row" data-act="acc-info"><span class="row-ic">${icon('user')}</span><span class="row-txt"><b>Konto & Sync</b><small>Server noch nicht eingerichtet – Down läuft lokal</small></span>${icon('chev', 'faint')}</button></div>`;
+  }
+  if (!isLoggedIn()) {
+    return `<h2 class="sec">Konto</h2><button class="card empty-cta" data-act="login">${icon('user')}<div><b>Anmelden oder Konto erstellen</b><small>Mit E-Mail & Passwort: Daten auf allen Geräten, Freunde & Foto-Posts.</small></div>${icon('chev')}</button>`;
+  }
+  const u = currentUser();
+  return `<h2 class="sec">Konto</h2><div class="list">
+    <div class="row"><span class="row-ic">${icon('user')}</span><span class="row-txt"><b>${esc(u.email)}</b><small class="sync-${syncStatus.mode}" id="sync-txt">${esc(statusText())}</small></span></div>
+    <button class="row" data-act="sync"><span class="row-ic">${icon('repeat')}</span><span class="row-txt"><b>Jetzt synchronisieren</b></span>${icon('chev', 'faint')}</button>
+    <button class="row" data-act="logout"><span class="row-ic">${icon('back')}</span><span class="row-txt"><b>Abmelden</b><small>Deine Daten bleiben auf diesem Gerät</small></span></button>
+  </div>`;
+}
+
+export function authSheet({ mode = 'login' } = {}) {
+  const draw = () => `<div class="sh-top"><b>${mode === 'login' ? 'Anmelden' : 'Konto erstellen'}</b><button class="icon-btn" data-close>${icon('close')}</button></div>
+    <div class="seg"><button data-act="m-login" class="${mode === 'login' ? 'on' : ''}">Anmelden</button><button data-act="m-signup" class="${mode === 'signup' ? 'on' : ''}">Registrieren</button></div>
+    <form id="auth-f" class="dlg">
+      <label class="field"><span>E-Mail</span><input class="input" type="email" id="au-mail" autocomplete="email" inputmode="email" required></label>
+      <label class="field"><span>Passwort</span><input class="input" type="password" id="au-pw" autocomplete="${mode === 'login' ? 'current-password' : 'new-password'}" minlength="6" required></label>
+      <p class="auth-err" id="au-err" hidden></p>
+      <button class="btn btn-primary wide lg" type="submit">${mode === 'login' ? 'Anmelden' : 'Konto erstellen'}</button>
+      ${mode === 'login' ? '<button class="link sm" type="button" data-act="forgot">Passwort vergessen?</button>' : '<p class="fine">Deine bisherigen Trainings auf diesem Gerät werden automatisch ins Konto übernommen.</p>'}
+    </form>`;
+  const s = openSheet('<div class="auth-box"></div>', {
+    onAction: async (a) => {
+      if (a === 'm-login' || a === 'm-signup') { mode = a.slice(2); paint(); }
+      if (a === 'forgot') {
+        const mail = s.el.querySelector('#au-mail').value.trim();
+        if (!mail) return err('Gib zuerst deine E-Mail ein.');
+        try { await resetPassword(mail); toast('Link zum Zurücksetzen ist unterwegs'); } catch (e) { err(e.message); }
+      }
+    },
+  });
+  const box = s.el.querySelector('.auth-box');
+  const err = (m) => { const el = s.el.querySelector('#au-err'); el.textContent = m; el.hidden = !m; };
+  const paint = () => {
+    box.innerHTML = draw();
+    box.querySelector('#auth-f').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const btn = box.querySelector('button[type=submit]');
+      const mail = box.querySelector('#au-mail').value.trim(), pw = box.querySelector('#au-pw').value;
+      if (!navigator.onLine) return err('Zum Anmelden brauchst du einmal Internet. Danach klappt alles auch offline.');
+      btn.disabled = true; err('');
+      try {
+        if (mode === 'signup') {
+          const r = await signUp(mail, pw);
+          if (!r.confirmed) { err(''); s.close(); confirmDialog('Fast geschafft', `Wir haben dir eine E-Mail an ${mail} geschickt. Bestätige den Link und melde dich dann an.`, 'Alles klar'); return; }
+          toast('Konto erstellt – deine Daten werden hochgeladen');
+        } else {
+          await signIn(mail, pw);
+          toast('Angemeldet – Daten werden abgeglichen');
+        }
+        s.close(); refresh();
+      } catch (ex) { err(ex.message); } finally { btn.disabled = false; }
+    });
+  };
+  paint();
+}
+
 const profile = {
+  mount() {
+    this._h = () => { const el = document.getElementById('sync-txt'); if (el) { el.textContent = statusText(); el.className = 'sync-' + syncStatus.mode; } };
+    window.addEventListener('down:sync', this._h);
+  },
+  unmount() { window.removeEventListener('down:sync', this._h); },
   render() {
     const s = state.settings;
     const total = state.workouts.length;
@@ -1053,6 +1142,8 @@ const profile = {
         <div class="stat"><span>Volumen</span><b>${fmtVol(vol)}</b></div>
         <div class="stat"><span>Rekorde</span><b>${prs}</b></div>
       </div>
+
+      ${accountSection()}
 
       <h2 class="sec">Training</h2>
       <div class="list">
@@ -1077,7 +1168,7 @@ const profile = {
         <button class="row danger" data-act="reset"><span class="row-ic">${icon('trash')}</span><span class="row-txt"><b>Alle Daten löschen</b></span></button>
       </div>
       <input type="file" id="imp-file" accept="application/json,.json" hidden>
-      <p class="fine center brand-foot">${logoMark(22)} Down 4.0 · Daten bleiben auf dem Gerät</p>`;
+      <p class="fine center brand-foot">${logoMark(22)} Down 4.1</p>`;
   },
   actions: {
     name: async () => { const v = await promptDialog('Wie heißt du?', { value: state.settings.name, placeholder: 'Vorname' }); if (v != null) { state.settings.name = v.trim(); save(); refresh(); } },
@@ -1089,13 +1180,20 @@ const profile = {
       if (v) { state.settings.theme = v; save(); window.dispatchEvent(new Event('down:theme')); refresh(); }
     },
     accent: () => accentSheet(),
+    login: () => authSheet(),
+    sync: () => { if (!navigator.onLine) return toast('Offline – Sync startet automatisch, sobald du online bist'); syncNow(); },
+    logout: async () => {
+      if (!(await confirmDialog('Abmelden?', 'Deine Daten bleiben auf diesem Gerät. Noch nicht hochgeladene Änderungen werden beim nächsten Anmelden abgeglichen.', 'Abmelden'))) return;
+      await signOut(); clearCloudCache(); refresh();
+    },
+    'acc-info': () => openSheet(`<div class="dlg"><h3>Konto & Sync</h3><p>Für Konten braucht Down einen Server. Der Betreiber dieser Seite trägt dazu einmalig die Supabase-Zugangsdaten in <b>js/config.js</b> ein (Anleitung in der README). Bis dahin speichert Down alles sicher auf diesem Gerät.</p><button class="btn btn-soft wide" data-close>Alles klar</button></div>`),
     'tg-sound': () => { state.settings.sound = !state.settings.sound; save(); refresh(); },
     'tg-awake': () => { state.settings.keepAwake = !state.settings.keepAwake; save(); refresh(); },
     install: () => showInstallGuide(),
     export: () => exportBackup(),
     import: () => document.getElementById('imp-file').click(),
     reset: async () => {
-      if (!(await confirmDialog('Wirklich alles löschen?', 'Alle Trainings, Pläne und Einstellungen werden unwiderruflich gelöscht. Exportiere vorher eine Sicherung!', 'Alles löschen', true))) return;
+      if (!(await confirmDialog('Wirklich alles löschen?', `Alle Trainings, Pläne und Einstellungen werden unwiderruflich gelöscht${isLoggedIn() ? ' – auch in deinem Konto auf allen Geräten' : ''}. Exportiere vorher eine Sicherung!`, 'Alles löschen', true))) return;
       resetAll(); location.hash = ''; location.reload();
     },
   },

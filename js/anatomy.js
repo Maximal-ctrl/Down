@@ -50,16 +50,34 @@ const GROUP = {
 };
 
 // Name-basierte Feinheiten: welche Teile des Hauptmuskels wirklich arbeiten
+// Geprüft gegen gängige Kinesiologie-Quellen (ExRx-Kinesiologie, NASM, Strengthlog, Studien zu EMG):
+// z. B. Schrägbank → klavikulärer Brustanteil, sitzendes Wadenheben → Soleus, Kreuzheben → Gesäß/Adduktor magnus/Rückenstrecker,
+// Latziehen → Latissimus mit unterem Trapez, Face Pulls → hintere Schulter + Rotatorenmanschette.
 const RULES = [
+  [/unterer_ruecken|beinbeuger|gesaess/, /^kreuzheben|^deadlift|sumo|trap[- ]?bar|rack pull|defizit-kreuzheben/, { ruecken_u: 1, gesaess: 0.9, beinbeuger: 0.7, adduktoren: 0.55, quad: 0.5, trapez_o: 0.45, lat: 0.3, unterarme: 0.5 }],
+  [/beinbeuger/, /rumänisch|rdl|steifbein|good morning|einbeinig/, { beinbeuger: 1, gesaess: 0.8, ruecken_u: 0.55, adduktoren: 0.35 }],
+  [/gesaess/, /swing/, { gesaess: 1, beinbeuger: 0.7, ruecken_u: 0.5, bauch: 0.3, delt_v: 0.2 }],
+  [/gesaess/, /hip thrust|glute bridge|brücke|beckenheben/, { gesaess: 1, gesaess_m: 0.45, beinbeuger: 0.4, quad: 0.25 }],
+  [/quadrizeps/, /front|frontkniebeuge|goblet|zercher/, { quad: 1, gesaess: 0.55, adduktoren: 0.4, bauch: 0.35, ruecken_u: 0.3 }],
+  [/quadrizeps/, /kniebeuge|squat|hackenschmidt|hack/, { quad: 1, gesaess: 0.75, adduktoren: 0.55, ruecken_u: 0.3 }],
+  [/quadrizeps/, /ausfallschritt|lunge|split|step-up|aufsteiger/, { quad: 1, gesaess: 0.8, gesaess_m: 0.4, adduktoren: 0.4 }],
+  [/quadrizeps/, /beinpresse|leg press/, { quad: 1, gesaess: 0.6, adduktoren: 0.4 }],
+  [/waden/, /sitzend|seated/, { waden: 1 }],
+  [/unterarme|trapez/, /farmer|carry|koffer/, { unterarme: 1, trapez_o: 0.8, obliques: 0.45, bauch: 0.35 }],
+  [/bauch/, /plank|unterarmstütz|stütz|hollow|dead bug/, { bauch: 1, obliques: 0.55, serratus: 0.25 }],
+  [/bauch/, /beinheben|leg raise|knieheben|toes/, { bauch: 1, obliques: 0.5 }],
+  [/trapez/, /aufrecht|upright/, { delt_s: 1, trapez_o: 0.8, delt_v: 0.3 }],
   [/brust/, /schräg|von unten nach oben|landmine-brust|svend/, { brust_o: 1, brust_m: 0.5, delt_v: 0.45 }],
   [/brust/, /negativ|dips|von oben nach unten/, { brust_m: 1, brust_o: 0.2 }],
   [/brust/, /überzüge|pullover/, { brust_m: 0.8, serratus: 0.7, lat: 0.6 }],
-  [/schultern/, /seitheben|lu raise|y-raise|aufrecht|high pull|cuban/, { delt_s: 1, delt_v: 0.25, trapez_o: 0.35 }],
+  [/schultern/, /aufrecht|upright|high pull/, { delt_s: 1, trapez_o: 0.8, delt_v: 0.3 }],
+  [/schultern/, /seitheben|lu raise|y-raise|cuban/, { delt_s: 1, delt_v: 0.25, trapez_o: 0.35 }],
   [/schultern/, /frontheben/, { delt_v: 1, brust_o: 0.3 }],
   [/schultern/, /vorgebeugt|reverse|face pull|pull-apart|hintere/, { delt_h: 1, trapez_m: 0.6, rotator: 0.6 }],
   [/schultern/, /rotation/, { rotator: 1, delt_h: 0.3 }],
   [/schultern/, /drücken|press|push|handstand|pike|jerk/, { delt_v: 1, delt_s: 0.5, serratus: 0.2 }],
   [/schultern/, /carry|battle/, { delt_v: 0.7, delt_s: 0.7, trapez_o: 0.5 }],
+  [/ruecken/, /face pull|reverse fly|pull-apart|hintere schulter/, { delt_h: 1, trapez_m: 0.6, rotator: 0.6 }],
   [/ruecken/, /latziehen|klimmz|pulldown|überzüge|pullover|lat-|hängen/, { lat: 1, trapez_m: 0.35, rotator: 0.3, delt_h: 0.2 }],
   [/ruecken/, /rudern|row|rack pull/, { trapez_m: 1, lat: 0.8, delt_h: 0.45, ruecken_u: 0.2 }],
   [/trapez/, /shrug|farmer|carry|high pull/, { trapez_o: 1, trapez_m: 0.3 }],
@@ -80,9 +98,12 @@ function primaryOf(ex) {
 export function exerciseLevels(ex) {
   const lv = {};
   const add = (dist, f) => { for (const [k, v] of Object.entries(dist)) lv[k] = Math.max(lv[k] || 0, v * f); };
-  add(primaryOf(ex), 1);
+  const prim = primaryOf(ex);
+  add(prim, 1);
   for (const s of ex.secondary || []) {
-    const g = GROUP[s];
+    let g = GROUP[s];
+    // Hintere-Schulter-Übungen (Face Pulls, Reverse Flys) belasten den Latissimus kaum
+    if (g && s === 'ruecken' && prim.delt_h >= 1) g = { trapez_m: 1 };
     if (!g) continue;
     // Nur den stärksten Teil eines Nebenmuskels anrechnen
     const top = Object.entries(g).sort((a, b) => b[1] - a[1]).slice(0, 2);

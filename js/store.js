@@ -16,6 +16,7 @@ function defaults() {
     exPrefs: {},
     goals: [],
     friends: [],
+    posts: [],
   };
 }
 
@@ -27,6 +28,7 @@ function hydrate(d) {
   if (d && d.settings && !d.settings.v4) { if (!d.settings.accent || d.settings.accent === 'lime') o.settings.accent = 'brass'; o.settings.v4 = true; }
   if (!o.settings.uid) o.settings.uid = Math.random().toString(36).slice(2, 10);
   if (!Array.isArray(o.friends)) o.friends = [];
+  if (!Array.isArray(o.posts)) o.posts = [];
   return o;
 }
 
@@ -48,6 +50,7 @@ export function save(immediate = false) {
   const write = () => {
     try {
       localStorage.setItem(KEY, JSON.stringify(state));
+      window.dispatchEvent(new Event('down:saved'));
     } catch (e) {
       console.error(e);
       window.dispatchEvent(new CustomEvent('down:save-error'));
