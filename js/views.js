@@ -323,45 +323,30 @@ export function avatarSheet() {
 /* ---------- Onboarding ---------- */
 export async function showOnboarding() {
   document.body.classList.add('onb-open');
-  const { showCover } = await import('./cover.js');
-  const choice = await showCover({ account: cloudReady() });
-  if (choice === 'account') {
-    state.settings.onboarded = true; save(true); document.body.classList.remove('onb-open'); refresh();
-    setTimeout(() => authSheet(), 350);
-    return;
-  }
-  let goal = 3, u = 'kg';
-  const html = `<div class="onb">
-    <div class="onb-hero">${logoMark(56)}<h1>Kurz zu dir</h1><p>Drei Fragen, dann geht's los.</p></div>
-    <label class="field"><span>Wie heißt du?</span><input class="input" id="onb-name" placeholder="Dein Vorname" autocomplete="given-name"></label>
-    <div class="field"><span>Wie oft willst du pro Woche trainieren?</span>
-      <div class="seg" id="onb-goal">${[1, 2, 3, 4, 5, 6].map((n) => `<button data-act="goal" data-v="${n}" class="${n === goal ? 'on' : ''}">${n}×</button>`).join('')}</div></div>
-    <div class="field"><span>Einheit</span>
-      <div class="seg" id="onb-unit"><button data-act="unit" data-v="kg" class="on">kg</button><button data-act="unit" data-v="lbs">lbs</button></div></div>
-    <button class="btn btn-primary wide lg" data-act="go">Los geht's ${icon('up')}</button>
-    ${cloudReady() ? `<button class="btn btn-ghost wide" data-act="have-acc">Ich habe schon ein Konto</button>` : ''}
-    <p class="fine">Ohne Konto bleibt alles auf deinem Gerät.</p>
-  </div>`;
-  document.body.classList.add('onb-open');
-  const s = openSheet(html, {
-    full: true, locked: true, cls: 'onb-modal', onClose: () => document.body.classList.remove('onb-open'),
-    onAction: (a, el, close) => {
-      if (a === 'goal') { goal = +el.dataset.v; s.el.querySelectorAll('#onb-goal button').forEach((b) => b.classList.toggle('on', b === el)); }
-      if (a === 'unit') { u = el.dataset.v; s.el.querySelectorAll('#onb-unit button').forEach((b) => b.classList.toggle('on', b === el)); }
-      if (a === 'have-acc') {
-        state.settings.onboarded = true; save(true); close(); refresh();
-        setTimeout(() => authSheet(), 350);
-      }
-      if (a === 'go') {
-        Object.assign(state.settings, { name: s.el.querySelector('#onb-name').value.trim(), weeklyGoal: goal, unit: u, onboarded: true });
-        save(true);
-        close();
-        refresh();
-        if (cloudReady() && !isLoggedIn()) setTimeout(() => authSheet({ mode: 'signup' }), 500);
-        else if (!isStandalone()) setTimeout(showInstallGuide, 500);
-      }
+  const { onboardingFlow } = await import('./cover.js');
+  const { avatarFrom } = await import('./photos.js');
+  const d = await onboardingFlow({
+    cloud: cloudReady(),
+    avatar: (f) => avatarFrom(f),
+    reset: (mail) => resetPassword(mail),
+    auth: async (mode, mail, pw) => {
+      if (mode === 'login') { await signIn(mail, pw); return { confirmed: true }; }
+      return signUp(mail, pw);
     },
   });
+  const st = state.settings;
+  if (d.account !== 'login') {
+    Object.assign(st, { name: d.name.trim(), weeklyGoal: d.goal, unit: d.unit });
+    if (d.avatar) st.avatar = d.avatar;
+  }
+  st.onboarded = true;
+  save(true);
+  document.body.classList.remove('onb-open');
+  refresh();
+  if (d.account === 'pending') setTimeout(() => confirmDialog('Fast geschafft', `Wir haben dir eine E-Mail an ${d.mail} geschickt. Tipp auf den Link darin und melde dich dann im Profil an.`, 'Alles klar'), 500);
+  else if (d.account === 'login') toast('Angemeldet – deine Daten werden geladen');
+  else if (d.account === 'signup') toast('Konto erstellt – dein Fortschritt ist gesichert');
+  if (!isStandalone()) setTimeout(showInstallGuide, d.account === 'pending' ? 4000 : 900);
 }
 
 /* ====================================================================== */
@@ -1217,7 +1202,7 @@ const profile = {
         <button class="row danger" data-act="reset"><span class="row-ic">${icon('trash')}</span><span class="row-txt"><b>Alle Daten löschen</b></span></button>
       </div>
       <input type="file" id="imp-file" accept="application/json,.json" hidden>
-      <p class="fine center brand-foot">${logoMark(22)} Down 4.3</p>`;
+      <p class="fine center brand-foot">${logoMark(22)} Down 4.4</p>`;
   },
   actions: {
     avatar: () => avatarSheet(),

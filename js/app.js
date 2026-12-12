@@ -1,11 +1,12 @@
-import { state } from './store.js';
+import { state, save } from './store.js';
 import { views, globalActions, showOnboarding } from './views.js';
-import { esc, icon, fmtClock, toast } from './util.js';
+import { esc, icon, fmtClock, toast, confirmDialog, promptDialog } from './util.js';
 import { restoreRest, keepAwake } from './timer.js';
 import { setRenderer, go, markInternal } from './nav.js';
 import { initBackground, applySky, onThemeChange } from './bg.js';
 import { applyAccent } from './theme.js';
 import { initSync } from './sync.js';
+import { takeAuthRedirect, updatePassword } from './cloud.js';
 
 const viewEl = document.getElementById('view');
 let current = null, currentName = '';
@@ -116,6 +117,8 @@ window.addEventListener('down:remote', () => { if (!current?.focus && !document.
 window.addEventListener('down:auth', () => { if (!current?.focus) render(true); });
 
 /* ---------- Start ---------- */
+const authBack = takeAuthRedirect(); // Link aus Bestätigungs-/Passwort-Mail – vor dem ersten Zeichnen
+if (authBack && !state.settings.onboarded) { state.settings.onboarded = true; save(true); } // Daten kommen aus dem Konto
 initBackground();
 applyTheme();
 render();
@@ -124,6 +127,19 @@ if (state.active) keepAwake(true);
 if (!state.settings.onboarded) showOnboarding();
 else import('./cover.js').then((m) => m.splash());
 initSync();
+authBack?.then(async (r) => {
+  if (r.error) return confirmDialog('Link funktioniert nicht', r.error, 'OK');
+  if (r.type === 'recovery') return newPasswordDialog();
+  toast(r.type === 'signup' ? 'E-Mail bestätigt – du bist angemeldet 💪' : 'Angemeldet');
+});
+
+async function newPasswordDialog() {
+  const pw = await promptDialog('Neues Passwort', { placeholder: 'Mindestens 6 Zeichen', ok: 'Speichern', type: 'password' });
+  if (pw == null) return;
+  if (pw.length < 6) { toast('Mindestens 6 Zeichen'); return newPasswordDialog(); }
+  try { await updatePassword(pw); toast('Passwort geändert – du bist angemeldet'); }
+  catch (e) { toast(e.message); }
+}
 
 /* ---------- Offline / Updates ---------- */
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {

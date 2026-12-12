@@ -1,3 +1,4 @@
+import { logoSVG } from './logo.js';
 import { state } from './store.js';
 
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -142,8 +143,7 @@ const P = {
 };
 export const icon = (n, cls = '') => `<svg class="i ${cls}" viewBox="0 0 24 24" aria-hidden="true">${P[n] || ''}</svg>`;
 
-let logoN = 0;
-export const logoMark = (size = 30) => { const id = 'lm' + (logoN++); return `<svg class="logo-mark" width="${size}" height="${size}" viewBox="0 0 512 512" aria-hidden="true"><defs><radialGradient id="${id}b" cx=".5" cy=".3" r=".8"><stop offset="0" stop-color="#2A241D"/><stop offset="1" stop-color="#0E0C0A"/></radialGradient><radialGradient id="${id}p" cx=".38" cy=".3" r=".85"><stop offset="0" stop-color="#4A443D"/><stop offset=".55" stop-color="#25211D"/><stop offset="1" stop-color="#121010"/></radialGradient><linearGradient id="${id}m" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#F4D58E"/><stop offset=".5" stop-color="#D9A43B"/><stop offset="1" stop-color="#8E6418"/></linearGradient></defs><rect width="512" height="512" rx="120" fill="url(#${id}b)"/><g transform="translate(256 256) scale(1) translate(-256 -256)"><circle cx="256" cy="262" r="214" fill="#000" opacity=".45"/><circle cx="256" cy="256" r="212" fill="url(#${id}p)" stroke="#0A0908" stroke-width="6"/><circle cx="256" cy="256" r="188" fill="none" stroke="#5B544B" stroke-width="2" opacity=".6"/><circle cx="256" cy="256" r="168" fill="none" stroke="url(#${id}m)" stroke-width="16"/><circle cx="256" cy="256" r="146" fill="#1A1714" stroke="#0A0908" stroke-width="4"/><path d="M256 362V200M180 250l76-76 76 76" stroke="#000" stroke-opacity=".5" stroke-width="50" stroke-linecap="butt" stroke-linejoin="miter" fill="none" transform="translate(0 6)"/><path d="M256 362V200M180 250l76-76 76 76" stroke="url(#${id}m)" stroke-width="46" stroke-linecap="butt" stroke-linejoin="miter" fill="none"/><path d="M90 170A190 190 0 0 1 330 70" stroke="#fff" stroke-opacity=".14" stroke-width="10" fill="none" stroke-linecap="round"/></g></svg>`; };
+export const logoMark = (size = 30) => logoSVG({ size });
 
 /* ---------- Toast ---------- */
 export function toast(msg, opts = {}) {
