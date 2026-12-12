@@ -1,9 +1,9 @@
 // Down – Service Worker: App offline verfügbar machen
-const VERSION = 'down-v2.0.0';
+const VERSION = 'down-v3.0.0';
 const ASSETS = [
   './', 'index.html', 'manifest.webmanifest', 'css/app.css',
   'js/app.js', 'js/store.js', 'js/util.js', 'js/nav.js', 'js/exercises.js', 'js/stats.js', 'js/charts.js',
-  'js/timer.js', 'js/workout.js', 'js/editor.js', 'js/picker.js', 'js/share.js', 'js/views.js', 'js/bg.js',
+  'js/timer.js', 'js/workout.js', 'js/editor.js', 'js/picker.js', 'js/share.js', 'js/views.js', 'js/bg.js', 'js/anatomy.js', 'js/moves.js', 'js/goals.js', 'js/theme.js',
   'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png', 'icons/maskable-512.png',
 ];
 

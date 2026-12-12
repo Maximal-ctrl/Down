@@ -12,6 +12,16 @@
 
 Glasflächen im Apple-Look („Liquid Glass“) liegen über einer animierten Naturlandschaft mit Bergen, Tannenwald, Sternen und Polarlicht. Der Himmel folgt der Tageszeit (Morgen, Tag, Abend, Nacht) und hat jeweils eine helle und eine dunkle Variante. Beim Scrollen bewegen sich die Ebenen leicht gegeneinander (Parallax).
 
+## Neu in 3.0
+
+- **Akzentfarbe frei wählbar** – 8 Farben oder eine eigene (Profil → Akzentfarbe).
+- **Echter Tag-Nacht-Zyklus** – Himmel, Sonne und Mond folgen der Uhrzeit; tagsüber hell, nachts dunkel, damit alles lesbar bleibt. Optional Zeitraffer, immer Tag oder immer Nacht.
+- **Muskelkarte, Ausführung & Animation** auf jeder Übungsseite.
+- **Nach dem Training**: welche Muskeln wie stark trainiert wurden.
+- **Statistik**: Muskelkarte der Woche mit Bewertung pro Muskel.
+- **Startseite mit Biss**: Mindset des Tages, gebrochene Rekorde und „Rekord wartet“.
+- **Ziele mit Frist** – z. B. 100 kg Bankdrücken in 90 Tagen, mit Plan pro Woche und Markierung im Kalender.
+
 ## Funktionen
 
 - Trainingspläne mit Zielwerten und 8 Vorlagen (Push/Pull/Beine, Upper/Lower, Ganzkörper, Zuhause)

@@ -2,6 +2,7 @@ import { state } from './store.js';
 import { getExercise } from './exercises.js';
 import { workoutStats, bestOf, bestSetText } from './stats.js';
 import { fmtDur, fmtVol, toast } from './util.js';
+import { accentHex } from './theme.js';
 
 const FONT = '-apple-system, BlinkMacSystemFont, "SF Pro Display", "Inter", "Segoe UI", Roboto, sans-serif';
 
@@ -17,6 +18,7 @@ function fit(g, text, max) {
 }
 
 export function drawCard(w) {
+  const ACC = accentHex();
   const c = document.createElement('canvas');
   c.width = 1080; c.height = 1350;
   const g = c.getContext('2d');
@@ -41,7 +43,7 @@ export function drawCard(w) {
   g.save(); g.translate(80, 80);
   rr(g, 0, 0, 84, 84, 26); g.fillStyle = 'rgba(255,255,255,0.14)'; g.fill();
   g.strokeStyle = 'rgba(255,255,255,0.35)'; g.lineWidth = 2; g.stroke();
-  g.strokeStyle = '#B6F36A'; g.lineWidth = 10; g.lineCap = 'round'; g.lineJoin = 'round';
+  g.strokeStyle = ACC; g.lineWidth = 10; g.lineCap = 'round'; g.lineJoin = 'round';
   g.beginPath(); g.moveTo(42, 60); g.lineTo(42, 24); g.moveTo(27, 39); g.lineTo(42, 24); g.lineTo(57, 39); g.stroke();
   g.restore();
   g.fillStyle = '#F5F5F7'; g.font = `800 52px ${FONT}`; g.fillText('down', 186, 140);
@@ -50,7 +52,7 @@ export function drawCard(w) {
   g.textAlign = 'left';
 
   // Titel
-  g.fillStyle = '#B6F36A'; g.font = `700 34px ${FONT}`; g.fillText('TRAINING ABGESCHLOSSEN', 80, 290);
+  g.fillStyle = ACC; g.font = `700 34px ${FONT}`; g.fillText('TRAINING ABGESCHLOSSEN', 80, 290);
   g.fillStyle = '#F5F5F7'; g.font = `800 92px ${FONT}`; g.fillText(fit(g, w.name, 920), 80, 390);
 
   // Stats
@@ -70,7 +72,7 @@ export function drawCard(w) {
     const ex = getExercise(e.exId);
     const n = e.sets.filter((s) => s.done && s.type !== 'W').length;
     const b = bestOf(e.sets, ex);
-    g.fillStyle = '#B6F36A'; g.font = `800 34px ${FONT}`; g.fillText(`${n}×`, 80, y);
+    g.fillStyle = ACC; g.font = `800 34px ${FONT}`; g.fillText(`${n}×`, 80, y);
     g.fillStyle = '#F5F5F7'; g.font = `700 36px ${FONT}`; g.fillText(fit(g, ex.name, 560), 160, y);
     g.fillStyle = 'rgba(235,245,238,0.66)'; g.font = `600 32px ${FONT}`; g.textAlign = 'right';
     g.fillText(bestSetText(b.best, ex), 1000, y); g.textAlign = 'left';
@@ -82,7 +84,7 @@ export function drawCard(w) {
   if (w.prs?.length) {
     y += 10;
     rr(g, 80, y, 920, 110, 28); g.fillStyle = 'rgba(182,243,106,0.16)'; g.fill();
-    g.fillStyle = '#B6F36A'; g.font = `800 38px ${FONT}`;
+    g.fillStyle = ACC; g.font = `800 38px ${FONT}`;
     g.fillText(`🏆  ${w.prs.length} neue${w.prs.length === 1 ? 'r' : ''} Rekord${w.prs.length === 1 ? '' : 'e'}`, 116, y + 68);
   }
 

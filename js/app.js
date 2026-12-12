@@ -3,7 +3,8 @@ import { views, globalActions, showOnboarding } from './views.js';
 import { esc, icon, fmtClock, toast } from './util.js';
 import { restoreRest, keepAwake } from './timer.js';
 import { setRenderer, go, markInternal } from './nav.js';
-import { initBackground, applySky } from './bg.js';
+import { initBackground, applySky, onThemeChange } from './bg.js';
+import { applyAccent } from './theme.js';
 
 const viewEl = document.getElementById('view');
 let current = null, currentName = '';
@@ -21,8 +22,9 @@ const ROUTES = [
   [/^\/exercises$/, 'exercises'],
   [/^\/exercise\/([\w-]+)$/, 'exercise'],
   [/^\/profile$/, 'profile'],
+  [/^\/goals$/, 'goals'],
 ];
-const TAB_OF = { home: 'home', training: 'training', exercises: 'training', exercise: 'training', history: 'history', workout: 'history', stats: 'stats', profile: 'profile' };
+const TAB_OF = { home: 'home', training: 'training', exercises: 'training', exercise: 'training', history: 'history', workout: 'history', stats: 'stats', profile: 'profile', goals: 'home' };
 
 function parse() {
   const h = location.hash.replace(/^#/, '') || '/';
@@ -97,11 +99,10 @@ function renderMini() {
 
 /* ---------- Design ---------- */
 function applyTheme() {
-  const t = state.settings.theme;
-  const dark = t === 'dark' || (t === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches);
-  document.documentElement.dataset.theme = dark ? 'dark' : 'light';
   applySky();
+  applyAccent();
 }
+onThemeChange(() => applyAccent());
 window.addEventListener('down:theme', applyTheme);
 matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', applyTheme);
 window.addEventListener('down:save-error', () => toast('Speicher voll – bitte Sicherung exportieren'));

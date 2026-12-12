@@ -5,7 +5,7 @@ function defaults() {
     v: 1,
     createdAt: Date.now(),
     settings: {
-      name: '', unit: 'kg', rest: 90, weeklyGoal: 3, theme: 'dark',
+      name: '', unit: 'kg', rest: 90, weeklyGoal: 3, theme: 'sky', sky: 'real', accent: 'lime', v2: true,
       sound: true, vibrate: true, keepAwake: true, onboarded: false,
     },
     customExercises: [],
@@ -14,12 +14,15 @@ function defaults() {
     active: null,
     body: [],
     exPrefs: {},
+    goals: [],
   };
 }
 
 function hydrate(d) {
   const def = defaults();
-  return Object.assign(def, d, { settings: Object.assign(def.settings, d && d.settings) });
+  const o = Object.assign(def, d, { settings: Object.assign(def.settings, d && d.settings) });
+  if (d && d.settings && !d.settings.v2) { o.settings.theme = 'sky'; o.settings.v2 = true; }
+  return o;
 }
 
 function load() {

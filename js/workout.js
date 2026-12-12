@@ -1,3 +1,4 @@
+import { checkGoals } from './goals.js';
 import { state, save, uid } from './store.js';
 import { getExercise } from './exercises.js';
 import { lastSets, detectPRs } from './stats.js';
@@ -70,6 +71,8 @@ export function finalizeActive() {
   for (const e of w.exercises) for (const s of e.sets) { delete s.tw; delete s.tr; delete s.tt; delete s.tdist; delete s.tdur; }
   w.prs = detectPRs(w);
   state.workouts.push(w);
+  const hit = checkGoals();
+  if (hit.length) w.goalsHit = hit.map((g) => g.id);
   state.active = null;
   stopRest();
   keepAwake(false);
