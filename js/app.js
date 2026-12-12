@@ -3,6 +3,7 @@ import { views, globalActions, showOnboarding } from './views.js';
 import { esc, icon, fmtClock, toast } from './util.js';
 import { restoreRest, keepAwake } from './timer.js';
 import { setRenderer, go, markInternal } from './nav.js';
+import { initBackground, applySky } from './bg.js';
 
 const viewEl = document.getElementById('view');
 let current = null, currentName = '';
@@ -99,13 +100,14 @@ function applyTheme() {
   const t = state.settings.theme;
   const dark = t === 'dark' || (t === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches);
   document.documentElement.dataset.theme = dark ? 'dark' : 'light';
-  document.querySelector('meta[name=theme-color]').content = dark ? '#0A0A0D' : '#F4F4F1';
+  applySky();
 }
 window.addEventListener('down:theme', applyTheme);
 matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', applyTheme);
 window.addEventListener('down:save-error', () => toast('Speicher voll – bitte Sicherung exportieren'));
 
 /* ---------- Start ---------- */
+initBackground();
 applyTheme();
 render();
 restoreRest();

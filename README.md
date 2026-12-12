@@ -8,6 +8,10 @@
 2. **iPhone (Safari):** Tippe auf *Teilen* und dann auf *Zum Home-Bildschirm*.
    **Android (Chrome):** Öffne das Menü *⋮* und tippe auf *App installieren*.
 
+## Design
+
+Glasflächen im Apple-Look („Liquid Glass“) liegen über einer animierten Naturlandschaft mit Bergen, Tannenwald, Sternen und Polarlicht. Der Himmel folgt der Tageszeit (Morgen, Tag, Abend, Nacht) und hat jeweils eine helle und eine dunkle Variante. Beim Scrollen bewegen sich die Ebenen leicht gegeneinander (Parallax).
+
 ## Funktionen
 
 - Trainingspläne mit Zielwerten und 8 Vorlagen (Push/Pull/Beine, Upper/Lower, Ganzkörper, Zuhause)

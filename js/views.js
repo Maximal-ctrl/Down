@@ -34,6 +34,10 @@ const QUOTES = [
   'Ein bisschen besser als letztes Mal reicht völlig.',
   'Bewegung ist das beste Mittel gegen schlechte Tage.',
   'Komm hoch. Heute.',
+  'Jeder Gipfel beginnt im Tal.',
+  'Wie ein Baum: langsam, aber jedes Jahr ein Stück höher.',
+  'Auch der höchste Berg wird Schritt für Schritt bestiegen.',
+  'Nach jedem Tal kommt ein Aufstieg.',
 ];
 
 const greeting = () => {
@@ -151,8 +155,9 @@ export function showOnboarding() {
     <button class="btn btn-primary wide lg" data-act="go">Los geht's ${icon('up')}</button>
     <p class="fine">Deine Daten bleiben auf deinem Gerät. Kein Konto, kein Abo, keine Werbung.</p>
   </div>`;
+  document.body.classList.add('onb-open');
   const s = openSheet(html, {
-    full: true, locked: true, cls: 'onb-modal',
+    full: true, locked: true, cls: 'onb-modal', onClose: () => document.body.classList.remove('onb-open'),
     onAction: (a, el, close) => {
       if (a === 'goal') { goal = +el.dataset.v; s.el.querySelectorAll('#onb-goal button').forEach((b) => b.classList.toggle('on', b === el)); }
       if (a === 'unit') { u = el.dataset.v; s.el.querySelectorAll('#onb-unit button').forEach((b) => b.classList.toggle('on', b === el)); }
@@ -857,7 +862,7 @@ const profile = {
       <h2 class="sec">App</h2>
       <div class="list">
         ${isStandalone() ? '' : `<button class="row" data-act="install"><span class="row-ic">${icon('phone')}</span><span class="row-txt"><b>Zum Home-Bildschirm hinzufügen</b></span>${icon('chev', 'faint')}</button>`}
-        <div class="row"><span class="row-ic">${icon('info')}</span><span class="row-txt"><b>Down</b><small>Version 1.1 · Deine Daten bleiben auf diesem Gerät.</small></span></div>
+        <div class="row"><span class="row-ic">${icon('info')}</span><span class="row-txt"><b>Down</b><small>Version 2.0 · Deine Daten bleiben auf diesem Gerät.</small></span></div>
       </div>
       <p class="fine center brand-foot">${logoMark(22)} Down holt dich hoch.</p>`;
   },
