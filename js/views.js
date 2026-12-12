@@ -1227,7 +1227,7 @@ const profile = {
     },
     accent: () => accentSheet(),
     login: () => authSheet(),
-    sync: () => { if (!navigator.onLine) return toast('Offline – Sync startet automatisch, sobald du online bist'); syncNow(); },
+    sync: () => { if (!navigator.onLine) return toast('Offline – Sync startet automatisch, sobald du online bist'); syncNow({ friends: true }); },
     logout: async () => {
       if (!(await confirmDialog('Abmelden?', 'Deine Daten bleiben auf diesem Gerät. Noch nicht hochgeladene Änderungen werden beim nächsten Anmelden abgeglichen.', 'Abmelden'))) return;
       await signOut(); clearCloudCache(); refresh();

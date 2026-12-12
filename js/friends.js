@@ -156,6 +156,8 @@ export const friendsView = {
     showPhotos(root);
     this._h = () => refresh();
     window.addEventListener('down:cloud', this._h);
+    // Freunde-Tab geöffnet → Stand & Feed auffrischen, wenn älter als 5 s
+    if (isLoggedIn() && navigator.onLine && Date.now() - (cloud.at || 0) > 5e3) syncNow({ friends: true });
     if (code) setTimeout(() => { addFriend(code); go('/friends', true); }, 0);
   },
   unmount() { window.removeEventListener('down:cloud', this._h); },
@@ -172,7 +174,7 @@ export const friendsView = {
       const code = await promptDialog('Freundescode eingeben', { placeholder: 'z. B. 7F3K9Q2A', ok: 'Hinzufügen' });
       if (!code) return;
       if (!navigator.onLine) return toast('Freunde hinzufügen geht nur online');
-      try { const f = await rpc('add_friend', { friend_code: code.trim() }); toast(`${f.name || 'Freund'} ist jetzt dabei`); await syncNow(); refresh(); }
+      try { const f = await rpc('add_friend', { friend_code: code.trim() }); toast(`${f.name || 'Freund'} ist jetzt dabei`); await syncNow({ friends: true }); refresh(); }
       catch (e) { toast(e.message); }
     },
     paste: async () => {
@@ -219,7 +221,7 @@ function friendSheet(id) {
       if (a === 'remove' && await confirmDialog(`${f.name} entfernen?`, 'Mit einem neuen Code ist die Person jederzeit wieder dabei.', 'Entfernen', true)) {
         if (f.cloud) {
           if (!navigator.onLine) return toast('Entfernen geht nur online');
-          try { await rpc('remove_friend', { fid: id }); await syncNow(); } catch (e) { return toast(e.message); }
+          try { await rpc('remove_friend', { fid: id }); await syncNow({ friends: true }); } catch (e) { return toast(e.message); }
         } else { state.friends = state.friends.filter((x) => x.id !== id); save(true); }
         close(); refresh();
       }
