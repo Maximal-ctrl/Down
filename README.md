@@ -12,6 +12,10 @@
 
 Oldschool-Eisen mit Natur: Berge, Tannenwald, Sonne und Mond in Gold- und Eisentönen. Der Himmel folgt der Uhrzeit (Morgen, Tag, Abend, Nacht), tagsüber hell wie Gym-Plakat-Papier, abends dunkel. Messing ist der Standard-Akzent, Ochsenblut-Rot das Signal. Überschriften in Anton und Oswald (SIL Open Font License, in `fonts/`).
 
+## Neu in 4.2
+
+- **kg oder lbs pro Übung** – im Training einfach auf die Spaltenüberschrift „KG ⇄“ tippen (oder ⋯ → Einheit), oder auf der Übungsseite umschalten. Die Einheit wird pro Übung gemerkt und mit dem Konto synchronisiert. Vorher-Werte, Vorschläge, Rekorde und der Scheiben-Rechner rechnen automatisch um; Volumen und Statistik bleiben in deiner Haupteinheit.
+
 ## Neu in 4.1
 
 - **Natur-Hintergrund in Gold** – Landschaft und Tag-Nacht-Himmel sind zurück, passend zum Messing-Look.

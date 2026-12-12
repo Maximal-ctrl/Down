@@ -11,6 +11,27 @@ export function num(v) {
 export const fmt = (n, d = 2) => (n == null || Number.isNaN(n) ? '' : Number(n).toLocaleString('de-DE', { maximumFractionDigits: d }));
 export const unit = () => state.settings.unit;
 
+/* ---------- Einheiten pro Übung (kg / lbs) ---------- */
+export const LB = 2.20462;
+/** Bevorzugte Einheit einer Übung (fällt auf die globale Einheit zurück) */
+export const exUnit = (exId) => state.exPrefs?.[exId]?.unit || state.settings.unit;
+/** Einheit, in der ein Übungseintrag erfasst wurde */
+export const entryUnit = (e) => (e && e.unit) || state.settings.unit;
+export function convW(v, from, to) {
+  if (v == null || from === to) return v;
+  return from === 'lbs' ? v / LB : v * LB;
+}
+/** Gewicht hübsch runden (kg auf 0,25 / lbs auf 0,5) */
+export const roundW = (v, u) => (v == null ? v : u === 'lbs' ? Math.round(v * 2) / 2 : Math.round(v * 4) / 4);
+/** Satz mit Gewicht in Zieleinheit (Kopie, nur falls nötig) */
+export function setIn(s, from, to = state.settings.unit, round = false) {
+  if (!s || from === to) return s;
+  const w = num(s.weight);
+  if (w == null) return s;
+  const c = convW(w, from, to);
+  return { ...s, weight: String(round ? roundW(c, to) : c) };
+}
+
 export function fmtVol(v) {
   const n = v >= 100000
     ? new Intl.NumberFormat('de-DE', { notation: 'compact', maximumFractionDigits: 1 }).format(v)

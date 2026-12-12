@@ -2,7 +2,7 @@ import { checkGoals } from './goals.js';
 import { state, save, uid } from './store.js';
 import { getExercise } from './exercises.js';
 import { lastSets, detectPRs } from './stats.js';
-import { confirmDialog } from './util.js';
+import { confirmDialog, exUnit, entryUnit, num, convW, roundW } from './util.js';
 import { keepAwake, stopRest } from './timer.js';
 import { go } from './nav.js';
 
@@ -27,21 +27,29 @@ export function makeEntry(exId) {
     if (p.unilateral) sets.push(newSet({ side: 'L' }), newSet({ side: 'R' }));
     else sets.push(newSet());
   }
-  return { exId, note: '', unilateral: !!p.unilateral, sets };
+  return { exId, note: '', unilateral: !!p.unilateral, unit: exUnit(exId), sets };
 }
 
 /** Kopie von Plan/Training als neue Einheit (Zielwerte als Platzhalter) */
 export function entriesFrom(exercises) {
-  return exercises.map((e) => ({
-    exId: e.exId,
-    note: e.note || '',
-    unilateral: !!e.unilateral,
-    ss: e.ss || null,
-    sets: e.sets.map((s) => newSet({
-      type: s.type, side: s.side,
-      tw: s.weight || s.tw || '', tr: s.reps || s.tr || '', tt: s.time || '', tdist: s.dist || '', tdur: s.dur || '',
-    })),
-  }));
+  return exercises.map((e) => {
+    const from = entryUnit(e), u = exUnit(e.exId);
+    const tw = (s) => {
+      const v = num(s.weight || s.tw);
+      return v == null ? '' : String(from === u ? v : roundW(convW(v, from, u), u));
+    };
+    return {
+      exId: e.exId,
+      note: e.note || '',
+      unilateral: !!e.unilateral,
+      ss: e.ss || null,
+      unit: u,
+      sets: e.sets.map((s) => newSet({
+        type: s.type, side: s.side,
+        tw: tw(s), tr: s.reps || s.tr || '', tt: s.time || '', tdist: s.dist || '', tdur: s.dur || '',
+      })),
+    };
+  });
 }
 
 export async function startWorkout({ name, exercises = [], routineId = null } = {}) {
@@ -92,7 +100,7 @@ export function routineFromWorkout(w, name) {
   return {
     id: uid(), name: name || w.name, createdAt: Date.now(),
     exercises: w.exercises.map((e) => ({
-      exId: e.exId, note: e.note || '', unilateral: !!e.unilateral, ss: e.ss || null,
+      exId: e.exId, note: e.note || '', unilateral: !!e.unilateral, ss: e.ss || null, unit: entryUnit(e),
       sets: e.sets.map((s) => newSet({ type: s.type, side: s.side, weight: s.weight, reps: s.reps, time: s.time, dist: s.dist, dur: s.dur })),
     })),
   };

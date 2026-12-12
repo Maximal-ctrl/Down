@@ -1,7 +1,7 @@
 import { state, save, uid } from './store.js';
 import { getExercise, MUSCLES } from './exercises.js';
 import { lastSets, suggestion } from './stats.js';
-import { esc, icon, fmt, num, fmtClock, actionSheet, promptDialog, confirmDialog, toast, unit } from './util.js';
+import { esc, icon, fmt, num, fmtClock, actionSheet, promptDialog, confirmDialog, toast, unit, entryUnit, convW, roundW } from './util.js';
 import { openPicker } from './picker.js';
 import { startRest, unlockAudio } from './timer.js';
 import { FIELDS, newSet, restOf, makeEntry, setComplete, plates } from './workout.js';
@@ -64,13 +64,16 @@ function block(ctx, e, i, letters) {
   const ex = getExercise(e.exId);
   const mode = ctx.mode;
   const routine = mode === 'routine';
-  const prev = routine ? null : lastSets(e.exId, ctx.w.id, mode === 'edit' ? ctx.w.start : Infinity);
+  const u = entryUnit(e);
+  const prev = routine ? null : lastSets(e.exId, ctx.w.id, mode === 'edit' ? ctx.w.start : Infinity, u);
   const pm = prev ? matchPrev(e.sets, prev) : [];
   const labels = setLabels(e.sets);
   const fields = FIELDS[ex.type] || FIELDS.w;
-  const cols = (COLS[ex.type] || COLS.w).map((c) => c.replace('KG', unit().toUpperCase()));
+  const cols = (COLS[ex.type] || COLS.w).map((c) => (c.includes('KG')
+    ? `<button class="unit-tog" data-act="ed-unit" aria-label="Einheit für diese Übung wechseln (aktuell ${u})">${c.replace('KG', u === 'lbs' ? 'LBS' : 'KG')}<i>⇄</i></button>`
+    : c));
   const rowCls = `${fields.length === 1 ? 'c1' : ''} ${routine ? 'r' : ''}`;
-  const sug = mode === 'active' ? suggestion(e.exId, ctx.w.id) : null;
+  const sug = mode === 'active' ? suggestion(e.exId, ctx.w.id, u) : null;
   const rest = restOf(e.exId);
 
   const rows = e.sets.map((s, j) => {
@@ -92,7 +95,7 @@ function block(ctx, e, i, letters) {
     <div class="ex-head">
       <div class="ex-hl">
         ${mode === 'active' ? `<button class="ex-title" data-go="/exercise/${esc(ex.id)}">${esc(ex.name)}</button>` : `<div class="ex-title">${esc(ex.name)}</div>`}
-        <div class="ex-sub">${esc(MUSCLES[ex.muscle] || '')} · ${esc(ex.equipment)}${e.unilateral ? ' · <b>Einseitig</b>' : ''}</div>
+        <div class="ex-sub">${esc(MUSCLES[ex.muscle] || '')} · ${esc(ex.equipment)}${e.unilateral ? ' · <b>Einseitig</b>' : ''}${(ex.type === 'w' || ex.type === 'b') && u !== unit() ? ` · <b>${u}</b>` : ''}</div>
       </div>
       <button class="icon-btn" data-act="ed-ex-menu" aria-label="Übungsoptionen">${icon('more')}</button>
     </div>
@@ -116,6 +119,29 @@ export function editorHTML(ctx) {
 
 async function pickRest(current) {
   return actionSheet('Pausenzeit', REST_OPTIONS.map((v) => ({ label: v ? fmtClock(v) + ' min' : 'Keine Pause', value: String(v), on: v === current })));
+}
+
+/** Einheit (kg/lbs) einer Übung wechseln – wird pro Übung gemerkt */
+async function switchUnit(ctx, e, ex) {
+  const from = entryUnit(e), to = from === 'lbs' ? 'kg' : 'lbs';
+  const has = e.sets.some((s) => num(s.weight) != null || num(s.tw) != null);
+  let convert = false;
+  if (has) {
+    const sample = e.sets.map((s) => num(s.weight) ?? num(s.tw)).find((v) => v != null);
+    const v = await actionSheet(`${ex.name}: auf ${to} umstellen`, [
+      { label: `Werte umrechnen (${fmt(sample)} ${from} → ${fmt(roundW(convW(sample, from, to), to))} ${to})`, value: 'conv', icon: 'swap' },
+      { label: `Nur Einheit ändern (Zahlen waren schon ${to})`, value: 'label', icon: 'check' },
+    ]);
+    if (!v) return false;
+    convert = v === 'conv';
+  }
+  if (convert) {
+    const c = (x) => { const n = num(x); return n == null ? x : String(roundW(convW(n, from, to), to)); };
+    e.sets.forEach((s) => { s.weight = c(s.weight); if (s.tw !== undefined) s.tw = c(s.tw); });
+  }
+  e.unit = to;
+  (state.exPrefs[e.exId] ||= {}).unit = to;
+  return true;
 }
 
 export function editorActions(getCtx) {
@@ -157,6 +183,12 @@ export function editorActions(getCtx) {
       if (e.unilateral) e.sets.push(newSet({ ...base, side: 'L' }), newSet({ ...base, side: 'R' }));
       else e.sets.push(newSet(base));
       commit(ctx);
+    },
+    'ed-unit': async (el) => {
+      const { ctx, e, ex } = at(el);
+      if (!(await switchUnit(ctx, e, ex))) return;
+      commit(ctx);
+      toast(`${ex.name} jetzt in ${entryUnit(e)} – wird für diese Übung gemerkt`);
     },
     'ed-del-set': (el) => {
       const { ctx, e, j } = at(el);
@@ -224,7 +256,7 @@ export function editorActions(getCtx) {
       if (v === 'plates') {
         const row = el.closest('.set-row');
         const ph = row.querySelector('[data-f="weight"]')?.placeholder;
-        return plateCalc(num(s.weight) || num(ph) || 60, ex.equipment === 'SZ-Stange');
+        return plateCalc(num(s.weight) || num(ph) || 60, ex.equipment === 'SZ-Stange', entryUnit(e));
       }
       const undo = v === 'del' ? undoable(ctx, 'Satz gelöscht') : null;
       if ('NWDF'.includes(v)) s.type = v;
@@ -256,6 +288,7 @@ export function editorActions(getCtx) {
         { label: e.note ? 'Notiz bearbeiten' : 'Notiz hinzufügen', value: 'note', icon: 'note' },
         ctx.mode === 'active' && { label: 'Pausenzeit ändern', value: 'rest', icon: 'timer' },
         { label: e.unilateral ? 'Einseitig (L/R) ausschalten' : 'Einseitig trainieren (L/R)', value: 'uni', icon: 'layers' },
+        (ex.type === 'w' || ex.type === 'b') && { label: `Einheit: ${entryUnit(e)} → ${entryUnit(e) === 'lbs' ? 'kg' : 'lbs'}`, value: 'unit', icon: 'swap' },
         { label: 'Übung ersetzen', value: 'swap', icon: 'swap' },
         i < n - 1 && !(e.ss && ctx.w.exercises[i + 1].ss === e.ss) && { label: 'Superset mit nächster Übung', value: 'ss', icon: 'link' },
         e.ss && { label: 'Aus Superset lösen', value: 'unss', icon: 'link' },
@@ -273,6 +306,9 @@ export function editorActions(getCtx) {
         const r = await pickRest(restOf(e.exId));
         if (r == null) return;
         (state.exPrefs[e.exId] ||= {}).rest = +r;
+      } else if (v === 'unit') {
+        if (!(await switchUnit(ctx, e, ex))) return;
+        toast(`${ex.name} jetzt in ${entryUnit(e)} – wird für diese Übung gemerkt`);
       } else if (v === 'uni') {
         e.unilateral = !e.unilateral;
         (state.exPrefs[e.exId] ||= {}).unilateral = e.unilateral;
@@ -333,8 +369,7 @@ export function editorInput(getCtx, ev) {
 }
 
 /* ---------- Scheiben-Rechner ---------- */
-export function plateCalc(weight, ez = false) {
-  const u = unit();
+export function plateCalc(weight, ez = false, u = unit()) {
   const bars = u === 'lbs' ? [45, 35, 25, 15] : ez ? [10, 7.5, 20] : [20, 15, 10];
   let bar = bars[0], total = weight;
   const html = `<div class="dlg plates">

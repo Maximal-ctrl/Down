@@ -1,6 +1,6 @@
 import { state } from './store.js';
 import { getExercise } from './exercises.js';
-import { num, fmt, unit } from './util.js';
+import { num, fmt, unit, entryUnit, setIn } from './util.js';
 
 export const sortedWorkouts = () => [...state.workouts].sort((a, b) => b.start - a.start);
 
@@ -24,7 +24,7 @@ export function workoutStats(w) {
       total++;
       if (!s.done) continue;
       sets++;
-      vol += setVolume(s, ex);
+      vol += setVolume(setIn(s, entryUnit(e)), ex);
       if (s.type !== 'W') reps += num(s.reps) || 0;
     }
   }
@@ -32,22 +32,22 @@ export function workoutStats(w) {
 }
 
 /** Letzte erledigte Sätze einer Übung (vor einem Zeitpunkt, ohne ein bestimmtes Training) */
-export function lastSets(exId, excludeId = null, before = Infinity) {
+export function lastSets(exId, excludeId = null, before = Infinity, to = unit()) {
   for (const w of sortedWorkouts()) {
     if (w.id === excludeId || w.start >= before) continue;
     for (const e of w.exercises) {
       if (e.exId !== exId) continue;
-      const sets = e.sets.filter((s) => s.done);
+      const sets = e.sets.filter((s) => s.done).map((s) => setIn(s, entryUnit(e), to, true));
       if (sets.length) return sets;
     }
   }
   return null;
 }
 
-export function exerciseHistory(exId) {
+export function exerciseHistory(exId, to = unit()) {
   const out = [];
   for (const w of sortedWorkouts()) {
-    const sets = w.exercises.filter((e) => e.exId === exId).flatMap((e) => e.sets.filter((s) => s.done));
+    const sets = w.exercises.filter((e) => e.exId === exId).flatMap((e) => e.sets.filter((s) => s.done).map((s) => setIn(s, entryUnit(e), to)));
     if (sets.length) out.push({ w, sets });
   }
   return out;
@@ -79,21 +79,21 @@ export function bestOf(sets, ex) {
   return r;
 }
 
-export function records(exId, before = Infinity, excludeId = null) {
+export function records(exId, before = Infinity, excludeId = null, to = unit()) {
   const ex = getExercise(exId);
   const all = [];
   for (const w of state.workouts) {
     if (w.id === excludeId || w.start >= before) continue;
-    for (const e of w.exercises) if (e.exId === exId) all.push(...e.sets.filter((s) => s.done));
+    for (const e of w.exercises) if (e.exId === exId) all.push(...e.sets.filter((s) => s.done).map((s) => setIn(s, entryUnit(e), to)));
   }
   return { ...bestOf(all, ex), count: all.length };
 }
 
-export function bestSetText(s, ex) {
+export function bestSetText(s, ex, u = unit()) {
   if (!s) return '';
   switch (ex.type) {
-    case 'w': return `${fmt(num(s.weight))} ${unit()} × ${fmt(num(s.reps))}`;
-    case 'b': return num(s.weight) ? `+${fmt(num(s.weight))} ${unit()} × ${fmt(num(s.reps))}` : `${fmt(num(s.reps))} Wdh.`;
+    case 'w': return `${fmt(num(s.weight), 1)} ${u} × ${fmt(num(s.reps))}`;
+    case 'b': return num(s.weight) ? `+${fmt(num(s.weight), 1)} ${u} × ${fmt(num(s.reps))}` : `${fmt(num(s.reps))} Wdh.`;
     case 't': return `${fmt(num(s.time))} s`;
     case 'c': return `${fmt(num(s.dist))} km · ${fmt(num(s.dur))} min`;
   }
@@ -108,19 +108,19 @@ export function detectPRs(w) {
     if (seen.has(e.exId)) continue;
     seen.add(e.exId);
     const ex = getExercise(e.exId);
-    const sets = w.exercises.filter((x) => x.exId === e.exId).flatMap((x) => x.sets.filter((s) => s.done));
+    const u = entryUnit(e); // Rekorde in der Einheit anzeigen, in der trainiert wurde
+    const sets = w.exercises.filter((x) => x.exId === e.exId).flatMap((x) => x.sets.filter((s) => s.done).map((s) => setIn(s, entryUnit(x), u)));
     if (!sets.length) continue;
-    const prev = records(e.exId, w.start, w.id);
+    const prev = records(e.exId, w.start, w.id, u);
     if (!prev.count) continue; // erstes Mal = Startwert, kein Rekord
     const cur = bestOf(sets, ex);
-    const u = unit();
     if (ex.type === 'w') {
-      if (cur.maxW > prev.maxW) prs.push({ exId: e.exId, label: 'Schwerstes Gewicht', value: `${fmt(cur.maxW)} ${u}` });
+      if (cur.maxW > prev.maxW + 0.01) prs.push({ exId: e.exId, label: 'Schwerstes Gewicht', value: `${fmt(cur.maxW, 1)} ${u}` });
       if (cur.maxE > prev.maxE + 0.01) prs.push({ exId: e.exId, label: 'Geschätztes 1RM', value: `${fmt(cur.maxE, 1)} ${u}` });
-      else if (cur.maxVol > prev.maxVol) prs.push({ exId: e.exId, label: 'Bester Satz', value: `${fmt(cur.maxVol, 0)} ${u}` });
+      else if (cur.maxVol > prev.maxVol + 0.01) prs.push({ exId: e.exId, label: 'Bester Satz', value: `${fmt(cur.maxVol, 0)} ${u}` });
     } else if (ex.type === 'b') {
       if (cur.maxR > prev.maxR) prs.push({ exId: e.exId, label: 'Meiste Wiederholungen', value: `${fmt(cur.maxR)}` });
-      if (cur.maxW > prev.maxW) prs.push({ exId: e.exId, label: 'Meistes Zusatzgewicht', value: `${fmt(cur.maxW)} ${u}` });
+      if (cur.maxW > prev.maxW + 0.01) prs.push({ exId: e.exId, label: 'Meistes Zusatzgewicht', value: `${fmt(cur.maxW, 1)} ${u}` });
     } else if (ex.type === 't') {
       if (cur.maxT > prev.maxT) prs.push({ exId: e.exId, label: 'Längste Zeit', value: `${fmt(cur.maxT)} s` });
     } else if (ex.type === 'c') {
@@ -131,13 +131,12 @@ export function detectPRs(w) {
 }
 
 /** Vorschlag für progressive Überlastung */
-export function suggestion(exId, excludeId) {
+export function suggestion(exId, excludeId, u = unit()) {
   const ex = getExercise(exId);
-  const last = lastSets(exId, excludeId);
+  const last = lastSets(exId, excludeId, Infinity, u);
   if (!last) return null;
   const work = last.filter((s) => s.type !== 'W');
   if (!work.length) return null;
-  const u = unit();
   if (ex.type === 'w') {
     const top = work.reduce((a, s) => {
       const aw = num(a.weight) || 0, sw = num(s.weight) || 0;
@@ -147,9 +146,11 @@ export function suggestion(exId, excludeId) {
     if (!w || !r) return null;
     const small = ['Kurzhantel', 'Kabel', 'Maschine', 'Kettlebell'].includes(ex.equipment);
     const inc = u === 'lbs' ? 5 : small ? 2 : 2.5;
+    // umgerechnete lbs-Werte (z. B. 220,5) auf ein Scheiben-taugliches Gewicht bringen
+    const up = u === 'lbs' ? Math.max(Math.round((w + inc) / 2.5) * 2.5, w + 2.5) : w + inc;
     const last = `${fmt(w)} ${u} × ${fmt(r)}`;
-    if (r >= 12) return { last, next: `${fmt(w + inc)} ${u} × ${fmt(Math.max(r - 3, 6))}` };
-    return { last, next: `${fmt(w)} ${u} × ${fmt(r + 1)}  oder  ${fmt(w + inc)} ${u} × ${fmt(r)}` };
+    if (r >= 12) return { last, next: `${fmt(up)} ${u} × ${fmt(Math.max(r - 3, 6))}` };
+    return { last, next: `${fmt(w)} ${u} × ${fmt(r + 1)}  oder  ${fmt(up)} ${u} × ${fmt(r)}` };
   }
   if (ex.type === 'b') {
     const r = Math.max(...work.map((s) => num(s.reps) || 0));

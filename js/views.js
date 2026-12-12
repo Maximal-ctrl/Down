@@ -5,7 +5,7 @@ import {
   exerciseHistory, bestOf, bestSetText, records, e1rm, detectPRs, usageCount,
 } from './stats.js';
 import {
-  esc, icon, logoMark, fmt, num, fmtVol, fmtDur, fmtClock, fmtDate, fmtTime, relDay, dayDiff, unit,
+  esc, icon, logoMark, fmt, num, fmtVol, fmtDur, fmtClock, fmtDate, fmtTime, relDay, dayDiff, unit, exUnit, entryUnit,
   toast, openSheet, actionSheet, confirmDialog, promptDialog, confetti, isStandalone, isIOS,
 } from './util.js';
 import { lineChart, barChart, ring } from './charts.js';
@@ -648,7 +648,7 @@ function exerciseSummary(w) {
     return `<div class="card exs">
       <button class="exs-title" data-go="/exercise/${esc(ex.id)}">${esc(ex.name)} ${icon('chev', 'xs faint')}</button>
       ${e.note ? `<p class="exs-note">${esc(e.note)}</p>` : ''}
-      <ul>${e.sets.map((s, j) => `<li class="t-${s.type}"><span class="sl">${s.type === 'D' || s.type === 'F' ? s.type + (s.side || '') : labels[j]}</span>${esc(bestSetText(s, ex))}${s.type !== 'W' && ex.type === 'w' && num(s.reps) ? `<small>1RM ≈ ${fmt(e1rm(num(s.weight), num(s.reps)), 1)}</small>` : ''}</li>`).join('')}</ul>
+      <ul>${e.sets.map((s, j) => `<li class="t-${s.type}"><span class="sl">${s.type === 'D' || s.type === 'F' ? s.type + (s.side || '') : labels[j]}</span>${esc(bestSetText(s, ex, entryUnit(e)))}${s.type !== 'W' && ex.type === 'w' && num(s.reps) ? `<small>1RM ≈ ${fmt(e1rm(num(s.weight), num(s.reps)), 1)}</small>` : ''}</li>`).join('')}</ul>
     </div>`;
   }).join('') || '<p class="muted">Keine Übungen.</p>';
 }
@@ -983,18 +983,18 @@ const exerciseView = {
   unmount() { mover?.stop(); mover = null; },
   render(id) {
     const ex = getExercise(id);
-    const hist = exerciseHistory(id);
-    const r = records(id);
-    const u = unit();
+    const u = exUnit(id);
+    const hist = exerciseHistory(id, u);
+    const r = records(id, Infinity, null, u);
     let tiles = '', points = [], chartTitle = '';
     if (ex.type === 'w') {
       tiles = `<div class="stat"><span>1RM (geschätzt)</span><b>${r.maxE ? fmt(r.maxE, 1) + ' ' + u : '–'}</b></div>
-        <div class="stat"><span>Max. Gewicht</span><b>${r.maxW ? fmt(r.maxW) + ' ' + u : '–'}</b></div>
+        <div class="stat"><span>Max. Gewicht</span><b>${r.maxW ? fmt(r.maxW, 1) + ' ' + u : '–'}</b></div>
         <div class="stat"><span>Bester Satz</span><b>${r.maxVol ? fmt(r.maxVol, 0) + ' ' + u : '–'}</b></div>`;
       points = hist.map((h) => ({ x: h.w.start, y: bestOf(h.sets, ex).maxE })).filter((p) => p.y).reverse();
       chartTitle = 'Geschätztes 1RM';
     } else if (ex.type === 'b') {
-      tiles = `<div class="stat"><span>Meiste Wdh.</span><b>${r.maxR || '–'}</b></div><div class="stat"><span>Zusatzgewicht</span><b>${r.maxW ? fmt(r.maxW) + ' ' + u : '–'}</b></div><div class="stat"><span>Einheiten</span><b>${hist.length}</b></div>`;
+      tiles = `<div class="stat"><span>Meiste Wdh.</span><b>${r.maxR || '–'}</b></div><div class="stat"><span>Zusatzgewicht</span><b>${r.maxW ? fmt(r.maxW, 1) + ' ' + u : '–'}</b></div><div class="stat"><span>Einheiten</span><b>${hist.length}</b></div>`;
       points = hist.map((h) => ({ x: h.w.start, y: bestOf(h.sets, ex).maxR })).filter((p) => p.y).reverse();
       chartTitle = 'Meiste Wiederholungen';
     } else if (ex.type === 't') {
@@ -1010,6 +1010,7 @@ const exerciseView = {
       <div class="eyebrow">${esc(MUSCLES[ex.muscle] || '')}${ex.secondary.length ? ' · ' + ex.secondary.map((s) => MUSCLES[s]).join(', ') : ''}</div>
       <h1 class="title">${esc(ex.name)}</h1>
       <p class="muted">${esc(ex.equipment)}${ex.custom ? ' · Eigene Übung' : ''}</p>
+      ${ex.type === 'w' || ex.type === 'b' ? `<div class="field unit-seg"><span>Gewicht bei dieser Übung</span><div class="seg" id="ex-unit"><button data-act="ex-unit" data-v="kg" class="${u === 'kg' ? 'on' : ''}">kg</button><button data-act="ex-unit" data-v="lbs" class="${u === 'lbs' ? 'on' : ''}">lbs</button></div></div>` : ''}
       ${(() => { const h = howTo(ex); return `<section class="card ex-visual">
         <div class="exv-move"><div class="move-box" id="move-box"></div>
           <button class="btn btn-soft sm" data-act="anim" id="anim-btn">${icon('play')} Bewegung abspielen</button></div>
@@ -1027,10 +1028,21 @@ const exerciseView = {
       <h2 class="sec">Verlauf <span class="count">${hist.length}</span></h2>
       ${hist.length ? hist.slice(0, 30).map((h) => `<button class="card exs" data-go="/workout/${h.w.id}">
           <div class="exs-title">${relDay(h.w.start)} <small>${esc(h.w.name)}</small></div>
-          <ul>${h.sets.map((s) => `<li class="t-${s.type}"><span class="sl">${s.type === 'N' ? '•' : s.type}${s.side || ''}</span>${esc(bestSetText(s, ex))}</li>`).join('')}</ul></button>`).join('')
+          <ul>${h.sets.map((s) => `<li class="t-${s.type}"><span class="sl">${s.type === 'N' ? '•' : s.type}${s.side || ''}</span>${esc(bestSetText(s, ex, u))}</li>`).join('')}</ul></button>`).join('')
         : `<div class="empty small"><p>Du hast diese Übung noch nicht gemacht.</p></div>`}`;
   },
   actions: {
+    'ex-unit': (el) => {
+      const id = location.hash.split('/')[2];
+      const v = el.dataset.v;
+      if (exUnit(id) === v) return;
+      (state.exPrefs[id] ||= {}).unit = v;
+      // laufendes Training: noch leere Einträge dieser Übung mitziehen
+      state.active?.exercises.forEach((e) => { if (e.exId === id && !e.sets.some((s) => s.done || num(s.weight) != null)) e.unit = v; });
+      save(true);
+      refresh();
+      toast(`${getExercise(id).name}: ab jetzt in ${v}`);
+    },
     anim: (el) => {
       if (!mover) return;
       const on = el.classList.toggle('on');
@@ -1168,7 +1180,7 @@ const profile = {
         <button class="row danger" data-act="reset"><span class="row-ic">${icon('trash')}</span><span class="row-txt"><b>Alle Daten löschen</b></span></button>
       </div>
       <input type="file" id="imp-file" accept="application/json,.json" hidden>
-      <p class="fine center brand-foot">${logoMark(22)} Down 4.1</p>`;
+      <p class="fine center brand-foot">${logoMark(22)} Down 4.2</p>`;
   },
   actions: {
     name: async () => { const v = await promptDialog('Wie heißt du?', { value: state.settings.name, placeholder: 'Vorname' }); if (v != null) { state.settings.name = v.trim(); save(); refresh(); } },
