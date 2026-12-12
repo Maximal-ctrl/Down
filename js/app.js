@@ -1,0 +1,125 @@
+import { state } from './store.js';
+import { views, globalActions, showOnboarding } from './views.js';
+import { esc, icon, fmtClock, toast } from './util.js';
+import { restoreRest, keepAwake } from './timer.js';
+import { setRenderer, go, markInternal } from './nav.js';
+
+const viewEl = document.getElementById('view');
+let current = null, currentName = '';
+
+const ROUTES = [
+  [/^\/?(?:home)?$/, 'home'],
+  [/^\/training$/, 'training'],
+  [/^\/routine\/([\w-]+)$/, 'routine'],
+  [/^\/active$/, 'active'],
+  [/^\/summary\/([\w-]+)$/, 'summary'],
+  [/^\/history$/, 'history'],
+  [/^\/workout\/([\w-]+)\/edit$/, 'workoutEdit'],
+  [/^\/workout\/([\w-]+)$/, 'workout'],
+  [/^\/stats$/, 'stats'],
+  [/^\/exercises$/, 'exercises'],
+  [/^\/exercise\/([\w-]+)$/, 'exercise'],
+  [/^\/profile$/, 'profile'],
+];
+const TAB_OF = { home: 'home', training: 'training', exercises: 'training', exercise: 'training', history: 'history', workout: 'history', stats: 'stats', profile: 'profile' };
+
+function parse() {
+  const h = location.hash.replace(/^#/, '') || '/';
+  for (const [re, name] of ROUTES) {
+    const m = h.match(re);
+    if (m) return [name, m.slice(1)];
+  }
+  return ['home', []];
+}
+
+function render(keepScroll = false) {
+  const [name, params] = parse();
+  const y = window.scrollY;
+  current?.unmount?.();
+  const view = views[name];
+  current = view; currentName = name;
+  document.body.classList.toggle('focus', !!view.focus);
+  document.body.dataset.view = name;
+  viewEl.innerHTML = view.render(...params);
+  view.mount?.(viewEl, ...params);
+  document.querySelectorAll('#tabs a').forEach((a) => a.classList.toggle('on', a.dataset.tab === TAB_OF[name]));
+  renderMini();
+  tickElapsed();
+  window.scrollTo(0, keepScroll ? y : 0);
+}
+setRenderer(render);
+
+window.addEventListener('hashchange', () => { markInternal(); render(); });
+
+/* ---------- Event-Delegation ---------- */
+document.getElementById('app').addEventListener('click', (e) => {
+  const g = e.target.closest('[data-go]');
+  if (g) { e.preventDefault(); go(g.dataset.go); return; }
+  const a = e.target.closest('[data-act]');
+  if (a) {
+    const fn = current?.actions?.[a.dataset.act] || globalActions[a.dataset.act];
+    if (fn) { e.preventDefault(); fn(a, e); }
+    return;
+  }
+  const tab = e.target.closest('#tabs a');
+  if (tab && tab.classList.contains('on')) { e.preventDefault(); window.scrollTo({ top: 0, behavior: 'smooth' }); }
+});
+viewEl.addEventListener('input', (e) => current?.onInput?.(e));
+viewEl.addEventListener('change', (e) => current?.onChange?.(e));
+viewEl.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' && e.target.matches('.set-in')) {
+    e.preventDefault();
+    const ins = [...viewEl.querySelectorAll('.set-in')];
+    const next = ins[ins.indexOf(e.target) + 1];
+    if (next) next.focus(); else e.target.blur();
+  }
+});
+// Beim Antippen eines Feldes Inhalt markieren – schneller überschreiben
+viewEl.addEventListener('focusin', (e) => { if (e.target.matches('.set-in')) setTimeout(() => e.target.select?.(), 0); });
+
+/* ---------- Laufende Uhr & Mini-Leiste ---------- */
+function tickElapsed() {
+  if (!state.active) return;
+  const s = (Date.now() - state.active.start) / 1000;
+  document.querySelectorAll('[data-elapsed]').forEach((el) => { el.textContent = fmtClock(s); });
+}
+setInterval(tickElapsed, 1000);
+
+function renderMini() {
+  const el = document.getElementById('mini');
+  const show = !!state.active && !current?.focus;
+  document.body.classList.toggle('has-mini', show);
+  el.innerHTML = show ? `<button class="mini" data-go="/active"><span class="pulse"></span>
+    <span class="mini-t"><b>${esc(state.active.name)}</b><small>Training läuft · <span data-elapsed></span></small></span>
+    <span class="mini-go">Weiter ${icon('chev')}</span></button>` : '';
+}
+
+/* ---------- Design ---------- */
+function applyTheme() {
+  const t = state.settings.theme;
+  const dark = t === 'dark' || (t === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches);
+  document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+  document.querySelector('meta[name=theme-color]').content = dark ? '#0A0A0D' : '#F4F4F1';
+}
+window.addEventListener('down:theme', applyTheme);
+matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', applyTheme);
+window.addEventListener('down:save-error', () => toast('Speicher voll – bitte Sicherung exportieren'));
+
+/* ---------- Start ---------- */
+applyTheme();
+render();
+restoreRest();
+if (state.active) keepAwake(true);
+if (!state.settings.onboarded) showOnboarding();
+
+/* ---------- Offline / Updates ---------- */
+if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+  navigator.serviceWorker.register('sw.js').then((reg) => {
+    setInterval(() => reg.update().catch(() => {}), 30 * 60 * 1000);
+  }).catch(() => {});
+  let had = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (!had) { had = true; return; }
+    toast('Down wurde aktualisiert', { action: 'Neu laden', onAction: () => location.reload() });
+  });
+}

@@ -1,0 +1,77 @@
+const KEY = 'down:v1';
+
+function defaults() {
+  return {
+    v: 1,
+    createdAt: Date.now(),
+    settings: {
+      name: '', unit: 'kg', rest: 90, weeklyGoal: 3, theme: 'dark',
+      sound: true, vibrate: true, keepAwake: true, onboarded: false,
+    },
+    customExercises: [],
+    routines: [],
+    workouts: [],
+    active: null,
+    body: [],
+    exPrefs: {},
+  };
+}
+
+function hydrate(d) {
+  const def = defaults();
+  return Object.assign(def, d, { settings: Object.assign(def.settings, d && d.settings) });
+}
+
+function load() {
+  try {
+    const raw = localStorage.getItem(KEY);
+    if (raw) return hydrate(JSON.parse(raw));
+  } catch (e) {
+    console.error('Daten konnten nicht geladen werden', e);
+  }
+  return defaults();
+}
+
+export const state = load();
+
+let timer = null;
+export function save(immediate = false) {
+  clearTimeout(timer);
+  const write = () => {
+    try {
+      localStorage.setItem(KEY, JSON.stringify(state));
+    } catch (e) {
+      console.error(e);
+      window.dispatchEvent(new CustomEvent('down:save-error'));
+    }
+  };
+  if (immediate) write(); else timer = setTimeout(write, 200);
+}
+
+export function uid() {
+  return Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+}
+
+export function exportData() {
+  return JSON.stringify({ app: 'down', version: 1, exportedAt: new Date().toISOString(), data: state }, null, 2);
+}
+
+export function importData(text) {
+  const o = JSON.parse(text);
+  const d = o && o.data ? o.data : o;
+  if (!d || !Array.isArray(d.workouts)) throw new Error('Das ist keine gültige Down-Sicherung.');
+  const next = hydrate(d);
+  Object.keys(state).forEach((k) => delete state[k]);
+  Object.assign(state, next);
+  save(true);
+}
+
+export function resetAll() {
+  localStorage.removeItem(KEY);
+}
+
+// Nichts verlieren: beim Verlassen/Minimieren sofort speichern
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') save(true); });
+window.addEventListener('pagehide', () => save(true));
+// Browser bitten, die Daten dauerhaft zu behalten (Safari löscht sonst ggf. nach Inaktivität)
+if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
