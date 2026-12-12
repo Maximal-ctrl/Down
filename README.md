@@ -10,7 +10,16 @@
 
 ## Design
 
-Glasflächen im Apple-Look („Liquid Glass“) liegen über einer animierten Naturlandschaft mit Bergen, Tannenwald, Sternen und Polarlicht. Der Himmel folgt der Tageszeit (Morgen, Tag, Abend, Nacht) und hat jeweils eine helle und eine dunkle Variante. Beim Scrollen bewegen sich die Ebenen leicht gegeneinander (Parallax).
+Oldschool-Eisen statt Glas und Natur: warmes Eisen-Schwarz am Abend, Gym-Plakat-Papier am Tag (automatisch nach Uhrzeit oder fest). Messing als Standard-Akzent, Ochsenblut-Rot als Signal, kantige Karten, Körnung und Vignette. Überschriften in Anton und Oswald (beide unter SIL Open Font License, liegen in `fonts/`).
+
+## Neu in 4.0
+
+- **Neues Design** im Stil der goldenen Bodybuilding-Ära, mit neuem App-Icon (Hantelscheibe mit Messingring).
+- **Über 1000 Übungen** – Varianten für Langhantel, Kurzhantel, Kabel, Maschine, Kettlebell, Band, Trap Bar, Landmine und mehr; die Liste lädt beim Scrollen nach.
+- **Muskelanalyse mit 24 Einzelmuskeln** (obere Brust, seitliche/hintere Schulter, Brachialis, Sägezahn, mittlerer Gesäßmuskel …) mit Faserrichtung auf der Karte. In der Statistik gibt es drei Ansichten: Volumen (7 Tage), Erholung (jetzt) und Balance (Drücken:Ziehen, Quads:Beinbeuger, Vorne:Hinten, Schulter). Muskeln lassen sich antippen.
+- **Neue Animationen**: schattierter Athlet mit Muskeln, die sich beim Anspannen aufhellen, echtem Hantel-Equipment, Tempo-Anzeige (Kraft ↑, Halten, Langsam ↓) und über 30 Bewegungsmustern.
+- **Freunde-Tab**: Stand als Link teilen, Freunde per Link oder Code hinzufügen, Wochen-Rangliste, Aktivität mit Rekorden, Vergleich der großen Übungen. Ohne Konto und Server, Updates kommen über geteilte Links.
+- **Schlichtere Menüs**: Startseite und Profil zeigen nur noch das Wichtigste. Das Profil erreichst du über deinen Avatar auf „Heute“.
 
 ## Neu in 3.0
 

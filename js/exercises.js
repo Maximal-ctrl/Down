@@ -1,4 +1,5 @@
 import { state } from './store.js';
+import { generate, EQ } from './exdb.js';
 
 export const MUSCLES = {
   brust: 'Brust', ruecken: 'Rücken', unterer_ruecken: 'Unterer Rücken', trapez: 'Trapez',
@@ -7,7 +8,7 @@ export const MUSCLES = {
   adduktoren: 'Adduktoren', waden: 'Waden', ganzkoerper: 'Ganzkörper', cardio: 'Cardio',
 };
 
-export const EQUIPMENT = ['Langhantel', 'Kurzhantel', 'Maschine', 'Kabel', 'Körpergewicht', 'SZ-Stange', 'Smith-Maschine', 'Kettlebell', 'Band', 'Sonstiges'];
+export const EQUIPMENT = Object.values(EQ);
 
 export const TYPES = { w: 'Gewicht & Wiederholungen', b: 'Körpergewicht (+ Zusatzgewicht)', t: 'Zeit (Sekunden)', c: 'Distanz & Dauer' };
 
@@ -175,7 +176,18 @@ export const BUILTIN = RAW.trim().split('\n').map((l) => {
   const [id, name, muscle, sec, equipment, type] = l.split('|');
   return { id, name, muscle, secondary: sec ? sec.split(',') : [], equipment, type };
 });
+// Erweiterung: ~900 weitere Varianten (ohne Dubletten)
+{
+  const key = (n, eq) => n.toLowerCase().replace(/\s*\(.*?\)\s*/g, ' ').replace(/[^a-zäöüß0-9]+/g, ' ').trim() + '|' + eq;
+  const have = new Set(BUILTIN.map((e) => key(e.name, e.equipment)));
+  for (const e of generate()) {
+    const k = key(e.name, e.equipment);
+    if (have.has(k)) continue;
+    have.add(k); BUILTIN.push(e);
+  }
+}
 const MAP = new Map(BUILTIN.map((e) => [e.id, e]));
+let sorted = null;
 
 export function getExercise(id) {
   return MAP.get(id) || state.customExercises.find((e) => e.id === id) ||
@@ -183,8 +195,14 @@ export function getExercise(id) {
 }
 
 export function allExercises() {
-  return [...BUILTIN, ...state.customExercises].sort((a, b) => a.name.localeCompare(b.name, 'de'));
+  const sig = state.customExercises.map((e) => e.name + e.muscle + e.equipment).join('|');
+  if (!sorted || sorted.sig !== sig) {
+    sorted = [...BUILTIN, ...state.customExercises].sort((a, b) => a.name.localeCompare(b.name, 'de'));
+    sorted.sig = sig;
+  }
+  return sorted;
 }
+export const exerciseCount = () => BUILTIN.length;
 
 // Vorlagen: [Übung, Sätze, Ziel-Wdh.]
 export const TEMPLATES = [

@@ -1,5 +1,7 @@
 // Bewegungsmuster: Animierte Figur + Ausführung
 import { getExercise } from './exercises.js';
+import { athlete, G } from './athlete.js';
+import { exerciseLevels } from './anatomy.js';
 
 const L = { torso: 30, ua: 15, fa: 14, th: 19.5, sh: 19.5 };
 const dir = (a) => { const r = (a * Math.PI) / 180; return [Math.sin(r), -Math.cos(r)]; };
@@ -27,8 +29,8 @@ const STAND = { hip: [50, 61], torso: 0, ankle: [51, 99], hand: [51, 60], knee: 
 const P = {
   squat: { gear: 'barShoulder', a: { ...STAND, hand: [44, 32], elbow: [-1, 1] }, b: { hip: [35, 81], torso: 42, ankle: [52, 99], hand: [50, 60], knee: [1, -0.2], elbow: [-1, 1] } },
   hinge: { gear: 'bar', a: { ...STAND, hand: [53, 60] }, b: { hip: [38, 70], torso: 68, ankle: [52, 99], hand: [65, 90], knee: [1, 0], elbow: [0, 1] } },
-  hpress: { gear: 'barBench', lie: true, a: { hip: [34, 66], torso: 90, ankle: [20, 99], hand: [63, 38], knee: [0, -1], elbow: [0, 1] }, b: { hip: [34, 66], torso: 90, ankle: [20, 99], hand: [62, 60], knee: [0, -1], elbow: [-0.6, 1] } },
-  fly: { gear: 'dbBench', lie: true, a: { hip: [34, 66], torso: 90, ankle: [20, 99], hand: [63, 38], knee: [0, -1], elbow: [0, -1] }, b: { hip: [34, 66], torso: 90, ankle: [20, 99], hand: [48, 66], knee: [0, -1], elbow: [0, -1] } },
+  hpress: { gear: 'barBench', lie: true, flip: true, a: { hip: [34, 66], torso: 90, ankle: [20, 99], hand: [63, 38], knee: [0, -1], elbow: [0, 1] }, b: { hip: [34, 66], torso: 90, ankle: [20, 99], hand: [62, 60], knee: [0, -1], elbow: [-0.6, 1] } },
+  fly: { gear: 'dbBench', lie: true, flip: true, a: { hip: [34, 66], torso: 90, ankle: [20, 99], hand: [63, 38], knee: [0, -1], elbow: [0, -1] }, b: { hip: [34, 66], torso: 90, ankle: [20, 99], hand: [48, 66], knee: [0, -1], elbow: [0, -1] } },
   pushup: { gear: '', a: { hip: [47, 85], torso: 67, ankle: [14, 99], hand: [75, 99], knee: [0, -1], elbow: [-1, 0] }, b: { hip: [47, 93], torso: 80, ankle: [14, 99], hand: [75, 99], knee: [0, -1], elbow: [-1, -1] } },
   vpress: { gear: 'bar', a: { ...STAND, hand: [57, 30], elbow: [1, 1] }, b: { ...STAND, hand: [52, 3], elbow: [1, 0] } },
   vpull: { gear: 'pullbar', a: { hip: [50, 64], torso: 0, ankle: [46, 101], hand: [52, 6], knee: [1, 0], elbow: [-1, 0] }, b: { hip: [50, 48], torso: 6, ankle: [45, 85], hand: [52, 6], knee: [1, 0], elbow: [-1, 0.4] } },
@@ -38,7 +40,7 @@ const P = {
   triext: { gear: 'cableTop', a: { ...STAND, hand: [60, 42], elbow: [-0.5, 1] }, b: { ...STAND, hand: [53, 60], elbow: [-0.5, 1] } },
   raise: { gear: 'db', a: { ...STAND, hand: [52, 59] }, b: { ...STAND, hand: [78, 33], elbow: [0, -0.3] } },
   lunge: { gear: 'db', a: { hip: [50, 61], torso: 0, ankle: [56, 99], ankle2: [44, 99], hand: [50, 60], knee: [1, 0], knee2: [1, 0] }, b: { hip: [46, 79], torso: 0, ankle: [66, 99], ankle2: [25, 99], hand: [46, 78], knee: [1, -0.5], knee2: [0, 1] } },
-  legcurl: { gear: 'bench', lie: true, a: { hip: [45, 70], torso: -90, ankle: [83, 70], hand: [16, 78], knee: [1, 0], elbow: [0, 1] }, b: { hip: [45, 70], torso: -90, ankle: [62, 48], hand: [16, 78], knee: [1, 0.6], elbow: [0, 1] } },
+  legcurl: { gear: 'bench', lie: true, flip: true, a: { hip: [45, 70], torso: -90, ankle: [83, 70], hand: [16, 78], knee: [1, 0], elbow: [0, 1] }, b: { hip: [45, 70], torso: -90, ankle: [62, 48], hand: [16, 78], knee: [1, 0.6], elbow: [0, 1] } },
   legext: { gear: 'seat', a: { hip: [40, 70], torso: -8, ankle: [60, 90], hand: [44, 72], knee: [1, -1], elbow: [0, 1] }, b: { hip: [40, 70], torso: -8, ankle: [78, 67], hand: [44, 72], knee: [1, -1], elbow: [0, 1] } },
   calf: { gear: 'db', a: { ...STAND }, b: { ...STAND, hip: [50, 56], ankle: [51, 94], hand: [51, 55] } },
   shrug: { gear: 'db', a: { ...STAND }, b: { ...STAND, hip: [50, 59], hand: [51, 56] } },
@@ -49,29 +51,52 @@ const P = {
   dip: { gear: 'bars', a: { hip: [50, 62], torso: 4, ankle: [42, 96], hand: [53, 60], knee: [-1, 0], elbow: [-1, 0] }, b: { hip: [50, 76], torso: 14, ankle: [40, 108], hand: [53, 60], knee: [-1, 0], elbow: [-1, -0.2] } },
   swing: { gear: 'kb', a: { hip: [38, 68], torso: 62, ankle: [52, 99], hand: [56, 88], knee: [1, 0], elbow: [0, 1] }, b: { ...STAND, hand: [80, 36], elbow: [0, -1] } },
   olympic: { gear: 'bar', a: { hip: [38, 74], torso: 58, ankle: [52, 99], hand: [62, 90], knee: [1, 0], elbow: [0, 1] }, b: { ...STAND, hand: [52, 3], elbow: [1, 0] } },
+  pullover: { gear: 'dbBench', lie: true, flip: true, a: { hip: [34, 66], torso: 90, ankle: [20, 99], hand: [64, 40], knee: [0, -1], elbow: [1, 0] }, b: { hip: [34, 66], torso: 90, ankle: [20, 99], hand: [90, 64], knee: [0, -1], elbow: [0, -1] } },
+  reardelt: { gear: 'db', a: { hip: [40, 64], torso: 70, ankle: [52, 99], hand: [69, 82], knee: [1, 0], elbow: [1, 0] }, b: { hip: [40, 64], torso: 70, ankle: [52, 99], hand: [62, 64], knee: [1, 0], elbow: [-1, 0.6] } },
+  uprow: { gear: 'barLight', a: { ...STAND, hand: [53, 62] }, b: { ...STAND, hand: [55, 37], elbow: [-0.2, -1] } },
+  ohext: { gear: 'db', a: { ...STAND, hand: [44, 26], elbow: [1, -1] }, b: { ...STAND, hand: [51, 3], elbow: [1, -0.4] } },
+  skull: { gear: 'ezBench', lie: true, flip: true, a: { hip: [34, 66], torso: 90, ankle: [20, 99], hand: [65, 38], knee: [0, -1], elbow: [0, -1] }, b: { hip: [34, 66], torso: 90, ankle: [20, 99], hand: [76, 56], knee: [0, -1], elbow: [-1, -1] } },
+  kickback: { gear: 'db', a: { hip: [40, 64], torso: 70, ankle: [52, 99], hand: [62, 76], knee: [1, 0], elbow: [-1, -1] }, b: { hip: [40, 64], torso: 70, ankle: [52, 99], hand: [40, 62], knee: [1, 0], elbow: [0, -1] } },
+  legpress: { gear: 'sled', a: { hip: [42, 80], torso: -58, ankle: [66, 58], knee: [1, -1], hand: [40, 84], elbow: [0, 1] }, b: { hip: [42, 80], torso: -58, ankle: [80, 50], knee: [1, -1], hand: [40, 84], elbow: [0, 1] } },
+  nordic: { gear: 'mat', a: { hip: [44, 80], torso: 0, ankle: [24, 98], knee: [1, 0.2], hand: [50, 76], elbow: [1, 0] }, b: { hip: [58, 88], torso: 58, ankle: [24, 98], knee: [1, 0.2], hand: [82, 94], elbow: [0, 1] } },
+  legraise: { gear: 'mat', a: { hip: [52, 95], torso: -90, ankle: [88, 97], hand: [26, 99], knee: [0, -1], elbow: [0, 1] }, b: { hip: [52, 95], torso: -90, ankle: [56, 60], hand: [26, 99], knee: [1, -1], elbow: [0, 1] } },
+  rollout: { gear: 'wheel', a: { hip: [42, 80], torso: 52, ankle: [16, 98], knee: [0, 1], hand: [58, 96], elbow: [0, 1] }, b: { hip: [52, 88], torso: 78, ankle: [16, 98], knee: [0, 1], hand: [86, 96], elbow: [0, 1] } },
+  hyper: { gear: 'hyper', a: { hip: [42, 69], torso: 90, ankle: [14, 82], knee: [0, 1], hand: [66, 66], elbow: [-1, 0] }, b: { hip: [42, 69], torso: 160, ankle: [14, 82], knee: [0, 1], hand: [56, 90], elbow: [-1, 0] } },
+  carry: { gear: 'db', a: { hip: [50, 61], torso: 2, ankle: [62, 97], ankle2: [40, 99], hand: [52, 62], hand2: [50, 62], knee: [1, -0.3], knee2: [0, 1] }, b: { hip: [50, 61], torso: 2, ankle: [40, 99], ankle2: [62, 97], hand: [52, 62], hand2: [50, 62], knee: [0, 1], knee2: [1, -0.3] } },
+  ropes: { gear: 'rope', a: { hip: [44, 70], torso: 16, ankle: [52, 99], hand: [74, 52], knee: [1, -0.3], elbow: [0, 1] }, b: { hip: [44, 70], torso: 16, ankle: [52, 99], hand: [72, 72], knee: [1, -0.3], elbow: [0, 1] } },
+  sled: { gear: 'sledPush', a: { hip: [42, 64], torso: 50, ankle: [60, 97], ankle2: [24, 99], hand: [80, 52], knee: [1, -0.4], knee2: [0, 1] }, b: { hip: [46, 64], torso: 50, ankle: [24, 99], ankle2: [60, 97], hand: [82, 52], knee: [0, 1], knee2: [1, -0.4] } },
+  jump: { gear: 'box', a: { hip: [36, 80], torso: 40, ankle: [52, 99], hand: [34, 76], knee: [1, -0.2], elbow: [0, 1] }, b: { hip: [50, 50], torso: 0, ankle: [51, 88], hand: [62, 24], knee: [1, 0], elbow: [0, -1] } },
   cardio: { gear: '', a: { hip: [50, 60], torso: 10, ankle: [64, 95], ankle2: [36, 90], hand: [62, 46], hand2: [40, 62], knee: [1, -0.4], knee2: [0, 1], elbow: [0, 1] }, b: { hip: [50, 60], torso: 10, ankle: [36, 90], ankle2: [64, 95], hand: [40, 62], hand2: [62, 46], knee: [0, 1], knee2: [1, -0.4], elbow: [0, 1] } },
 };
 
+// Weitere Muster → vorhandene Bewegung
+const ALIAS = { facepull: 'standrow', rotation: 'standrow', antirot: 'standrow', pushdown: 'triext', wrist: 'curl', hang: 'vpull', kickleg: 'legcurl', abduct: 'legext', adduct: 'legext', twist: 'crunch', sidebend: 'shrug', getup: 'swing', burpee: 'pushup' };
+// Bei welchen Mustern ist a→b die Kraftphase (konzentrisch)?
+const CON_AB = new Set(['curl', 'raise', 'row', 'standrow', 'triext', 'legcurl', 'legext', 'calf', 'shrug', 'crunch', 'hipthrust', 'hangleg', 'vpull', 'swing', 'olympic', 'vpress', 'uprow', 'reardelt', 'kickback', 'ohext', 'legpress', 'jump', 'legraise', 'hyper']);
+const STATIC = new Set(['plank']);
+
 const OF = {
-  squat: 'squat front-squat smith-squat goblet hack-squat pendulum leg-press sissy bw-squat pistol wall-sit box-jump trap-dl',
-  hinge: 'deadlift rdl rdl-db stiff-leg sumo-dl rack-pull good-morning hyperext reverse-hyper',
+  legpress: 'leg-press', jump: 'box-jump', hyper: 'hyperext reverse-hyper', pullover: 'pullover-db', uprow: 'upright-row', reardelt: 'reverse-fly-db',
+  skull: 'skullcrusher', kickback: 'kickback', ohext: 'overhead-db overhead-cable', carry: 'farmers', nordic: 'nordic', legraise: 'leg-raise', rollout: 'ab-wheel',
+  squat: 'squat front-squat smith-squat goblet hack-squat pendulum sissy bw-squat pistol wall-sit trap-dl',
+  hinge: 'deadlift rdl rdl-db stiff-leg sumo-dl rack-pull good-morning ',
   hpress: 'bench-bb bench-db incline-bb incline-db decline-bb bench-smith incline-smith chest-press incline-chest-press close-grip-bench jm-press landmine-press',
-  fly: 'fly-db incline-fly-db pec-deck cable-fly cable-fly-low cable-fly-high pullover-db reverse-pec-deck',
+  fly: 'fly-db incline-fly-db pec-deck cable-fly cable-fly-low cable-fly-high reverse-pec-deck',
   pushup: 'pushup pushup-incline pushup-decline pushup-diamond pike-pushup handstand-pushup',
-  vpress: 'ohp ohp-db shoulder-press-machine ohp-smith arnold overhead-db overhead-cable',
+  vpress: 'ohp ohp-db shoulder-press-machine ohp-smith arnold ',
   vpull: 'pullup chinup pullup-assisted latpull latpull-close latpull-under latpull-single straight-arm-pulldown dead-hang',
-  row: 'row-bb row-pendlay row-db row-chest-supported row-cable row-machine row-tbar row-seal row-inverted reverse-fly-db upright-row',
+  row: 'row-bb row-pendlay row-db row-chest-supported row-cable row-machine row-tbar row-seal row-inverted ',
   standrow: 'face-pull pallof woodchop band-pull-apart reverse-cable-fly',
   curl: 'curl-bb curl-ez curl-db hammer incline-curl preacher-ez preacher-machine concentration cable-curl bayesian-curl spider-curl reverse-curl wrist-curl',
-  triext: 'pushdown-rope pushdown-bar skullcrusher kickback',
+  triext: 'pushdown-rope pushdown-bar ',
   raise: 'lateral-db lateral-cable lateral-machine front-raise',
   lunge: 'bulgarian lunge-db walking-lunge step-up',
-  legcurl: 'leg-curl-lying leg-curl-seated nordic cable-kickback',
+  legcurl: 'leg-curl-lying leg-curl-seated cable-kickback',
   legext: 'leg-ext abductor adductor',
   calf: 'calf-standing calf-seated calf-legpress calf-bw jump-rope',
-  shrug: 'shrug-bb shrug-db farmers',
-  crunch: 'crunch cable-crunch crunch-machine situp russian-twist dead-bug v-up leg-raise',
-  plank: 'plank side-plank hollow mountain ab-wheel',
+  shrug: 'shrug-bb shrug-db ',
+  crunch: 'crunch cable-crunch crunch-machine situp russian-twist dead-bug v-up ',
+  plank: 'plank side-plank hollow mountain ',
   hipthrust: 'hip-thrust hip-thrust-machine glute-bridge',
   hangleg: 'hanging-leg-raise knee-raise',
   dip: 'dips dips-chest bench-dips dip-machine',
@@ -80,10 +105,11 @@ const OF = {
   cardio: 'treadmill run walk bike rower elliptical stairs swim',
 };
 const PATTERN = {};
-for (const [k, ids] of Object.entries(OF)) for (const id of ids.split(' ')) PATTERN[id] = k;
+for (const [k, ids] of Object.entries(OF)) for (const id of ids.trim().split(/\s+/)) PATTERN[id] = k;
 
 export function patternOf(ex) {
   if (PATTERN[ex.id]) return PATTERN[ex.id];
+  if (ex.pattern) return P[ex.pattern] ? ex.pattern : ALIAS[ex.pattern] || 'squat';
   const m = ex.muscle;
   return { brust: 'hpress', ruecken: 'row', schultern: 'vpress', bizeps: 'curl', trizeps: 'triext', quadrizeps: 'squat', beinbeuger: 'hinge', gesaess: 'hipthrust', waden: 'calf', bauch: 'crunch', cardio: 'cardio', unterarme: 'curl', trapez: 'shrug', unterer_ruecken: 'hinge', adduktoren: 'legext' }[m] || 'squat';
 }
@@ -115,6 +141,21 @@ const HOW = {
   swing: ['Füße etwas breiter als schulterbreit, Rücken gerade.', 'Gewicht zwischen den Beinen nach hinten schwingen.', 'Hüfte explosiv nach vorn strecken – die Arme lenken nur.', 'Oben Gesäß und Bauch anspannen.'],
   olympic: ['Start wie beim Kreuzheben, Rücken gerade.', 'Explosiv aus Beinen und Hüfte strecken.', 'Gewicht nah am Körper nach oben führen.', 'Sicher annehmen, dann kontrolliert zurück.'],
   cardio: ['Locker beginnen, 3–5 Minuten Aufwärmen.', 'Aufrechte Haltung, gleichmäßig atmen.', 'Tempo so wählen, dass du noch kurze Sätze sprechen kannst – oder Intervalle einbauen.', 'Am Ende langsam auslaufen.'],
+  pullover: ['Oberer Rücken quer oder längs auf der Bank, Hüfte stabil.', 'Gewicht mit fast gestreckten Armen über der Brust halten.', 'In einem Bogen hinter den Kopf senken, bis Brust und Lat gedehnt sind.', 'Mit Brust und Lat zurück über die Brust ziehen.'],
+  reardelt: ['Oberkörper fast waagerecht, Rücken gerade, Knie leicht gebeugt.', 'Arme hängen, Ellbogen minimal gebeugt.', 'Gewichte seitlich nach außen und oben führen – die hintere Schulter arbeitet.', 'Kurz halten, langsam zurück. Kein Schwung.'],
+  uprow: ['Aufrecht, Griff etwa schulterbreit.', 'Ellbogen führen nach oben und außen.', 'Bis knapp unter Schulterhöhe ziehen – nicht höher.', 'Kontrolliert absenken.'],
+  ohext: ['Aufrecht, Bauch fest, Oberarme neben dem Kopf.', 'Gewicht hinter den Kopf senken, Ellbogen zeigen nach oben.', 'Nur die Unterarme bewegen sich – volle Dehnung unten.', 'Kraftvoll strecken und oben anspannen.'],
+  skull: ['Rücken auf der Bank, Arme senkrecht über der Brust.', 'Ellbogen fixiert – nur die Unterarme klappen Richtung Stirn.', 'Tief in die Dehnung, Ellbogen zeigen zur Decke.', 'Mit dem Trizeps zurück strecken.'],
+  kickback: ['Oberkörper nach vorn, Oberarm parallel zum Boden.', 'Oberarm bleibt fixiert am Körper.', 'Unterarm nach hinten strecken, bis der Arm gerade ist.', 'Oben anspannen, langsam zurück.'],
+  legpress: ['Rücken und Gesäß fest im Polster, Füße hüftbreit.', 'Schlitten lösen, Knie Richtung Brust senken.', 'So tief, wie das Becken nicht abrollt.', 'Über die ganze Fußsohle wegdrücken, Knie nicht durchstrecken.'],
+  nordic: ['Kniend, Fersen sicher fixiert, Körper gerade von Knie bis Kopf.', 'Langsam nach vorn kippen – die Beinbeuger bremsen.', 'So lange halten, wie es geht, dann mit den Händen abfangen.', 'Mit Schwung der Hände und Beinbeuger zurück.'],
+  legraise: ['Rückenlage, unterer Rücken fest am Boden.', 'Beine gestreckt anheben, bis sie senkrecht sind.', 'Becken leicht einrollen.', 'Langsam absenken, ohne den Boden zu berühren.'],
+  rollout: ['Kniend, Hände am Rad unter den Schultern.', 'Bauch fest, Becken leicht eingerollt.', 'Langsam nach vorn rollen, so weit der Rücken gerade bleibt.', 'Mit dem Bauch zurückziehen.'],
+  hyper: ['Hüfte auf dem Polster, Fersen fixiert.', 'Oberkörper gerade nach unten senken.', 'Mit Gesäß und Rückenstrecker hochkommen bis zur Linie.', 'Nicht ins Hohlkreuz überstrecken.'],
+  carry: ['Schwere Gewichte neben dem Körper, Schultern zurück.', 'Bauch fest, aufrechter Gang.', 'Kurze, schnelle Schritte.', 'Strecke oder Zeit durchziehen – nicht absetzen.'],
+  ropes: ['Halbe Kniebeuge, Rücken gerade, Bauch fest.', 'Seile kraftvoll aus den Schultern auf und ab schlagen.', 'Gleichmäßig atmen, Tempo halten.', 'Intervalle: 20–30 Sekunden voll, dann Pause.'],
+  sled: ['Tief nach vorn lehnen, Arme gestreckt am Schlitten.', 'Kräftige Schritte über den Fußballen.', 'Hüfte tief halten.', 'Strecke voll durchziehen.'],
+  jump: ['Hüftbreit stehen, Arme nach hinten.', 'Kurz in die Hocke, Arme schwingen mit.', 'Explosiv abspringen und weich landen.', 'Kurz stabilisieren, dann nächste Wiederholung.'],
 };
 const TIP = {
   squat: 'Fehler: Knie fallen nach innen oder die Fersen heben ab.',
@@ -129,7 +170,8 @@ const TIP = {
 
 export function howTo(ex) {
   const p = patternOf(ex);
-  return { steps: HOW[p] || HOW.squat, tip: TIP[p] || 'Tipp: Volle Bewegung, kontrolliertes Tempo – Qualität vor Gewicht.' };
+  const tempo = STATIC.has(p) || p === 'cardio' ? '' : CON_AB.has(p) ? 'Tempo: 1 s kraftvoll, kurz halten, 2 s ablassen.' : 'Tempo: 2 s ablassen, kurz Pause, 1 s explosiv zurück.';
+  return { steps: HOW[p] || HOW.squat, tip: TIP[p] || 'Tipp: Volle Bewegung, kontrolliertes Tempo – Qualität vor Gewicht.', tempo };
 }
 
 /* ---------- Zeichnen ---------- */
@@ -156,61 +198,93 @@ function mix(a, b, t) {
   return o;
 }
 
-const ln = (p, q, cls = '') => `<line x1="${p[0].toFixed(1)}" y1="${p[1].toFixed(1)}" x2="${q[0].toFixed(1)}" y2="${q[1].toFixed(1)}" ${cls ? `class="${cls}"` : ''}/>`;
-
-function gear(kind, j) {
-  const plate = (p, r = 7) => `<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="${r}" class="g-plate"/>`;
+let uidN = 0;
+function gearFor(kind, j, uid, pat) {
+  const back = [], hand = [], front = [];
+  const tdir = [(j.sh[0] - j.hip[0]) / 30, (j.sh[1] - j.hip[1]) / 30];
   switch (kind) {
-    case 'bar': case 'barShoulder': return plate(j.hand);
-    case 'barBench': return `<rect x="14" y="69" width="60" height="5" rx="2" class="g-bench"/><path d="M22 74v25M66 74v25" class="g-line"/>${plate(j.hand)}`;
-    case 'dbBench': return `<rect x="14" y="69" width="60" height="5" rx="2" class="g-bench"/><path d="M22 74v25M66 74v25" class="g-line"/><rect x="${(j.hand[0] - 5).toFixed(1)}" y="${(j.hand[1] - 3).toFixed(1)}" width="10" height="6" rx="2" class="g-plate"/>`;
-    case 'barBenchBack': return `<rect x="6" y="66" width="22" height="6" rx="2" class="g-bench"/><path d="M12 72v27M24 72v27" class="g-line"/>${plate([j.hip[0], j.hip[1] - 6], 6)}`;
-    case 'bench': return `<rect x="10" y="74" width="80" height="5" rx="2" class="g-bench"/><path d="M20 79v20M80 79v20" class="g-line"/>`;
-    case 'seat': return `<rect x="26" y="72" width="34" height="5" rx="2" class="g-bench"/><rect x="24" y="40" width="5" height="34" rx="2" class="g-bench"/><path d="M40 77v22" class="g-line"/>`;
-    case 'db': case 'kb': return `<rect x="${(j.hand[0] - 5).toFixed(1)}" y="${(j.hand[1] - 3).toFixed(1)}" width="10" height="6" rx="2" class="g-plate"/>`;
-    case 'pullbar': return `<path d="M30 6h44M34 6V0M70 6V0" class="g-line thick"/>`;
-    case 'bars': return `<path d="M44 61h26M60 61v38" class="g-line thick"/>`;
-    case 'cableTop': return `<path d="M64 0L${j.hand[0].toFixed(1)} ${j.hand[1].toFixed(1)}" class="g-cable"/><circle cx="64" cy="2" r="3" class="g-plate"/>`;
-    case 'cableFront': return `<path d="M98 34L${j.hand[0].toFixed(1)} ${j.hand[1].toFixed(1)}" class="g-cable"/><rect x="96" y="8" width="4" height="91" class="g-bench"/>`;
-    case 'mat': return `<rect x="6" y="99" width="88" height="2.5" rx="1" class="g-bench"/>`;
-    default: return '';
+    case 'barShoulder': { const c = [j.sh[0] + tdir[1] * 5, j.sh[1] - tdir[0] * 5]; back.push(G.rack(), G.plate(c, 11, uid)); front.push(G.sleeve(c)); break; }
+    case 'bar': back.push(G.plate(j.hand, 11, uid)); front.push(G.sleeve(j.hand)); break;
+    case 'barLight': back.push(G.plate(j.hand, 7.5, uid)); front.push(G.sleeve(j.hand)); break;
+    case 'barBench': back.push(G.rack(), G.bench(10, 78, 71), G.plate(j.hand, 11, uid)); front.push(G.sleeve(j.hand)); break;
+    case 'dbBench': back.push(G.bench(10, 78, 71)); front.push(G.dumbbell(j.hand, uid)); break;
+    case 'ezBench': back.push(G.bench(10, 78, 71), G.plate(j.hand, 6.5, uid)); front.push(G.sleeve(j.hand)); break;
+    case 'barBenchBack': back.push(G.bench(2, 26, 66)); front.push(G.plate([j.hip[0], j.hip[1] - 9], 9.5, uid)); break;
+    case 'bench': back.push(G.bench(14, 66, 76)); front.push(G.legpad(j.ankle)); break;
+    case 'seat': back.push(G.seat()); front.push(G.legpad(j.ankle)); break;
+    case 'db': hand.push(G.dumbbell(j.hand2, uid)); front.push(G.dumbbell(j.hand, uid)); break;
+    case 'kb': front.push(G.kettlebell(j.hand, uid)); break;
+    case 'pullbar': back.push(G.pullbar()); break;
+    case 'bars': back.push(G.bars()); break;
+    case 'cableTop': back.push(G.tower(92, j.hand)); break;
+    case 'cableFront': back.push(G.tower(96, j.hand)); break;
+    case 'mat': back.push(G.mat()); break;
+    case 'wheel': back.push(G.mat()); front.push(G.wheel(j.hand)); break;
+    case 'hyper': back.push(G.hyper()); break;
+    case 'sled': back.push(G.bench(22, 48, 83), G.sledPlate(j.ankle)); break;
+    case 'sledPush': front.push(`<g class="machine"><rect x="80" y="76" width="18" height="22" rx="2" class="frame-fill"/><path d="M${j.hand[0].toFixed(1)} ${j.hand[1].toFixed(1)}L86 76" class="frame"/></g>`); break;
+    case 'rope': front.push(G.rope(j.hand)); break;
+    case 'box': back.push('<rect x="64" y="80" width="30" height="21" rx="2" class="box"/>'); break;
+    default: break;
   }
+  return { gearBack: back.join(''), gearHand: hand.join(''), gearFront: front.join('') };
 }
 
-function draw(svg, pose, pat) {
+function draw(svg, pose, pat, lv, tension, uid) {
   const j = solve(pose);
-  const far = `<g class="fig-far">${ln(j.hip, j.knee2)}${ln(j.knee2, j.ankle2)}${ln(j.sh, j.elbow2)}${ln(j.elbow2, j.hand2)}</g>`;
-  const foot = (a, k) => { const f = pat.lie && pose.torso === -90 ? [a[0], a[1] - 5] : [a[0] + 6, a[1]]; return ln(a, f); };
-  svg.querySelector('.fig').innerHTML = `${gear(pat.gear, j)}${far}
-    <g class="fig-near">${ln(j.hip, j.sh, 'torso')}${ln(j.hip, j.knee)}${ln(j.knee, j.ankle)}${foot(j.ankle, j.knee)}${ln(j.sh, j.elbow)}${ln(j.elbow, j.hand)}</g>
-    <circle cx="${j.head[0].toFixed(1)}" cy="${j.head[1].toFixed(1)}" r="6.5" class="fig-head"/>
-    ${pat.gear === 'barShoulder' ? `<circle cx="${(j.sh[0] - 1).toFixed(1)}" cy="${(j.sh[1] - 1).toFixed(1)}" r="7" class="g-plate"/>` : ''}`;
+  const g = gearFor(pat.gear, j, uid, pat);
+  const a = athlete(j, { lv, tension, uid, lie: !!pat.lie, flip: !!pat.flip, ...g });
+  const sh = ((j.ankle[0] + j.ankle2[0]) / 2).toFixed(1);
+  svg.querySelector('.defs-live').innerHTML = a.defs + G.plateDefs(uid);
+  svg.querySelector('.fig').innerHTML = `<ellipse cx="${sh}" cy="101.2" rx="${pat.lie ? 34 : 18}" ry="2.2" class="shadow"/>${a.body}`;
 }
 
-const ease = (t) => (t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2);
+const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+const easeOut = (t) => 1 - Math.pow(1 - t, 2.2);
 
-/** Rendert die Figur in el. Gibt {play, stop} zurück. */
+/** Rendert den Athleten in el. Gibt {play, stop} zurück. */
 export function mountMove(el, ex) {
   const key = patternOf(ex);
   const pat = P[key] || P.squat;
-  el.innerHTML = `<svg class="move-svg" viewBox="-4 -6 108 112"><line x1="-4" y1="101" x2="104" y2="101" class="g-ground"/><g class="fig"></g></svg>`;
+  const uid = 'mv' + (++uidN);
+  const lv = exerciseLevels(ex);
+  el.innerHTML = `<svg class="move-svg" viewBox="-4 -8 108 114" preserveAspectRatio="xMidYMax meet">
+    <defs><linearGradient id="${uid}fl" x1="0" y1="0" x2="0" y2="1"><stop offset="0" class="floor-a"/><stop offset="1" class="floor-b"/></linearGradient><g class="defs-live"></g></defs>
+    <rect x="-4" y="101" width="108" height="6" fill="url(#${uid}fl)"/><line x1="-4" y1="101" x2="104" y2="101" class="g-ground"/>
+    <g class="fig"></g><text x="0" y="-2" class="hud"></text></svg>`;
   const svg = el.querySelector('svg');
-  draw(svg, pat.b, pat);
+  const hud = svg.querySelector('.hud');
+  const con = CON_AB.has(key);
+  const rest = con ? pat.a : pat.b;
+  draw(svg, key === 'cardio' ? pat.a : pat.a, pat, lv, 0.35, uid);
   let raf = 0, t0 = 0;
-  const period = key === 'cardio' ? 900 : key === 'plank' ? 2600 : 2400;
+  // Tempo: Kraftphase 1 s, Halten 0,45 s, Ablassen 1,7 s, Pause 0,35 s
+  const T = { con: 1000, top: 450, ecc: 1700, bot: 350 };
+  const period = key === 'cardio' ? 1100 : STATIC.has(key) ? 3000 : T.con + T.top + T.ecc + T.bot;
   const frame = (t) => {
     if (!svg.isConnected) return;
     if (!t0) t0 = t;
-    const ph = ((t - t0) % period) / period;
-    let k;
-    if (key === 'cardio') k = ph < 0.5 ? ease(ph * 2) : 1 - ease((ph - 0.5) * 2);
-    else k = ph < 0.42 ? ease(ph / 0.42) : ph < 0.5 ? 1 : ph < 0.92 ? 1 - ease((ph - 0.5) / 0.42) : 0;
-    draw(svg, mix(pat.a, pat.b, k), pat);
+    const ms = (t - t0) % period;
+    let k, tension, label;
+    if (key === 'cardio') { const ph = ms / period; k = ph < 0.5 ? ease(ph * 2) : 1 - ease((ph - 0.5) * 2); tension = 0.7; label = 'Gleichmäßig'; }
+    else if (STATIC.has(key)) { k = 0.5 + 0.5 * Math.sin((ms / period) * Math.PI * 2); tension = 0.85; label = 'Halten'; }
+    else {
+      // c = Grad der Kontraktion (0 = gedehnt, 1 = kontrahiert)
+      let c;
+      if (ms < T.con) { c = easeOut(ms / T.con); tension = 1; label = 'Kraft ↑'; }
+      else if (ms < T.con + T.top) { c = 1; tension = 0.9; label = 'Halten'; }
+      else if (ms < T.con + T.top + T.ecc) { c = 1 - ease((ms - T.con - T.top) / T.ecc); tension = 0.65; label = 'Langsam ↓'; }
+      else { c = 0; tension = 0.45; label = 'Pause'; }
+      // konzentrisch a→b: k=c; sonst ist b die gedehnte Position
+      k = con ? c : 1 - c;
+    }
+    hud.textContent = label;
+    draw(svg, mix(pat.a, pat.b, k), pat, lv, tension, uid);
     raf = requestAnimationFrame(frame);
   };
   return {
     play() { cancelAnimationFrame(raf); t0 = 0; raf = requestAnimationFrame(frame); },
-    stop() { cancelAnimationFrame(raf); draw(svg, pat.b, pat); },
+    stop() { cancelAnimationFrame(raf); hud.textContent = ''; draw(svg, rest, pat, lv, 0.35, uid); },
   };
 }
 

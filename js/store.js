@@ -5,8 +5,8 @@ function defaults() {
     v: 1,
     createdAt: Date.now(),
     settings: {
-      name: '', unit: 'kg', rest: 90, weeklyGoal: 3, theme: 'sky', sky: 'real', accent: 'lime', v2: true,
-      sound: true, vibrate: true, keepAwake: true, onboarded: false,
+      name: '', unit: 'kg', rest: 90, weeklyGoal: 3, theme: 'sky', sky: 'real', accent: 'brass', v2: true, v4: true,
+      sound: true, vibrate: true, keepAwake: true, onboarded: false, uid: '',
     },
     customExercises: [],
     routines: [],
@@ -15,6 +15,7 @@ function defaults() {
     body: [],
     exPrefs: {},
     goals: [],
+    friends: [],
   };
 }
 
@@ -22,6 +23,10 @@ function hydrate(d) {
   const def = defaults();
   const o = Object.assign(def, d, { settings: Object.assign(def.settings, d && d.settings) });
   if (d && d.settings && !d.settings.v2) { o.settings.theme = 'sky'; o.settings.v2 = true; }
+  // 4.0: neue Oldschool-Palette – alte Standardfarbe wird Messing
+  if (d && d.settings && !d.settings.v4) { if (!d.settings.accent || d.settings.accent === 'lime') o.settings.accent = 'brass'; o.settings.v4 = true; }
+  if (!o.settings.uid) o.settings.uid = Math.random().toString(36).slice(2, 10);
+  if (!Array.isArray(o.friends)) o.friends = [];
   return o;
 }
 

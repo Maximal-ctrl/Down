@@ -1,0 +1,86 @@
+/* ============ Down – Athlet & Anatomie ============ */
+:root {
+  --skin-hi: #E9B58C; --skin: #C98A5E; --skin-lo: #7A4A2C;
+  --hair: #2A1A10; --shorts: #8E1F1A; --shorts-hi: #B8352C; --shorts-lo: #4E0F0C;
+  --iron-hi: #6B665F; --iron: #34312D; --iron-lo: #121110;
+  --steel: #B9B4AA; --pad: #6E1E19; --pad-hi: #95302A;
+  --floor-a: #2A2520; --floor-b: #14110E;
+  --mm-off: #4A4137; --mm-ink: #120F0C; --sil: #2E2822; --sil-ink: #0B0907;
+}
+[data-theme="light"] {
+  --floor-a: #CFC4B2; --floor-b: #B5A891;
+  --mm-off: #D9CDB8; --mm-ink: #5A4A38; --sil: #EADFCB; --sil-ink: #3B2E22;
+}
+
+/* ---------- Athlet ---------- */
+.move-box { position: relative; width: 100%; aspect-ratio: 1; overflow: hidden; border-radius: var(--r-sm, 14px);
+  background: radial-gradient(120% 90% at 50% 20%, var(--move-bg-a, #2B251F), var(--move-bg-b, #15120F)); }
+[data-theme="light"] .move-box { --move-bg-a: #F2EADC; --move-bg-b: #D8CBB4; }
+.move-svg { display: block; width: 100%; height: 100%; }
+.sk-hi { stop-color: var(--skin-hi); } .sk-mid { stop-color: var(--skin); } .sk-lo { stop-color: var(--skin-lo); }
+.sh-hi { stop-color: var(--shorts-hi); } .sh-mid { stop-color: var(--shorts); } .sh-lo { stop-color: var(--shorts-lo); }
+.ir-hi { stop-color: var(--iron-hi); } .ir-mid { stop-color: var(--iron); } .ir-lo { stop-color: var(--iron-lo); }
+.floor-a { stop-color: var(--floor-a); } .floor-b { stop-color: var(--floor-b); }
+.move-svg .skin, .move-svg .shorts { stroke: rgba(30, 14, 6, .45); stroke-width: .28; }
+.move-svg .delt, .move-svg circle.skin { fill: var(--skin); }
+.move-svg .far { filter: brightness(.62) saturate(.9); }
+.move-svg .hair { fill: var(--hair); }
+.move-svg .ear { fill: var(--skin); stroke: var(--skin-lo); stroke-width: .3; }
+.move-svg .brow { stroke: var(--hair); stroke-width: .7; stroke-linecap: round; }
+.move-svg .mdef { fill: none; stroke: var(--skin-lo); stroke-width: .4; stroke-linecap: round; opacity: .75; }
+.move-svg .hand { fill: var(--skin); stroke: var(--skin-lo); stroke-width: .35; }
+.move-svg .shoe { fill: #1C1A18; stroke: #000; stroke-width: .3; }
+.move-svg .sole { stroke: #E9E2D4; stroke-width: .8; stroke-linecap: round; }
+.move-svg .act { fill: var(--accent); mix-blend-mode: screen; filter: blur(.7px); transition: opacity .1s; }
+[data-theme="light"] .move-svg .act { mix-blend-mode: multiply; fill: var(--accent); }
+.move-svg .shadow { fill: rgba(0, 0, 0, .45); filter: blur(1.2px); }
+.move-svg .g-ground { stroke: rgba(0, 0, 0, .5); stroke-width: .5; }
+.move-svg .hud { font: 700 5.2px var(--font-cond, sans-serif); letter-spacing: .12em; text-transform: uppercase; fill: var(--accent-text, #DDD); }
+/* Geräte */
+.move-svg .pl-back { fill: var(--iron-lo); }
+.move-svg .pl { stroke: #000; stroke-width: .4; }
+.move-svg .pl-ring { fill: none; stroke: rgba(255, 255, 255, .12); stroke-width: .6; }
+.move-svg .pl-hub { fill: var(--iron-lo); stroke: rgba(255, 255, 255, .15); stroke-width: .4; }
+.move-svg .pl-sleeve, .move-svg .steel { fill: var(--steel); }
+.move-svg .db rect { stroke: #000; stroke-width: .3; }
+.move-svg .kb-handle { fill: none; stroke: var(--iron); stroke-width: 1.6; }
+.move-svg .frame { fill: none; stroke: #4B4740; stroke-width: 2.4; stroke-linecap: round; }
+.move-svg .frame.thin { stroke-width: 1.4; }
+.move-svg .frame-fill { fill: #3D3933; stroke: #1A1815; stroke-width: .4; }
+.move-svg .bar { stroke: var(--steel); stroke-width: 1.4; stroke-linecap: round; }
+.move-svg .pad { fill: var(--pad); stroke: #2A0A08; stroke-width: .4; }
+.move-svg .stitch { stroke: var(--pad-hi); stroke-width: .35; stroke-dasharray: 1 1; }
+.move-svg .stack { fill: #24211D; stroke: #4B4740; stroke-width: .3; }
+.move-svg .pulley { fill: #1A1815; stroke: var(--steel); stroke-width: .6; }
+.move-svg .cable { stroke: #8A857B; stroke-width: .45; }
+.move-svg .mat { fill: #1F2A23; }
+.move-svg .wheel { fill: #1A1815; stroke: #555; stroke-width: .8; }
+.move-svg .rope { fill: none; stroke: #C9B48A; stroke-width: 1.4; stroke-linecap: round; }
+.move-svg .box { fill: #6B4A2B; stroke: #3A2614; stroke-width: .5; }
+[data-theme="light"] .move-svg .g-ground { stroke: rgba(60, 40, 20, .4); }
+[data-theme="light"] .move-svg .shadow { fill: rgba(60, 40, 20, .3); }
+
+/* ---------- Anatomie-Karte ---------- */
+.bodymap { display: block; width: 100%; height: auto; }
+.body-sil path, .body-sil ellipse, .body-sil rect { fill: var(--sil); }
+.body-edge path { fill: none; stroke: var(--sil-ink); stroke-width: .9; }
+.mm > path:first-child { fill: var(--mm-off); stroke: var(--mm-ink); stroke-width: .45; transition: fill .4s; }
+.mm.on > path:first-child { fill: color-mix(in srgb, var(--heat, var(--accent)) calc(25% + var(--v) * 75%), var(--mm-off)); }
+.mf { opacity: .32; pointer-events: none; }
+.fib { stroke: var(--mm-ink); stroke-width: .35; }
+.mm.sel > path:first-child { stroke: var(--text); stroke-width: 1.1; }
+.anat-lines path { fill: none; stroke: var(--sil-ink); stroke-width: .5; opacity: .55; }
+.face path { fill: none; stroke: var(--sil-ink); stroke-width: .7; }
+.bm-shade { mix-blend-mode: soft-light; pointer-events: none; }
+.bm-lbl { fill: var(--muted); font: 700 8px var(--font-cond, sans-serif); letter-spacing: .2em; text-transform: uppercase; }
+.mode-recovery { --heat: var(--danger, #D9452B); }
+.bm-wrap { position: relative; }
+.bm-tip { position: absolute; left: 50%; top: 4px; transform: translateX(-50%); padding: 6px 12px; border-radius: 4px; background: var(--ink, #000); color: var(--paper, #fff); font-size: 13px; white-space: nowrap; opacity: 0; pointer-events: none; transition: opacity .2s; }
+.bm-tip.show { opacity: 1; }
+.heat-legend { display: flex; align-items: center; gap: 8px; font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .1em; justify-content: center; margin-top: 6px; }
+.heat-legend i { flex: 0 0 120px; height: 6px; border-radius: 3px; background: linear-gradient(90deg, var(--mm-off), color-mix(in srgb, var(--heat, var(--accent)) 50%, var(--mm-off)), var(--heat, var(--accent))); }
+.mode-recovery + .heat-legend i, .heat-legend.rec i { background: linear-gradient(90deg, var(--mm-off), var(--danger, #D9452B)); }
+.move-svg .joint { fill: var(--skin); }
+.move-svg .delt { stroke: rgba(30, 14, 6, .35); stroke-width: .3; }
+.move-svg .shorts { stroke: none; }
+.move-svg .eye { fill: #1a120c; }

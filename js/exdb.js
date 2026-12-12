@@ -1,0 +1,239 @@
+// Erweiterte Übungsdatenbank: Familien × Geräte × Varianten → ~1000 Übungen
+// Format: Name|Hauptmuskel|Nebenmuskeln|Bewegung|Typ|Geräte|Varianten (mod@GERÄT+GERÄT;…)
+// Typ: w = Gewicht×Wdh, b = Körpergewicht(+kg), t = Zeit, c = Distanz/Dauer
+
+export const EQ = {
+  LH: 'Langhantel', KH: 'Kurzhantel', SZ: 'SZ-Stange', KB: 'Kabel', MA: 'Maschine', SM: 'Smith-Maschine',
+  KG: 'Körpergewicht', KE: 'Kettlebell', BA: 'Band', TB: 'Trap Bar', LM: 'Landmine', MB: 'Medizinball',
+  SC: 'Schlingentrainer', SO: 'Sonstiges',
+};
+
+const F = `
+Bankdrücken|brust|trizeps,schultern|hpress|w|LH,KH,SM|enger Griff@LH+SM;weiter Griff@LH+SM;pausiert@LH+KH+SM;Spoto Press@LH;Pin Press@LH+SM;einarmig@KH;neutraler Griff@KH;abwechselnd@KH;Tempo 3-1-1@LH+KH;mit Ketten@LH;mit Bändern@LH;Larsen Press@LH+KH
+Schrägbankdrücken|brust|schultern,trizeps|hpress|w|LH,KH,SM,MA|enger Griff@LH+SM;pausiert@LH+KH;neutraler Griff@KH;einarmig@KH;flache Schräge@LH+KH+SM;steile Schräge@KH;abwechselnd@KH
+Negativbankdrücken|brust|trizeps|hpress|w|LH,KH,SM,MA|enger Griff@LH;neutraler Griff@KH
+Floor Press|brust|trizeps|hpress|w|LH,KH,KE|einarmig@KH+KE;pausiert@LH
+Brustpresse|brust|trizeps,schultern|hpress|w|MA,KB,BA|einarmig@MA+KB;konvergierend@MA;stehend@KB+BA;schräg@KB
+Squeeze Press|brust|trizeps|hpress|w|KH|schräg
+Svend Press|brust|schultern|hpress|w|SO|stehend
+Landmine-Brustpresse|brust|schultern,trizeps|hpress|w|LM|einarmig;kniend
+Fliegende|brust||fly|w|KH,KB,BA|schräg@KH+KB;negativ@KH+KB;einarmig@KB;stehend@KB+BA
+Kabelzug-Fliegende|brust||fly|w|KB|von unten nach oben;von oben nach unten;auf Brusthöhe;einarmig;sitzend;kniend
+Butterfly|brust||fly|w|MA|einarmig;schräg
+Liegestütze|brust|trizeps,schultern|pushup|b|KG|enger Griff;weiter Griff;Archer;Klatsch;an Ringen;mit Gewichtsweste;Defizit;Spiderman;Hindu;Pseudo-Planche;einarmig;auf Knien;an Griffen;mit Band;Tempo 3-0-1;T-Push-up
+Brust-Dips|brust|trizeps,schultern|dip|b|KG,MA|an Ringen@KG;mit Gewicht@KG;negativ@KG
+Überzüge|brust|ruecken,trizeps|pullover|w|KH,LH,SZ|quer zur Bank@KH;auf der Flachbank
+Pullover-Maschine|ruecken|brust|pullover|w|MA|einarmig
+Schulterdrücken|schultern|trizeps|vpress|w|LH,KH,SM,MA,KE,BA|sitzend@LH+KH+SM;stehend@KH+KE+BA;einarmig@KH+KE+MA;neutraler Griff@KH;hinter dem Nacken@LH+SM;Z-Press@LH+KH;abwechselnd@KH;Bottoms-up@KE;halbkniend@KH+KE
+Arnold Press|schultern|trizeps|vpress|w|KH|stehend;sitzend;einarmig
+Push Press|schultern|trizeps,quadrizeps,ganzkoerper|vpress|w|LH,KH,KE|einarmig@KH+KE;hinter dem Nacken@LH
+Landmine Press|schultern|brust,trizeps|vpress|w|LM|einarmig;kniend;halbkniend;stehend beidarmig
+Bradford Press|schultern|trizeps|vpress|w|LH|sitzend
+Seitheben|schultern|trapez|raise|w|KH,KB,MA,BA,KE|sitzend@KH;einarmig@KH+KB;Lean-away@KH+KB;liegend auf der Schrägbank@KH;hinter dem Rücken@KB;Teilwiederholungen@KH;Y-Raise@KB;Cheat-Seitheben@KH;vor dem Körper@KB
+Frontheben|schultern|brust|raise|w|KH,LH,KB,BA,SO|einarmig@KH+KB;abwechselnd@KH;neutraler Griff@KH;mit Hantelscheibe@SO;Seil@KB
+Vorgebeugtes Seitheben|schultern|trapez,ruecken|reardelt|w|KH,KB,BA|sitzend@KH;liegend auf der Schrägbank@KH;einarmig@KB+KH;stehend@KB
+Reverse Butterfly|schultern|trapez,ruecken|reardelt|w|MA,KB|einarmig;neutraler Griff@MA
+Face Pulls|schultern|trapez,ruecken|facepull|w|KB,BA|kniend;sitzend;Untergriff@KB;mit Außenrotation;liegend@KB
+Aufrechtes Rudern|schultern|trapez,bizeps|uprow|w|LH,KH,KB,SZ,SM,KE|weiter Griff@LH+SZ+SM;Seil@KB;einarmig@KB+KH
+Y-Raise|schultern|trapez|raise|w|KH,KB|liegend auf der Schrägbank@KH;kniend@KB
+Cuban Press|schultern|trapez|vpress|w|KH,LH|sitzend@KH
+Lu Raises|schultern|trapez|raise|w|KH,SO|
+Außenrotation|schultern||rotation|w|KB,KH,BA|liegend@KH;stehend 90°@KB+BA;sitzend@KH
+Innenrotation|schultern||rotation|w|KB,BA|stehend 90°
+Pike Push-ups|schultern|trizeps|pushup|b|KG|Füße erhöht;Defizit
+Handstand-Liegestütze|schultern|trizeps|vpress|b|KG|an der Wand;Defizit;negativ;freistehend
+Klimmzüge|ruecken|bizeps,unterarme|vpull|b|KG|weiter Griff;enger Griff;neutraler Griff;mit Gewicht;L-Sit;Archer;Commando;negativ;an Ringen;mit Band;Typewriter;Kipping;Brust zur Stange;pausiert;einarmig unterstützt
+Klimmzüge Untergriff|ruecken|bizeps|vpull|b|KG|mit Gewicht;enger Griff;negativ;mit Band
+Latziehen|ruecken|bizeps|vpull|w|KB,MA,BA|weiter Griff@KB+MA;enger Griff@KB;Untergriff@KB+MA;neutraler Griff@KB+MA;einarmig@KB+MA;hinter den Nacken@KB;kniend@KB+BA;V-Griff@KB;Seil@KB;Dual Handle@KB
+Lat-Überzüge|ruecken|trizeps|pullover|w|KB,BA|Seil@KB;Stange@KB;einarmig@KB;kniend@KB;vorgebeugt
+Langhantelrudern|ruecken|bizeps,unterer_ruecken,trapez|row|w|LH,SM|Untergriff;Yates@LH;Pendlay@LH;enger Griff@LH;weiter Griff@LH+SM;pausiert@LH
+Kurzhantelrudern|ruecken|bizeps|row|w|KH|einarmig auf der Bank;beidarmig vorgebeugt;auf der Schrägbank;Kroc Row;neutraler Griff;Seal Row;Renegade Row;einarmig stehend
+Kabelrudern|ruecken|bizeps,trapez|row|w|KB|enger Griff;weiter Griff;einarmig;Seil;Untergriff;stehend;hoch zum Gesicht;kniend einarmig;neutraler Griff
+Rudermaschine|ruecken|bizeps,trapez|row|w|MA|einarmig;hoher Zug;tiefer Zug;brustgestützt;Untergriff;neutraler Griff
+T-Bar-Rudern|ruecken|bizeps,trapez|row|w|LM,MA|enger Griff;weiter Griff;brustgestützt@MA
+Meadows Row|ruecken|bizeps|row|w|LM|
+Seal Row|ruecken|bizeps,trapez|row|w|LH,KH|enger Griff@LH
+Rudern mit Band|ruecken|bizeps|row|w|BA|einarmig;stehend;sitzend
+Kettlebell-Rudern|ruecken|bizeps|row|w|KE|einarmig;Gorilla Row;Renegade Row
+Australische Klimmzüge|ruecken|bizeps|row|b|KG,SC|Füße erhöht@KG;an Ringen@KG;Untergriff@KG;einarmig@SC;mit Gewichtsweste@KG
+Kreuzheben|unterer_ruecken|gesaess,beinbeuger,ruecken,trapez,unterarme|hinge|w|LH,TB,KH,KE,SM|Defizit@LH+TB;pausiert@LH;Snatch Grip@LH;Block Pull@LH;mit Ketten@LH;mit Bändern@LH;hoher Griff@TB;Touch and Go@LH;Hook Grip@LH
+Sumo-Kreuzheben|gesaess|unterer_ruecken,adduktoren,beinbeuger,quadrizeps|hinge|w|LH,KH,KE|pausiert@LH;Defizit@LH
+Rumänisches Kreuzheben|beinbeuger|gesaess,unterer_ruecken|hinge|w|LH,KH,SM,KB,KE,TB,LM|einbeinig@KH+KE+LM;Defizit@LH+KH;pausiert@LH;einarmig@KH+KE
+Kreuzheben mit gestreckten Beinen|beinbeuger|unterer_ruecken,gesaess|hinge|w|LH,KH|Defizit@LH
+Good Mornings|beinbeuger|unterer_ruecken,gesaess|hinge|w|LH,SM,BA|sitzend@LH;breiter Stand@LH;Safety Bar@LH
+Rack Pulls|ruecken|trapez,gesaess,unterer_ruecken|hinge|w|LH,TB|unterhalb der Knie@LH;oberhalb der Knie@LH
+Hyperextensions|unterer_ruecken|gesaess,beinbeuger|hyper|b|KG,MA|mit Gewicht@KG;45°@KG;Gesäßfokus@KG;einbeinig@KG
+Reverse Hyperextensions|gesaess|unterer_ruecken,beinbeuger|hyper|w|MA,KG|
+Superman|unterer_ruecken|gesaess|hyper|t|KG|mit Armheben
+Bird Dog|unterer_ruecken|bauch,gesaess|plank|b|KG|mit Band
+Shrugs|trapez|unterarme|shrug|w|LH,KH,SM,MA,KB,TB|hinter dem Rücken@LH+SM;einarmig@KH+KB;Schrägbank@KH;Overhead@LH
+Farmer's Walk|unterarme|trapez,ganzkoerper|carry|w|KH,TB,KE|einarmig (Suitcase Carry)@KH+KE;Bottoms-up@KE
+Overhead Carry|schultern|bauch,trapez|carry|w|KH,KE|einarmig
+Bizepscurls|bizeps|unterarme|curl|w|LH,KH,SZ,KB,MA,BA,KE|stehend@KH;sitzend@KH;abwechselnd@KH+KE;einarmig@KB+KH+MA;enger Griff@LH+SZ;weiter Griff@LH+SZ;Cheat Curls@LH+SZ;Seil@KB;liegend@KB;hoch am Kabel@KB;21er@LH+SZ;Tempo 4-0-1@SZ+KH
+Drag Curls|bizeps|unterarme|curl|w|LH,SZ,KH|
+Hammercurls|bizeps|unterarme|curl|w|KH,KB,KE|Cross-Body@KH;sitzend@KH;abwechselnd@KH;Seil@KB;Schrägbank@KH
+Konzentrationscurls|bizeps||curl|w|KH,KB|stehend vorgebeugt@KH
+Scottcurls|bizeps||curl|w|SZ,KH,MA,KB,LH|einarmig@KH+KB+MA;Untergriff eng@SZ;Hammergriff@KH
+Schrägbank-Curls|bizeps||curl|w|KH|abwechselnd;Hammergriff
+Spider Curls|bizeps||curl|w|SZ,KH,LH|Hammergriff@KH
+Reverse Curls|unterarme|bizeps|curl|w|LH,SZ,KH,KB|Scott@SZ
+Zottman Curls|bizeps|unterarme|curl|w|KH|sitzend
+Waiter Curls|bizeps||curl|w|KH|
+Bayesian Curls|bizeps||curl|w|KB|einarmig;Hammergriff
+Trizepsdrücken|trizeps||pushdown|w|KB,BA|Seil@KB;gerade Stange@KB;V-Griff@KB;Untergriff@KB;einarmig@KB;einarmig Untergriff@KB;Cross-Body@KB;breiter Griff@KB
+Überkopf-Trizepsstrecken|trizeps||ohext|w|KH,KB,SZ,BA,KE|einarmig@KH+KB;sitzend@KH+SZ;Seil@KB;kniend@KB;liegend am Kabel@KB
+Stirndrücken|trizeps||skull|w|SZ,LH,KH,KB|Schrägbank@SZ+KH;Negativbank@SZ;neutraler Griff@KH;hinter den Kopf@SZ+KH
+Trizeps-Kickbacks|trizeps||kickback|w|KH,KB,BA|beidarmig@KH;einarmig@KB
+Enges Bankdrücken|trizeps|brust,schultern|hpress|w|LH,SM,KH|pausiert@LH;Board Press@LH;Pin Press@LH
+JM Press|trizeps|brust|hpress|w|LH,SM|
+Tate Press|trizeps||skull|w|KH|
+Trizepsmaschine|trizeps||pushdown|w|MA|einarmig
+Bankdips|trizeps|brust,schultern|dip|b|KG|mit Gewicht;Füße erhöht
+Dips|trizeps|brust,schultern|dip|b|KG|mit Gewicht;an Ringen;negativ;Korean Dips;gerader Oberkörper
+Handgelenk-Curls|unterarme||wrist|w|LH,KH,KB,SZ|hinter dem Rücken@LH;einarmig@KH
+Reverse Handgelenk-Curls|unterarme||wrist|w|LH,KH,SZ|einarmig@KH
+Wrist Roller|unterarme||wrist|w|SO|
+Pinch Grip Hold|unterarme||carry|t|SO|
+Hängen an der Stange|unterarme|ruecken|hang|t|KG|einarmig;mit Gewicht;aktiv (Schultern runter)
+Kniebeugen|quadrizeps|gesaess,beinbeuger,unterer_ruecken|squat|w|LH,SM,KH,KE|Low Bar@LH;High Bar@LH;pausiert@LH+SM;Box Squat@LH;Pin Squat@LH;Safety Bar@LH;Anderson@LH;Tempo 3-1-1@LH;mit Ketten@LH;Fersen erhöht@KH+SM;Sumo@KH+KE;Defizit@SM
+Frontkniebeugen|quadrizeps|gesaess,bauch|squat|w|LH,SM,KH,KE|pausiert@LH;Cross-Arm@LH;Doppel-Kettlebell@KE
+Zercher Squats|quadrizeps|gesaess,bauch,bizeps|squat|w|LH|pausiert
+Overhead Squats|quadrizeps|schultern,bauch,gesaess|squat|w|LH,KH|einarmig@KH
+Goblet Squats|quadrizeps|gesaess|squat|w|KH,KE|pausiert;Fersen erhöht;1¼-Wiederholungen
+Hackenschmidt-Kniebeugen|quadrizeps|gesaess|squat|w|MA,LH|enger Stand@MA;Reverse@MA;pausiert@MA
+Belt Squat|quadrizeps|gesaess|squat|w|MA|
+V-Squat|quadrizeps|gesaess|squat|w|MA|
+Beinpresse|quadrizeps|gesaess,beinbeuger|legpress|w|MA|enger Stand;breiter Stand;einbeinig;hohe Fußposition;tiefe Fußposition;horizontal;pausiert
+Bulgarian Split Squats|quadrizeps|gesaess,adduktoren|lunge|w|KH,LH,SM,KE,KG|Gesäßfokus@KH;Defizit@KH;Frontrack@KE
+Split Squats|quadrizeps|gesaess|lunge|w|KH,LH,SM,KG|vorderer Fuß erhöht@KH
+Ausfallschritte|quadrizeps|gesaess,adduktoren|lunge|w|KH,LH,SM,KE,KG|rückwärts@KH+LH+KG+SM;gehend@KH+LH+KG;seitlich@KH+KG+KE;Curtsy@KH+KG;Defizit rückwärts@KH;mit Sprung@KG
+Step-ups|quadrizeps|gesaess|lunge|w|KH,LH,KG,KE|seitlich@KH+KG;hohe Box@KH
+Beinstrecker|quadrizeps||legext|w|MA,BA|einbeinig@MA;pausiert@MA
+Sissy Squats|quadrizeps||squat|b|KG,MA|mit Gewicht@KG
+Pistol Squats|quadrizeps|gesaess|squat|b|KG,KH,KE|auf die Box@KG
+Kniebeugen Körpergewicht|quadrizeps|gesaess|squat|b|KG|Sprungkniebeugen;pausiert;Sumo
+Wandsitzen|quadrizeps|gesaess|squat|t|KG|mit Gewicht;einbeinig
+Beinbeuger liegend|beinbeuger|waden|legcurl|w|MA,KH|einbeinig@MA
+Beinbeuger sitzend|beinbeuger||legcurl|w|MA|einbeinig
+Beinbeuger stehend|beinbeuger||legcurl|w|MA,KB,BA|
+Nordic Curls|beinbeuger||nordic|b|KG|negativ;mit Band
+Glute-Ham Raise|beinbeuger|gesaess|nordic|b|MA|mit Gewicht
+Gleit-Beincurls|beinbeuger|gesaess|legcurl|b|SO,SC|einbeinig@SO
+Hip Thrusts|gesaess|beinbeuger,quadrizeps|hipthrust|w|LH,MA,SM,KH,BA,KG|einbeinig@KG+KH;pausiert@LH;B-Stance@LH+KH;Tempo 2-2-1@LH
+Glute Bridge|gesaess|beinbeuger|hipthrust|w|LH,KH,KG,BA|einbeinig@KG+KH;Füße erhöht@KG;pausiert@LH
+Frog Pumps|gesaess||hipthrust|b|KG|mit Gewicht
+Glute Kickbacks|gesaess|beinbeuger|kickleg|w|KB,MA,BA,KG|kniend@KB+KG;stehend@KB+BA
+Abduktoren|gesaess||abduct|w|MA,KB,BA|vorgebeugt@MA;liegend@KG;stehend@KB
+Seitliches Beinheben|gesaess||abduct|b|KG,BA|liegend;stehend
+Clamshells|gesaess||abduct|b|BA,KG|
+Cable Pull-through|gesaess|beinbeuger|hinge|w|KB,BA|
+Adduktoren|adduktoren||adduct|w|MA,KB|einbeinig@KB
+Copenhagen Plank|adduktoren|bauch|plank|t|KG|kurzer Hebel
+Wadenheben stehend|waden||calf|w|MA,SM,LH,KH,KG|einbeinig@KH+KG+MA;pausiert@MA;auf der Treppe@KG
+Wadenheben sitzend|waden||calf|w|MA,LH,KH|einbeinig@KH
+Wadenheben an der Beinpresse|waden||calf|w|MA|einbeinig
+Donkey Calf Raises|waden||calf|w|MA,KG|
+Tibia Raises|waden||calf|b|KG,SO|
+Crunches|bauch||crunch|b|KG,KH,BA|mit Gewicht@KG;Negativbank@KG;auf dem Gymnastikball@KG;Reverse Crunches@KG;Fahrrad-Crunches@KG;seitlich@KG
+Kabel-Crunches|bauch||crunch|w|KB|kniend;stehend;schräg;einarmig
+Bauchmaschine|bauch||crunch|w|MA|schräg
+Sit-ups|bauch||crunch|b|KG,KH,MB|Negativbank@KG;mit Gewicht@KH+MB;Butterfly@KG;mit Wurf@MB
+Beinheben hängend|bauch||hangleg|b|KG|Knie anziehen;Zehen zur Stange;seitlich;mit Gewicht;Windscheibenwischer;L-Sit hängend
+Beinheben liegend|bauch||legraise|b|KG,KH|Negativbank@KG;Flutter Kicks@KG;Scissor Kicks@KG
+Beinheben am Dip-Barren|bauch||hangleg|b|KG,MA|Knie angezogen@KG
+Unterarmstütz|bauch|schultern|plank|t|KG|mit Gewicht;RKC;auf dem Gymnastikball;Shoulder Taps;Up-Down;Beinheben;Body Saw
+Seitstütz|bauch||plank|t|KG|mit Hüftheben;Star Plank;mit Rotation
+Hollow Hold|bauch||plank|t|KG|Hollow Rocks
+L-Sit|bauch|trizeps|plank|t|KG|am Barren;auf dem Boden
+Ab Wheel Rollouts|bauch|schultern|rollout|b|SO,LH|kniend@SO;stehend@SO
+Russian Twists|bauch||twist|b|KG,KH,MB,KE|mit Gewicht@KG
+Holzhacker|bauch|schultern|twist|w|KB,BA,MB,KH|hoch zu tief@KB+BA;tief zu hoch@KB+BA;kniend@KB
+Pallof Press|bauch||antirot|w|KB,BA|kniend;halbkniend;mit Rotation;Überkopf
+Dead Bug|bauch||plank|b|KG,KH,BA|
+Dragon Flag|bauch||legraise|b|KG|negativ;Knie gebeugt
+Mountain Climbers|bauch|schultern|plank|t|KG|Cross-Body;langsam
+V-Ups|bauch||crunch|b|KG,MB|Tuck-ups@KG
+Seitbeugen|bauch||sidebend|w|KH,KB,KE|einarmig
+Landmine-Rotation|bauch|schultern|twist|w|LM|kniend
+Toes to Bar|bauch|ruecken|hangleg|b|KG|
+Umsetzen|ganzkoerper|beinbeuger,gesaess,trapez,quadrizeps|olympic|w|LH,KH,KE|Power Clean@LH+KH;Hang Clean@LH+KH;Hang Power Clean@LH;Muscle Clean@LH;Squat Clean@LH;einarmig@KH+KE
+Reißen|ganzkoerper|beinbeuger,gesaess,schultern,trapez|olympic|w|LH,KH,KE|Power Snatch@LH;Hang Snatch@LH;Hang Power Snatch@LH;Muscle Snatch@LH;einarmig@KH+KE
+Umsetzen und Stoßen|ganzkoerper|schultern,quadrizeps,gesaess|olympic|w|LH|Power Clean & Push Jerk
+Stoßen|ganzkoerper|schultern,trizeps,quadrizeps|vpress|w|LH|Push Jerk;Split Jerk;Power Jerk
+High Pulls|trapez|schultern,ganzkoerper|uprow|w|LH,KE,KH|Snatch Grip@LH;Clean Grip@LH
+Thrusters|ganzkoerper|quadrizeps,schultern|olympic|w|LH,KH,KE|einarmig@KH+KE
+Kettlebell Swings|gesaess|beinbeuger,schultern,unterer_ruecken|swing|w|KE,KH|einarmig@KE;American@KE;Hand-zu-Hand@KE
+Turkish Get-up|ganzkoerper|schultern,bauch|getup|w|KE,KH|halber Get-up@KE
+Kettlebell Snatch|ganzkoerper|schultern,gesaess|swing|w|KE|
+Kettlebell Clean & Press|ganzkoerper|schultern|olympic|w|KE|Doppel-Kettlebell
+Wall Balls|ganzkoerper|quadrizeps,schultern|olympic|w|MB|
+Medizinball-Slams|ganzkoerper|bauch,schultern|olympic|w|MB|seitlich
+Medizinball-Würfe|ganzkoerper|brust,bauch|olympic|w|MB|Brustpass;rotierend gegen die Wand;über Kopf
+Burpees|ganzkoerper|brust,quadrizeps|burpee|b|KG|mit Liegestütz;Box Jump Burpee;Bar-Facing Burpee;ohne Sprung
+Box Jumps|quadrizeps|gesaess,waden|jump|b|SO,KG|einbeinig@SO;seitlich@SO;Depth Jumps@SO
+Weitsprung aus dem Stand|quadrizeps|gesaess|jump|b|KG|Serien
+Schlittenschieben|quadrizeps|gesaess,waden,ganzkoerper|sled|c|SO|schwer;Sprint
+Schlittenziehen|beinbeuger|gesaess,ruecken|sled|c|SO|rückwärts;Hand-über-Hand
+Battle Ropes|schultern|ganzkoerper,bauch|ropes|t|SO|Wellen abwechselnd;Doppelwellen;Slams
+Sandsack-Tragen|ganzkoerper|bauch,bizeps|carry|c|SO|Bärenumarmung;Schulter
+Sandsack auf die Schulter|ganzkoerper|gesaess,ruecken|olympic|w|SO|
+Reifen umdrehen|ganzkoerper|gesaess,ruecken|olympic|w|SO|
+Laufband|cardio|beinbeuger,quadrizeps|cardio|c|MA|Steigung gehen;Intervalle;Sprint
+Laufen|cardio|quadrizeps,waden|cardio|c|SO|Intervalle;Tempolauf;Bergsprints;Trail
+Radfahren|cardio|quadrizeps|cardio|c|MA,SO|Spinning@MA;Intervalle@MA;Rennrad@SO;Mountainbike@SO
+Rudergerät|cardio|ruecken,quadrizeps|cardio|c|MA|Intervalle;Sprint 500 m
+Crosstrainer|cardio|quadrizeps|cardio|c|MA|Intervalle
+Treppensteiger|cardio|gesaess,quadrizeps|cardio|c|MA|Intervalle
+Air Bike|cardio|ganzkoerper|cardio|c|MA|Intervalle;Sprint
+Ski-Ergometer|cardio|ruecken,trizeps|cardio|c|MA|Intervalle
+Schwimmen|cardio|ruecken,schultern|cardio|c|SO|Kraul;Brust;Rücken;Delfin
+Wandern|cardio|quadrizeps,waden|cardio|c|SO|mit Rucksack (Rucking)
+Seilspringen|cardio|waden|cardio|t|SO|Double Unders;einbeinig
+Hampelmänner|cardio|waden|cardio|t|KG|
+Shadow Boxing|cardio|schultern|cardio|t|KG|mit Gewichten
+Rudern am Schlingentrainer|ruecken|bizeps|row|b|SC|einarmig;Y-Fly
+Liegestütze am Schlingentrainer|brust|trizeps|pushup|b|SC|Fliegende
+Schlingentrainer-Beincurls|beinbeuger|gesaess|legcurl|b|SC|einbeinig
+Schlingentrainer-Pike|bauch|schultern|plank|b|SC|Knie anziehen
+`;
+
+const slug = (s) => s.toLowerCase().replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss')
+  .replace(/[¼]/g, '14').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+
+// Bereits in der Grunddatenbank vorhanden (andere Schreibweise)
+const SKIP = new Set([
+  'Schulterdrücken (Langhantel)', 'Seitheben (Kabel)', 'Reverse Butterfly (Kabel)', 'Klimmzüge Untergriff', 'Lat-Überzüge (Kabel)',
+  'Kurzhantelrudern, einarmig auf der Bank', 'Bizepscurls (Kabel)', 'Trizepsdrücken (Kabel)', 'Trizepsdrücken, Seil (Kabel)',
+  'Trizepsdrücken, gerade Stange (Kabel)', 'Kniebeugen Körpergewicht', 'Glute Kickbacks (Kabel)', 'Abduktoren (Maschine)',
+  'Adduktoren (Maschine)', 'Wadenheben stehend (Körpergewicht)', 'Holzhacker (Kabel)', 'Umsetzen, Power Clean (Langhantel)',
+  'Reißen (Langhantel)', 'Kettlebell Swings', 'Turkish Get-up (Kettlebell)', 'Hängen an der Stange', 'Farmer\'s Walk (Kurzhantel)',
+  'Box Jumps (Sonstiges)', 'Wall Balls', 'Dips', 'Bankdips', 'Klimmzüge', 'Burpees', 'Liegestütze', 'Mountain Climbers',
+  'Landmine Press', 'Dead Bug (Körpergewicht)', 'Pallof Press (Kabel)', 'Hollow Hold', 'Seitstütz', 'Unterarmstütz', 'Nordic Curls', 'Sissy Squats (Körpergewicht)',
+]);
+
+export function generate() {
+  const out = [];
+  for (const line of F.trim().split('\n')) {
+    const [base, muscle, sec, pattern, type, eqs, mods] = line.split('|');
+    const equips = eqs.split(',');
+    const variants = [['', equips]];
+    for (const m of (mods || '').split(';').filter(Boolean)) {
+      const [name, only] = m.split('@');
+      variants.push([name.trim(), only ? only.split('+').filter((e) => equips.includes(e) || EQ[e]) : equips]);
+    }
+    for (const [mod, list] of variants) {
+      for (const e of list) {
+        const equipment = EQ[e];
+        const inName = new RegExp(equipment.split(/[ -]/)[0], 'i').test(base + ' ' + mod);
+        const showEq = !inName && (equips.length > 1 || !['KG', 'SO'].includes(e));
+        const name = `${base}${mod ? ', ' + mod : ''}${showEq ? ` (${equipment})` : ''}`;
+        let t = type;
+        if (e === 'KG' && t === 'w') t = 'b';
+        if (/mit Gewicht|Gewichtsweste/.test(mod) && t === 'b') t = 'b';
+        if (SKIP.has(name)) continue;
+        out.push({ id: 'x-' + slug(name), name, base, mod, muscle, secondary: sec ? sec.split(',') : [], equipment, type: t, pattern });
+      }
+    }
+  }
+  return out;
+}

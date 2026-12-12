@@ -10,17 +10,17 @@ import {
 } from './util.js';
 import { lineChart, barChart, ring } from './charts.js';
 import { editorHTML, editorActions, editorInput, REST_OPTIONS } from './editor.js';
-import { exerciseRow, filterExercises, muscleChips, createExercise } from './picker.js';
+import { exerciseRow, filterExercises, muscleChips, createExercise, lazyFill } from './picker.js';
 import { startWorkout, finalizeActive, discardActive, routineFromWorkout, routineSummary, newSet, entriesFrom, setComplete, FIELDS } from './workout.js';
 import { shareWorkout } from './share.js';
 import { stopRest, adjustRest, keepAwake } from './timer.js';
 import { go, refresh, back } from './nav.js';
-import { bodyMap, exerciseLevels, setsPerMuscle, rateWorkout, rateWeek, MAP_MUSCLES } from './anatomy.js';
+import { bodyMap, exerciseLevels, fineSets, fineName, recovery, recoveryLabel, balance, rateWorkout, rateWeek, heatLegend, bindMap, FINE_KEYS } from './anatomy.js';
 import { howTo, mountMove } from './moves.js';
 import { GOAL_TYPES, goalTitle, goalProgress, paceText, addGoal, activeGoals, currentValue } from './goals.js';
 import { ACCENTS, accentHex, applyAccent } from './theme.js';
-import { restartSky, phaseName, skyTime } from './bg.js';
 import { openPicker } from './picker.js';
+import { friendsView } from './friends.js';
 
 /* ====================================================================== */
 const QUOTES = [
@@ -116,9 +116,9 @@ function goalCard(g, { compact = false } = {}) {
 }
 
 function goalsSection() {
-  const gs = activeGoals().sort((a, b) => a.deadline - b.deadline).slice(0, 3);
-  return `<h2 class="sec">Deine Ziele <span class="sec-r"><button class="link" data-act="new-goal">${icon('plus')} Ziel</button>${(state.goals || []).length ? '<button class="link" data-go="/goals">Alle</button>' : ''}</span></h2>
-    ${gs.length ? gs.map((g) => goalCard(g)).join('') : `<button class="card empty-cta" data-act="new-goal">${icon('target')}<div><b>Setz dir ein Ziel mit Frist</b><small>z. B. 100 kg Bankdrücken in 90 Tagen. Ohne Frist ist es nur ein Wunsch.</small></div>${icon('chev')}</button>`}`;
+  const gs = activeGoals().sort((a, b) => a.deadline - b.deadline).slice(0, 2);
+  return `<h2 class="sec">Ziele <span class="sec-r"><button class="link" data-act="new-goal">${icon('plus')} Ziel</button>${(state.goals || []).length ? '<button class="link" data-go="/goals">Alle</button>' : ''}</span></h2>
+    ${gs.length ? gs.map((g) => goalCard(g, { compact: true })).join('') : `<button class="card empty-cta" data-act="new-goal">${icon('target')}<div><b>Setz dir ein Ziel mit Frist</b><small>z. B. 100 kg Bankdrücken in 90 Tagen. Ohne Frist ist es nur ein Wunsch.</small></div>${icon('chev')}</button>`}`;
 }
 
 const DAY = 864e5;
@@ -322,52 +322,45 @@ const home = {
   render() {
     const s = state.settings;
     const wk = thisWeekCount(), goal = s.weeklyGoal, st = streak();
-    const last = sortedWorkouts()[0];
     const q = QUOTES[Math.floor(Date.now() / 864e5) % QUOTES.length];
-    const routines = state.routines.slice(0, 3);
+    const routines = state.routines.slice(0, 4);
     return `
     <div class="home-top">
       <div><div class="eyebrow">${fmtDate(Date.now(), { weekday: 'long', day: 'numeric', month: 'long' })}</div>
-      <h1 class="title">${greeting()}${s.name ? `,<br>${esc(s.name)}` : ''}</h1></div>
+      <h1 class="title">${s.name ? esc(s.name) : greeting()}</h1></div>
       <button class="avatar" data-go="/profile" aria-label="Profil">${s.name ? esc(s.name[0].toUpperCase()) : icon('user')}</button>
     </div>
 
+    <div class="mindset"><p>${esc(q)}</p></div>
+
     ${state.active ? `<button class="card resume" data-go="/active">
-      <span class="pulse"></span><div><b>Training läuft</b><small>${esc(state.active.name)} · <span data-elapsed></span></small></div>${icon('chev')}</button>` : ''}
+      <span class="pulse"></span><div><b>Training läuft</b><small>${esc(state.active.name)} · <span data-elapsed></span></small></div>${icon('chev')}</button>`
+      : `<button class="btn btn-primary wide lg start" data-act="quick">${icon('play')} Training starten</button>`}
 
     <section class="card hero">
       <div class="hero-row">
-        <div class="hero-ring">${ring(wk / goal, 104, 10)}<div class="ring-txt"><b>${wk}</b><span>von ${goal}</span></div></div>
+        <div class="hero-ring">${ring(wk / goal, 96, 9)}<div class="ring-txt"><b>${wk}</b><span>von ${goal}</span></div></div>
         <div class="hero-txt">
           <div class="eyebrow">Diese Woche</div>
           <p>${esc(coachLine())}</p>
-          ${st ? `<span class="badge fire">${icon('flame')} ${st} ${st === 1 ? 'Woche' : 'Wochen'} in Folge</span>` : ''}
+          ${st ? `<span class="badge fire">${icon('flame')} ${st} ${st === 1 ? 'Woche' : 'Wochen'} Serie</span>` : ''}
         </div>
       </div>
       ${weekStrip()}
     </section>
 
-    <div class="mindset"><span class="eyebrow">Mindset heute</span><p>${esc(q)}</p></div>
-
-    ${state.active ? '' : `<button class="btn btn-primary wide lg start" data-act="quick">${icon('play')} Training starten</button>`}
-
     ${prCard()}
 
     ${goalsSection()}
 
-    <h2 class="sec">Deine Pläne <button class="link" data-go="/training">Alle</button></h2>
+    <h2 class="sec">Pläne <button class="link" data-go="/training">Alle</button></h2>
     ${routines.length ? `<div class="rt-scroll">${routines.map((r) => `<div class="card rt-mini">
         <b>${esc(r.name)}</b><small>${r.exercises.length} Übungen</small>
         <button class="btn btn-soft sm" data-act="start-rt" data-id="${r.id}">${icon('play')} Start</button></div>`).join('')}
-        <button class="card rt-mini add" data-go="/training">${icon('plus')}<small>Neuer Plan</small></button></div>`
-      : `<button class="card empty-cta" data-go="/training">${icon('list')}<div><b>Erstelle deinen ersten Plan</b><small>Oder starte mit einer Vorlage – Push, Pull, Beine & mehr.</small></div>${icon('chev')}</button>`}
+        <button class="card rt-mini add" data-go="/training">${icon('plus')}<small>Neu</small></button></div>`
+      : `<button class="card empty-cta" data-go="/training">${icon('list')}<div><b>Ersten Plan anlegen</b><small>Oder eine Vorlage nehmen – Push, Pull, Beine.</small></div>${icon('chev')}</button>`}
 
-    ${last ? `<h2 class="sec">Letztes Training <button class="link" data-go="/history">Verlauf</button></h2>${workoutCard(last)}` : ''}
-
-    ${isIOS() && !isStandalone() && state.workouts.length ? `<button class="card warn-cta" data-act="install">${icon('info')}<div><b>Du nutzt Down in Safari</b><small>Safari kann Daten nach längerer Pause löschen. Exportiere eine Sicherung, installiere Down und importiere sie dort.</small></div></button>` : ''}
-    ${backupDue() ? `<button class="card empty-cta" data-act="backup">${icon('download')}<div><b>Zeit für eine Sicherung</b><small>${state.workouts.length} Trainings – sichere sie mit einem Tipp.</small></div>${icon('chev')}</button>` : ''}
-
-    ${!isStandalone() ? `<button class="card empty-cta install-cta" data-act="install">${icon('phone')}<div><b>Als App installieren</b><small>Zum Home-Bildschirm hinzufügen – Vollbild & offline.</small></div>${icon('chev')}</button>` : ''}
+    ${backupDue() ? `<button class="card empty-cta" data-act="backup" style="margin-top:12px">${icon('download')}<div><b>Zeit für eine Sicherung</b><small>${state.workouts.length} Trainings – mit einem Tipp sichern.</small></div>${icon('chev')}</button>` : ''}
     `;
   },
   actions: {
@@ -593,6 +586,8 @@ const summary = {
   },
   mount(root, id) {
     if (justFinished === id) { justFinished = null; setTimeout(confetti, 250); }
+    const w = state.workouts.find((x) => x.id === id);
+    if (w) { const fs = fineSets([w]); bindMap(root, (k) => `· ${fmt(fs[k] || 0, 1)} Sätze`); }
   },
   actions: {
     share: () => shareWorkout(currentWorkout()),
@@ -620,13 +615,13 @@ function currentWorkout() {
 }
 
 function muscleSummary(w) {
-  const sets = setsPerMuscle([w]);
-  const ks = MAP_MUSCLES.filter((k) => sets[k] > 0).sort((a, b) => sets[b] - sets[a]);
+  const fs = fineSets([w]);
+  const ks = FINE_KEYS.filter((k) => fs[k] >= 0.5).sort((a, b) => fs[b] - fs[a]);
   if (!ks.length) return '';
-  const lv = Object.fromEntries(ks.map((k) => [k, Math.min(1, sets[k] / 6)]));
-  return `<h2 class="sec">Trainierte Muskeln</h2>
-    <section class="card musc-card">${bodyMap(lv)}
-      <div class="musc-list">${ks.map((k) => { const r = rateWorkout(sets[k]); return `<div class="musc-row"><span>${MUSCLES[k]}</span><span class="dots ${r.cls}"><i></i><i></i><i></i></span><b>${r.label}</b><small>${fmt(sets[k], 1)} Sätze</small></div>`; }).join('')}</div>
+  const lv = Object.fromEntries(ks.map((k) => [k, Math.min(1, fs[k] / 6)]));
+  return `<h2 class="sec">Getroffene Muskeln</h2>
+    <section class="card musc-card"><div class="bm-wrap">${bodyMap(lv)}<div class="bm-tip"></div></div>${heatLegend('leicht', 'zerstört')}
+      <div class="musc-list">${ks.slice(0, 8).map((k) => { const r = rateWorkout(fs[k]); return `<div class="musc-row"><b>${fineName(k)}</b><span class="dots ${r.cls}"><i></i><i></i><i></i></span><small>${r.label}</small><small>${fmt(fs[k], 1)} S.</small></div>`; }).join('')}</div>
     </section>`;
 }
 
@@ -810,7 +805,46 @@ const workoutEdit = {
 /* STATISTIK                                                               */
 /* ====================================================================== */
 let period = 12; // Wochen
+let amode = 'vol';
+let aInfo = () => '';
+const RARE = new Set(['rotator', 'tibialis', 'serratus']);
+function muscleAnalysis() {
+  const now = Date.now();
+  const wk = state.workouts.filter((w) => now - w.start < 7 * 864e5);
+  const seg = `<div class="seg">${[['vol', 'Volumen'], ['rec', 'Erholung'], ['bal', 'Balance']].map(([v, l]) => `<button data-act="amode" data-v="${v}" class="${amode === v ? 'on' : ''}">${l}</button>`).join('')}</div>`;
+  let body = '';
+  if (amode === 'vol') {
+    const fs = fineSets(wk);
+    const lv = Object.fromEntries(FINE_KEYS.map((k) => [k, Math.min(1, (fs[k] || 0) / 14)]));
+    aInfo = (k) => `· ${fmt(fs[k] || 0, 1)} Sätze`;
+    const ks = FINE_KEYS.filter((k) => (fs[k] || 0) >= 0.5).sort((a, b) => fs[b] - fs[a]);
+    const f14 = fineSets(state.workouts.filter((w) => now - w.start < 14 * 864e5));
+    const miss = FINE_KEYS.filter((k) => !RARE.has(k) && !(f14[k] >= 0.5));
+    body = `<div class="cc-head"><b>Letzte 7 Tage</b><small>Harte Sätze je Muskel · Ziel 10–20 · tippe einen Muskel an</small></div>
+      <div class="bm-wrap">${bodyMap(lv)}<div class="bm-tip"></div></div>${heatLegend('0', '14+ Sätze')}
+      ${ks.length ? `<div class="musc-list">${ks.slice(0, 10).map((k) => { const r = rateWeek(fs[k]); return `<div class="musc-row"><b>${fineName(k)}</b><span class="dots ${r.cls}"><i></i><i></i><i></i></span><small>${r.label}</small><small>${fmt(fs[k], 1)} S.</small></div>`; }).join('')}</div>` : '<div class="chart-empty">Diese Woche noch nichts. Das Eisen wartet.</div>'}
+      ${miss.length && state.workouts.length ? `<div class="neglect"><b>Seit 14 Tagen nicht getroffen:</b> ${miss.map(fineName).join(', ')}</div>` : ''}`;
+  } else if (amode === 'rec') {
+    const rc = recovery(state.workouts, now);
+    const lv = Object.fromEntries(FINE_KEYS.map((k) => [k, 1 - rc[k]]));
+    aInfo = (k) => `· ${Math.round(rc[k] * 100)} % erholt`;
+    const ks = FINE_KEYS.filter((k) => rc[k] < 0.97).sort((a, b) => rc[a] - rc[b]);
+    body = `<div class="cc-head"><b>Erholung jetzt</b><small>Rot = noch erschöpft · geschätzt aus Sätzen und Zeit seit dem Training</small></div>
+      <div class="bm-wrap">${bodyMap(lv, { mode: 'recovery' })}<div class="bm-tip"></div></div><div class="heat-legend rec"><span>bereit</span><i></i><span>platt</span></div>
+      ${ks.length ? `<div class="musc-list rec">${ks.slice(0, 10).map((k) => { const r = recoveryLabel(rc[k]); return `<div class="musc-row"><b>${fineName(k)}</b><span class="dots ${r.cls}"><i></i><i></i><i></i></span><small>${r.label}</small><small>${Math.round(rc[k] * 100)} %</small></div>`; }).join('')}</div>` : '<div class="chart-empty">Alles erholt. Keine Ausrede – ab ins Gym.</div>'}`;
+  } else {
+    const fs = fineSets(state.workouts.filter((w) => now - w.start < 28 * 864e5));
+    const bl = balance(fs);
+    const any = Object.values(fs).some((v) => v > 0);
+    body = `<div class="cc-head"><b>Balance · 4 Wochen</b><small>Verhältnis der Sätze – Strich in der Mitte = ausgeglichen</small></div>
+      ${any ? `<div class="bal">${bl.map((x) => { const t = x.a + x.b || 1; return `<div class="bal-row"><b>${x.name}<em>${fmt(x.r, 2)} : 1</em></b>
+        <div class="bal-bar"><i style="width:${(x.a / t) * 100}%"></i><i style="width:${(x.b / t) * 100}%"></i></div>
+        <small><span>${x.la} ${fmt(x.a, 0)}</span><span>${fmt(x.b, 0)} ${x.lb}</span></small><p class="bal-tip ${x.ok ? 'ok' : 'bad'}">${esc(x.tip)}</p></div>`; }).join('')}</div>` : '<div class="chart-empty">Trainiere ein paar Einheiten, dann siehst du hier deine Balance.</div>'}`;
+  }
+  return `<h2 class="sec">Muskelanalyse</h2><section class="card musc-card">${seg}${body}</section>`;
+}
 const statsView = {
+  mount(root) { bindMap(root, (k) => aInfo(k)); },
   render() {
     const now = Date.now();
     const ws0 = weekStart(now);
@@ -828,12 +862,6 @@ const statsView = {
     const lbl = (ts, i) => (period <= 12 || i % Math.ceil(period / 8) === 0 ? new Date(ts).toLocaleDateString('de-DE', { day: 'numeric', month: 'numeric' }).replace(/\.$/, '') : '');
     const countItems = weeks.map((ts, i) => ({ value: counts.get(ts) || 0, label: lbl(ts, i), hl: ts === ws0 }));
     const volItems = weeks.map((ts, i) => ({ value: Math.round(volByWeek.get(ts) || 0), label: lbl(ts, i), hl: ts === ws0 }));
-
-    // Sätze pro Muskel – Durchschnitt der letzten 4 Wochen
-    const ms = muscleSets(now - 28 * 864e5);
-    const rows = Object.keys(MUSCLES).filter((k) => k !== 'cardio' && k !== 'ganzkoerper')
-      .map((k) => ({ k, v: (ms[k] || 0) / 4 })).sort((a, b) => b.v - a.v);
-    const mMax = Math.max(22, ...rows.map((r) => r.v));
 
     // Top-Übungen
     const usage = usageCount();
@@ -857,23 +885,7 @@ const statsView = {
       <section class="card chart-card"><div class="cc-head"><b>Volumen pro Woche</b><small>Gewicht × Wiederholungen, ohne Aufwärmsätze</small></div>
         ${barChart(volItems, { fmtY: (v) => (v >= 1000 ? fmt(v / 1000, 1) + 'k' : v) })}</section>
 
-      ${(() => {
-        const wsets = setsPerMuscle(state.workouts.filter((w) => w.start >= ws0));
-        const lv = Object.fromEntries(MAP_MUSCLES.map((k) => [k, Math.min(1, (wsets[k] || 0) / 15)]));
-        const list = MAP_MUSCLES.map((k) => ({ k, v: wsets[k] || 0, r: rateWeek(wsets[k] || 0) })).sort((a, b) => b.v - a.v);
-        return `<section class="card musc-card">
-          <div class="cc-head"><b>Diese Woche</b><small>Je kräftiger die Farbe, desto mehr Sätze · Ziel: 10–20 pro Muskel</small></div>
-          ${bodyMap(lv)}
-          <div class="wk-chips">${list.map((x) => `<span class="wk-chip r-${x.r.cls}"><b>${MUSCLES[x.k]}</b>${fmt(x.v, 1)} · ${x.r.label}</span>`).join('')}</div>
-        </section>`;
-      })()}
-
-      <section class="card chart-card">
-        <div class="cc-head"><b>Sätze pro Muskel / Woche</b><small>Ø der letzten 4 Wochen · Grün = 10–20 Sätze (Empfehlung für Muskelaufbau)</small></div>
-        <div class="mbars">${rows.map((r) => `<div class="mbar"><span>${MUSCLES[r.k]}</span>
-          <div class="track"><i class="zone" style="left:${(10 / mMax) * 100}%;width:${(10 / mMax) * 100}%"></i><i class="fill ${r.v >= 10 ? 'ok' : r.v > 0 ? '' : 'none'}" style="width:${(r.v / mMax) * 100}%"></i></div>
-          <b>${fmt(r.v, 1)}</b></div>`).join('')}</div>
-      </section>
+      ${muscleAnalysis()}
 
       <h2 class="sec">Körpergewicht <button class="btn btn-soft sm" data-act="add-bw">${icon('plus')} Eintragen</button></h2>
       <section class="card chart-card">
@@ -891,6 +903,7 @@ const statsView = {
   },
   actions: {
     period: (el) => { period = +el.dataset.v; refresh(); },
+    amode: (el) => { amode = el.dataset.v; refresh(); },
     'add-bw': async () => {
       const last = [...state.body].sort((a, b) => b.date - a.date)[0];
       const v = await promptDialog(`Körpergewicht (${unit()})`, { value: last ? String(last.weight).replace('.', ',') : '', inputmode: 'decimal', placeholder: 'z. B. 78,5' });
@@ -917,20 +930,22 @@ const exercisesView = {
     return `${head('Übungen', { back: '/training', right: `<button class="icon-btn" data-act="new-ex" aria-label="Neue Übung">${icon('plus')}</button>` })}
       <label class="search">${icon('search')}<input id="ex-q" type="search" value="${esc(exQ)}" placeholder="Suchen …" autocomplete="off"></label>
       <div class="chips" id="ex-chips">${muscleChips(exM)}</div>
-      <div class="list ex-list" id="ex-list">${this.list()}</div>`;
+      <div class="list ex-list" id="ex-list"></div>`;
   },
-  list() {
+  mount() { exercisesView.fill();
+  },
+  fill() {
     const counts = usageCount();
     const items = filterExercises(exQ, exM);
-    return items.map((e) => exerciseRow(e, { act: 'open', count: counts[e.id] })).join('') || `<div class="empty small"><p>Keine Übung gefunden.</p></div>`;
+    lazyFill(document.getElementById('ex-list'), items, (e) => exerciseRow(e, { act: 'open', count: counts[e.id] }), { head: `<div class="pk-sec">${items.length} Übungen</div>`, empty: '<div class="empty small"><p>Keine Übung gefunden.</p></div>' });
   },
   actions: {
     open: (el) => go('/exercise/' + el.dataset.id),
-    muscle: (el) => { exM = el.dataset.m; document.getElementById('ex-chips').innerHTML = muscleChips(exM); document.getElementById('ex-list').innerHTML = exercisesView.list(); },
+    muscle: (el) => { exM = el.dataset.m; document.getElementById('ex-chips').innerHTML = muscleChips(exM); exercisesView.fill(); },
     'new-ex': async () => { const ex = await createExercise(exQ); if (ex) refresh(); },
   },
   onInput(e) {
-    if (e.target.id === 'ex-q') { exQ = e.target.value; document.getElementById('ex-list').innerHTML = exercisesView.list(); }
+    if (e.target.id === 'ex-q') { exQ = e.target.value; exercisesView.fill(); }
   },
 };
 
@@ -939,6 +954,8 @@ const exerciseView = {
   mount(root, id) {
     const box = root.querySelector('#move-box');
     if (box) mover = mountMove(box, getExercise(id));
+    const lv = exerciseLevels(getExercise(id));
+    bindMap(root, (k) => (lv[k] >= 0.9 ? '· Hauptmuskel' : lv[k] ? '· mitbeteiligt' : '· kaum beteiligt'));
   },
   unmount() { mover?.stop(); mover = null; },
   render(id) {
@@ -971,13 +988,12 @@ const exerciseView = {
       <h1 class="title">${esc(ex.name)}</h1>
       <p class="muted">${esc(ex.equipment)}${ex.custom ? ' · Eigene Übung' : ''}</p>
       ${(() => { const h = howTo(ex); return `<section class="card ex-visual">
-        <div class="exv-grid">
-          <div class="exv-move"><div class="move-box" id="move-box"></div>
-            <button class="btn btn-soft sm" data-act="anim" id="anim-btn">${icon('play')} Animation</button></div>
-          <div class="exv-map">${bodyMap(exerciseLevels(ex))}<div class="exv-legend"><span><i class="lg-p"></i>Hauptmuskel</span><span><i class="lg-s"></i>Mitbeteiligt</span></div></div>
-        </div>
+        <div class="exv-move"><div class="move-box" id="move-box"></div>
+          <button class="btn btn-soft sm" data-act="anim" id="anim-btn">${icon('play')} Bewegung abspielen</button></div>
+        <div class="exv-map"><div class="bm-wrap">${bodyMap(exerciseLevels(ex))}<div class="bm-tip"></div></div><div class="exv-legend"><span><i class="lg-p"></i>Hauptmuskel</span><span><i class="lg-s"></i>Mitbeteiligt</span></div></div>
         <h3 class="exv-h">Ausführung</h3>
         <ol class="howto">${h.steps.map((t) => `<li>${esc(t)}</li>`).join('')}</ol>
+        ${h.tempo ? `<p class="howto-tip">${icon('timer')} ${esc(h.tempo)}</p>` : ''}
         ${h.tip ? `<p class="howto-tip">${icon('info')} ${esc(h.tip)}</p>` : ''}
       </section>`; })()}
       <div class="stats">${tiles}</div>
@@ -1025,10 +1041,9 @@ const profile = {
     const first = sortedWorkouts().at(-1);
     const sw = (on, act) => `<button class="switch ${on ? 'on' : ''}" data-act="${act}" role="switch" aria-checked="${on}"></button>`;
     const row = (ic, label, value, act) => `<button class="row" data-act="${act}"><span class="row-ic">${icon(ic)}</span><span class="row-txt"><b>${label}</b></span><span class="row-val">${value}</span>${icon('chev', 'faint')}</button>`;
-    const theme = { sky: 'Mit dem Himmel', dark: 'Dunkel', light: 'Hell', auto: 'System' }[s.theme] || 'Dunkel';
-    const skyL = { real: 'Echte Tageszeit', lapse: 'Zeitraffer', day: 'Immer Tag', night: 'Immer Nacht' }[s.sky || 'real'];
+    const theme = { sky: 'Nach Tageszeit', dark: 'Dunkel', light: 'Hell', auto: 'System' }[s.theme] || 'Dunkel';
     const acc = accentHex();
-    return `<div class="prof">
+    return `${head('Profil', { back: '/home' })}<div class="prof">
         <button class="avatar xl" data-act="name">${s.name ? esc(s.name[0].toUpperCase()) : icon('user')}</button>
         <h1 class="title center">${esc(s.name || 'Dein Profil')}</h1>
         <p class="muted center">${first ? `Dabei seit ${fmtDate(first.start, { month: 'long', year: 'numeric' })}` : 'Bereit für dein erstes Training'}</p>
@@ -1039,34 +1054,30 @@ const profile = {
         <div class="stat"><span>Rekorde</span><b>${prs}</b></div>
       </div>
 
-      <h2 class="sec">Einstellungen</h2>
+      <h2 class="sec">Training</h2>
       <div class="list">
-        ${row('user', 'Name', esc(s.name || '–'), 'name')}
-        ${row('target', 'Wochenziel', `${s.weeklyGoal}× pro Woche`, 'goal')}
+        ${row('target', 'Wochenziel', `${s.weeklyGoal}×`, 'goal')}
         ${row('scale', 'Einheit', s.unit, 'unit')}
-        ${row('timer', 'Standard-Pause', fmtClock(s.rest) + ' min', 'rest')}
-        <button class="row" data-act="accent"><span class="row-ic">${icon('drop')}</span><span class="row-txt"><b>Akzentfarbe</b></span><span class="row-val"><i class="swatch-dot" style="background:${acc}"></i></span>${icon('chev', 'faint')}</button>
-        ${row('sun', 'Hell / Dunkel', theme, 'theme')}
-        ${row('moon', 'Himmel', `${skyL} · ${phaseName(skyTime())}`, 'sky')}
+        ${row('timer', 'Pause', fmtClock(s.rest), 'rest')}
         <div class="row"><span class="row-ic">${icon('sound')}</span><span class="row-txt"><b>Ton nach der Pause</b></span>${sw(s.sound, 'tg-sound')}</div>
-        <div class="row"><span class="row-ic">${icon('vibrate')}</span><span class="row-txt"><b>Vibration</b><small>Nur auf Android verfügbar</small></span>${sw(s.vibrate, 'tg-vibrate')}</div>
-        <div class="row"><span class="row-ic">${icon('eye')}</span><span class="row-txt"><b>Bildschirm anlassen</b><small>Während des Trainings</small></span>${sw(s.keepAwake, 'tg-awake')}</div>
+        <div class="row"><span class="row-ic">${icon('eye')}</span><span class="row-txt"><b>Bildschirm anlassen</b></span>${sw(s.keepAwake, 'tg-awake')}</div>
       </div>
 
-      <h2 class="sec">Deine Daten</h2>
+      <h2 class="sec">Aussehen</h2>
+      <div class="list">
+        ${row('sun', 'Licht', theme, 'theme')}
+        <button class="row" data-act="accent"><span class="row-ic">${icon('drop')}</span><span class="row-txt"><b>Akzentfarbe</b></span><span class="row-val"><i class="swatch-dot" style="background:${acc}"></i></span>${icon('chev', 'faint')}</button>
+      </div>
+
+      <h2 class="sec">Daten</h2>
       <div class="list">
         <button class="row" data-act="export"><span class="row-ic">${icon('download')}</span><span class="row-txt"><b>Sicherung exportieren</b><small>${s.lastBackup ? 'Zuletzt ' + relDay(s.lastBackup).toLowerCase() : 'Noch nie gesichert'}</small></span>${icon('chev', 'faint')}</button>
-        <button class="row" data-act="import"><span class="row-ic">${icon('upload')}</span><span class="row-txt"><b>Sicherung importieren</b><small>z. B. auf neuem Handy</small></span>${icon('chev', 'faint')}</button>
+        <button class="row" data-act="import"><span class="row-ic">${icon('upload')}</span><span class="row-txt"><b>Sicherung importieren</b></span>${icon('chev', 'faint')}</button>
+        ${isStandalone() ? '' : `<button class="row" data-act="install"><span class="row-ic">${icon('phone')}</span><span class="row-txt"><b>Als App installieren</b>${isIOS() ? '<small>Safari löscht Daten nach langer Pause – installieren schützt sie</small>' : ''}</span>${icon('chev', 'faint')}</button>`}
         <button class="row danger" data-act="reset"><span class="row-ic">${icon('trash')}</span><span class="row-txt"><b>Alle Daten löschen</b></span></button>
       </div>
       <input type="file" id="imp-file" accept="application/json,.json" hidden>
-
-      <h2 class="sec">App</h2>
-      <div class="list">
-        ${isStandalone() ? '' : `<button class="row" data-act="install"><span class="row-ic">${icon('phone')}</span><span class="row-txt"><b>Zum Home-Bildschirm hinzufügen</b></span>${icon('chev', 'faint')}</button>`}
-        <div class="row"><span class="row-ic">${icon('info')}</span><span class="row-txt"><b>Down</b><small>Version 3.0 · Deine Daten bleiben auf diesem Gerät.</small></span></div>
-      </div>
-      <p class="fine center brand-foot">${logoMark(22)} Down holt dich hoch.</p>`;
+      <p class="fine center brand-foot">${logoMark(22)} Down 4.0 · Daten bleiben auf dem Gerät</p>`;
   },
   actions: {
     name: async () => { const v = await promptDialog('Wie heißt du?', { value: state.settings.name, placeholder: 'Vorname' }); if (v != null) { state.settings.name = v.trim(); save(); refresh(); } },
@@ -1074,16 +1085,11 @@ const profile = {
     unit: async () => { const v = await actionSheet('Einheit', [{ label: 'Kilogramm (kg)', value: 'kg', on: state.settings.unit === 'kg' }, { label: 'Pfund (lbs)', value: 'lbs', on: state.settings.unit === 'lbs' }]); if (v) { state.settings.unit = v; save(); refresh(); } },
     rest: async () => { const v = await actionSheet('Standard-Pause', REST_OPTIONS.filter(Boolean).map((n) => ({ label: fmtClock(n) + ' min', value: n, on: n === state.settings.rest }))); if (v) { state.settings.rest = v; save(); refresh(); } },
     theme: async () => {
-      const v = await actionSheet('Hell / Dunkel', [{ label: 'Mit dem Himmel (Tag hell, Nacht dunkel)', value: 'sky' }, { label: 'Immer dunkel', value: 'dark' }, { label: 'Immer hell', value: 'light' }, { label: 'Wie System', value: 'auto' }].map((o) => ({ ...o, on: o.value === state.settings.theme })));
+      const v = await actionSheet('Licht', [{ label: 'Nach Tageszeit (tags hell, abends dunkel)', value: 'sky' }, { label: 'Immer dunkel', value: 'dark' }, { label: 'Immer hell', value: 'light' }, { label: 'Wie System', value: 'auto' }].map((o) => ({ ...o, on: o.value === state.settings.theme })));
       if (v) { state.settings.theme = v; save(); window.dispatchEvent(new Event('down:theme')); refresh(); }
-    },
-    sky: async () => {
-      const v = await actionSheet('Himmel', [{ label: 'Echte Tageszeit', value: 'real' }, { label: 'Zeitraffer (ein Tag in 4 Minuten)', value: 'lapse' }, { label: 'Immer Tag', value: 'day' }, { label: 'Immer Nacht', value: 'night' }].map((o) => ({ ...o, on: o.value === (state.settings.sky || 'real') })));
-      if (v) { state.settings.sky = v; save(); restartSky(); refresh(); }
     },
     accent: () => accentSheet(),
     'tg-sound': () => { state.settings.sound = !state.settings.sound; save(); refresh(); },
-    'tg-vibrate': () => { state.settings.vibrate = !state.settings.vibrate; save(); refresh(); },
     'tg-awake': () => { state.settings.keepAwake = !state.settings.keepAwake; save(); refresh(); },
     install: () => showInstallGuide(),
     export: () => exportBackup(),
@@ -1110,7 +1116,7 @@ const profile = {
 
 function accentSheet() {
   const draw = () => {
-    const cur = state.settings.accent || 'lime';
+    const cur = state.settings.accent || 'brass';
     return `<div class="sh-top"><b>Akzentfarbe</b><button class="icon-btn" data-close>${icon('close')}</button></div>
       <div class="swatches">${ACCENTS.map((a) => `<button class="swatch ${cur === a.id ? 'on' : ''}" data-act="pick" data-v="${a.id}" style="--c:${a.hex}" aria-label="${a.name}"><i></i><small>${a.name}</small></button>`).join('')}
         <label class="swatch custom ${cur.startsWith('#') ? 'on' : ''}" style="--c:${cur.startsWith('#') ? cur : '#ffffff'}"><i><input type="color" id="acc-custom" value="${accentHex()}"></i><small>Eigene</small></label></div>
@@ -1136,5 +1142,5 @@ export const globalActions = {
 
 export const views = {
   home, training, routine: routineView, active, summary, history: historyView,
-  workout: workoutView, workoutEdit, stats: statsView, exercises: exercisesView, exercise: exerciseView, profile, goals: goalsView,
+  workout: workoutView, workoutEdit, stats: statsView, exercises: exercisesView, exercise: exerciseView, profile, goals: goalsView, friends: friendsView,
 };

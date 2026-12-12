@@ -17,9 +17,27 @@ export function filterExercises(q, muscle) {
   return allExercises().filter((e) => {
     if (muscle && e.muscle !== muscle && !(muscle === 'eigene' && e.custom)) return false;
     if (!words.length) return true;
-    const hay = normalize(`${e.name} ${MUSCLES[e.muscle]} ${e.equipment} ${e.secondary.map((s) => MUSCLES[s]).join(' ')}`);
-    return words.every((w) => hay.includes(w));
+    if (!e._h || e.custom) e._h = normalize(`${e.name} ${MUSCLES[e.muscle]} ${e.equipment} ${e.secondary.map((s) => MUSCLES[s]).join(' ')}`);
+    return words.every((w) => e._h.includes(w));
   });
+}
+
+/** Lange Listen stückweise rendern (1000+ Übungen) */
+export function lazyFill(container, items, row, { head = '', empty = '' } = {}) {
+  const STEP = 60;
+  let n = 0;
+  container._obs?.disconnect();
+  container.innerHTML = head + (items.length ? '' : empty);
+  const more = () => {
+    const chunk = items.slice(n, n + STEP).map(row).join('');
+    n += STEP;
+    container.querySelector('.lazy-sentinel')?.remove();
+    container.insertAdjacentHTML('beforeend', chunk + (n < items.length ? '<div class="lazy-sentinel"></div>' : ''));
+    const sent = container.querySelector('.lazy-sentinel');
+    if (sent) container._obs.observe(sent);
+  };
+  container._obs = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) more(); }, { rootMargin: '600px' });
+  more();
 }
 
 export function muscleChips(active) {
@@ -71,14 +89,13 @@ export function openPicker({ multi = true, title = 'Übungen hinzufügen' } = {}
     const list = s.el.querySelector('#pk-list');
     function renderList() {
       const items = filterExercises(q, muscle);
-      let html = '';
+      let head = '';
+      const row = (e) => exerciseRow(e, { selIndex: sel.indexOf(e.id), count: counts[e.id] });
       if (!q && !muscle) {
         const recent = recentExercises(6).map(getExercise).filter((e) => !e.missing);
-        if (recent.length) html += `<div class="pk-sec">Zuletzt</div>` + recent.map((e) => exerciseRow(e, { selIndex: sel.indexOf(e.id), count: counts[e.id] })).join('') + `<div class="pk-sec">Alle Übungen</div>`;
-      }
-      html += items.map((e) => exerciseRow(e, { selIndex: sel.indexOf(e.id), count: counts[e.id] })).join('');
-      if (!items.length) html += `<div class="empty small"><p>Keine Übung gefunden.</p><button class="btn btn-soft" data-act="new">${icon('plus')} „${esc(q)}“ als eigene Übung anlegen</button></div>`;
-      list.innerHTML = html;
+        if (recent.length) head += `<div class="pk-sec">Zuletzt</div>` + recent.map(row).join('') + `<div class="pk-sec">Alle ${items.length} Übungen</div>`;
+      } else if (items.length) head = `<div class="pk-sec">${items.length} Treffer</div>`;
+      lazyFill(list, items, row, { head, empty: `<div class="empty small"><p>Keine Übung gefunden.</p><button class="btn btn-soft" data-act="new">${icon('plus')} „${esc(q)}“ als eigene Übung anlegen</button></div>` });
       const btn = s.el.querySelector('#pk-done');
       if (btn) {
         btn.disabled = !sel.length;
