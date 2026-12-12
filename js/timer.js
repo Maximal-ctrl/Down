@@ -45,8 +45,20 @@ export function startRest(sec) {
   run();
 }
 
+/** Freie Pause: kein Countdown, nur eine mitlaufende Stoppuhr seit dem letzten Satz */
+export function startFree() {
+  if (!state.active) return;
+  state.active.rest = { start: Date.now(), free: true };
+  save();
+  run();
+}
+
+export const FREE_MAX = 15 * 60; // danach blendet sich die Stoppuhr von selbst aus
+
 export function restoreRest() {
-  if (state.active?.rest && state.active.rest.end > Date.now()) run();
+  const r = state.active?.rest;
+  if (!r) return;
+  if (r.free ? Date.now() - r.start < FREE_MAX * 1000 : r.end > Date.now()) run();
 }
 
 function run() {
@@ -61,6 +73,16 @@ function run() {
 function tick() {
   const r = state.active?.rest;
   if (!r) return stopRest();
+  const card = el().querySelector('.rest-card');
+  card.classList.toggle('free', !!r.free);
+  if (r.free) {
+    const sec = (Date.now() - r.start) / 1000;
+    if (sec >= FREE_MAX) return stopRest();
+    el().querySelector('.rest-mid small').textContent = 'Seit letztem Satz';
+    el().querySelector('.rest-time').textContent = fmtClock(Math.floor(sec));
+    return;
+  }
+  el().querySelector('.rest-mid small').textContent = 'Pause';
   const left = (r.end - Date.now()) / 1000;
   if (left <= 0) {
     stopRest();
@@ -82,7 +104,7 @@ export function stopRest() {
 
 export function adjustRest(d) {
   const r = state.active?.rest;
-  if (!r) return;
+  if (!r || r.free) return;
   r.end += d * 1000;
   r.total = Math.max(1, r.total + d);
   save();

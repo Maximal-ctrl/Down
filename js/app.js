@@ -122,6 +122,7 @@ render();
 restoreRest();
 if (state.active) keepAwake(true);
 if (!state.settings.onboarded) showOnboarding();
+else import('./cover.js').then((m) => m.splash());
 initSync();
 
 /* ---------- Offline / Updates ---------- */

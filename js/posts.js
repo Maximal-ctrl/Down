@@ -1,7 +1,7 @@
 // Foto-Beiträge nach dem Training: Tagebuch im Kalender und – mit Konto – Feed für Freunde.
 import { state, save, uid } from './store.js';
 import { workoutStats } from './stats.js';
-import { esc, icon, fmtDur, fmtVol, toast, openSheet, confirmDialog } from './util.js';
+import { esc, icon, fmtDur, fmtVol, toast, openSheet, confirmDialog, avatarHTML } from './util.js';
 import { putPhoto, delPhoto, compress, hydratePhotos, photoURL } from './photos.js';
 import { isLoggedIn } from './cloud.js';
 import { refresh } from './nav.js';
@@ -18,9 +18,9 @@ export function statsLine(st) {
 }
 
 /** Beitrag als Karte (eigener oder von Freunden) */
-export function postCard(p, { name = '', key = 'p:' + p.id, own = true, ts = p.ts, compact = false } = {}) {
+export function postCard(p, { name = '', ava = '', key = 'p:' + p.id, own = true, ts = p.ts, compact = false } = {}) {
   return `<article class="post ${compact ? 'compact' : ''}">
-    ${name ? `<header class="post-h"><span class="avatar">${esc(name[0]?.toUpperCase() || '?')}</span><div><b>${esc(name)}</b><small>${new Date(ts).toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric', month: 'short' })}</small></div></header>` : ''}
+    ${name ? `<header class="post-h">${avatarHTML(name, ava)}<div><b>${esc(name)}</b><small>${new Date(ts).toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric', month: 'short' })}</small></div></header>` : ''}
     ${p.photo ? `<div class="ph"><img data-photo="${esc(key)}" alt="Trainingsfoto" loading="lazy"></div>` : ''}
     <div class="post-b">${p.text ? `<p>${esc(p.text)}</p>` : ''}<small>${esc(statsLine(p.stats))}</small>
       ${own ? `<button class="link sm" data-act="post-edit" data-id="${esc(p.id)}">${icon('edit')} Bearbeiten</button>` : ''}</div>

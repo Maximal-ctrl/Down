@@ -12,6 +12,24 @@
 
 Oldschool-Eisen mit Natur: Berge, Tannenwald, Sonne und Mond in Gold- und Eisentönen. Der Himmel folgt der Uhrzeit (Morgen, Tag, Abend, Nacht), tagsüber hell wie Gym-Plakat-Papier, abends dunkel. Messing ist der Standard-Akzent, Ochsenblut-Rot das Signal. Überschriften in Anton und Oswald (SIL Open Font License, in `fonts/`).
 
+## Neu in 4.3
+
+- **Neues Titelbild** – goldene Stunde in den Bergen: aufgehende Sonne, Lichtstrahlen, Nebel, Tannen, Glut-Funken und ein „DOWN“-Schriftzug in poliertem Gold. Erscheint beim ersten Start und kurz beim Öffnen der App (Tippen überspringt).
+- **Pause frei wählen** – Profil → Pause (oder im Training auf „Pause“ tippen): *Countdown*, *Frei* (nur eine mitlaufende Stoppuhr „Seit letztem Satz“, kein Signal) oder *Aus*.
+- **Profilbilder** – Profil → aufs Bild tippen → Selfie oder Galerie. Freunde sehen es in der Rangliste und bei deinen Posts.
+
+## Eigene Domain (GitHub Pages)
+
+1. Domain bei einem Anbieter kaufen (z. B. INWX, IONOS, Strato, Namecheap, Cloudflare).
+2. GitHub → Repo **Down** → *Settings → Pages → Custom domain* → Domain eintragen → *Save*.
+3. Beim Domain-Anbieter im DNS eintragen:
+   - **Subdomain** (z. B. `app.deinedomain.de`): `CNAME`  `app` → `maximal-ctrl.github.io`
+   - **Hauptdomain** (`deinedomain.de`): vier `A`-Einträge für `@` → `185.199.108.153`, `185.199.109.153`, `185.199.110.153`, `185.199.111.153` und zusätzlich `CNAME`  `www` → `maximal-ctrl.github.io`
+4. Warten, bis GitHub „DNS check successful“ zeigt, dann **Enforce HTTPS** anhaken.
+5. Supabase → *Authentication → URL Configuration*: neue Adresse als *Site URL* und unter *Redirect URLs* eintragen.
+
+Hinweis: Daten im Browser hängen an der Adresse. Auf der neuen Domain einloggen (Konto) oder vorher eine Sicherung exportieren und dort importieren. Die Home-Bildschirm-App einmal neu von der neuen Adresse hinzufügen.
+
 ## Neu in 4.2
 
 - **kg oder lbs pro Übung** – im Training einfach auf die Spaltenüberschrift „KG ⇄“ tippen (oder ⋯ → Einheit), oder auf der Übungsseite umschalten. Die Einheit wird pro Übung gemerkt und mit dem Konto synchronisiert. Vorher-Werte, Vorschläge, Rekorde und der Scheiben-Rechner rechnen automatisch um; Volumen und Statistik bleiben in deiner Haupteinheit.

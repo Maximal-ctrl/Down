@@ -11,6 +11,17 @@ export function num(v) {
 export const fmt = (n, d = 2) => (n == null || Number.isNaN(n) ? '' : Number(n).toLocaleString('de-DE', { maximumFractionDigits: d }));
 export const unit = () => state.settings.unit;
 
+/* ---------- Profilbilder ---------- */
+const AVA_RE = /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/;
+export const validAvatar = (a) => typeof a === 'string' && a.length < 60000 && AVA_RE.test(a);
+/** Runder Avatar: Foto, sonst Anfangsbuchstabe */
+export function avatarHTML(name, src, cls = '', inner = null) {
+  if (validAvatar(src)) return `<span class="avatar has-img ${cls}"><img src="${src}" alt="" draggable="false"></span>`;
+  const ch = esc((name || '').trim()[0]?.toUpperCase() || '');
+  return `<span class="avatar ${cls}">${ch || inner || '?'}</span>`;
+}
+export const myAvatar = () => (validAvatar(state.settings.avatar) ? state.settings.avatar : '');
+
 /* ---------- Einheiten pro Übung (kg / lbs) ---------- */
 export const LB = 2.20462;
 /** Bevorzugte Einheit einer Übung (fällt auf die globale Einheit zurück) */
@@ -126,6 +137,7 @@ const P = {
   moon: '<path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/>',
   pause: '<path d="M8 5v14M16 5v14"/>',
   close: '<path d="M6 6l12 12M18 6L6 18"/>',
+  camera: '<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>',
   calc: '<rect x="5" y="3" width="14" height="18" rx="3"/><path d="M9 7h6M9 12h.01M12 12h.01M15 12h.01M9 16h.01M12 16h.01M15 16h.01"/>',
 };
 export const icon = (n, cls = '') => `<svg class="i ${cls}" viewBox="0 0 24 24" aria-hidden="true">${P[n] || ''}</svg>`;

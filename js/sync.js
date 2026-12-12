@@ -4,6 +4,7 @@ import { state, save } from './store.js';
 import { cloudReady, isLoggedIn, currentUser, rest, rpc, uploadPhoto, downloadPhoto, CloudError } from './cloud.js';
 import { getPhoto, putPhoto } from './photos.js';
 import { mySnapshot } from './friends.js';
+import { myAvatar } from './util.js';
 
 const LISTS = ['workouts', 'routines', 'goals', 'body', 'customExercises', 'posts', 'friends'];
 const MAPS = ['settings', 'exPrefs'];
@@ -131,7 +132,7 @@ async function syncProfileAndPosts(me) {
   // Profil + Stand für Freunde
   const prof = await rest('profiles', 'on_conflict=id', {
     method: 'POST', headers: { Prefer: 'resolution=merge-duplicates,return=representation' },
-    body: { id: me.id, name: state.settings.name || me.email.split('@')[0], snapshot: mySnapshot(), updated_at: new Date().toISOString() },
+    body: { id: me.id, name: state.settings.name || me.email.split('@')[0], snapshot: { ...mySnapshot(), a: myAvatar() || null }, updated_at: new Date().toISOString() },
   });
   cloud.me = { code: prof?.[0]?.code || cloud.me?.code || '', name: prof?.[0]?.name || state.settings.name };
   // Fotos hochladen (erst das Bild, dann der Beitrag – Freunde sehen nie ein kaputtes Bild)

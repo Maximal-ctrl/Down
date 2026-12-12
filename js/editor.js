@@ -3,7 +3,7 @@ import { getExercise, MUSCLES } from './exercises.js';
 import { lastSets, suggestion } from './stats.js';
 import { esc, icon, fmt, num, fmtClock, actionSheet, promptDialog, confirmDialog, toast, unit, entryUnit, convW, roundW } from './util.js';
 import { openPicker } from './picker.js';
-import { startRest, unlockAudio } from './timer.js';
+import { startRest, startFree, stopRest, unlockAudio } from './timer.js';
 import { FIELDS, newSet, restOf, makeEntry, setComplete, plates } from './workout.js';
 import { openSheet } from './util.js';
 
@@ -101,7 +101,7 @@ function block(ctx, e, i, letters) {
     </div>
     ${e.note ? `<button class="ex-note" data-act="ed-note">${icon('note')}<span>${esc(e.note)}</span></button>` : ''}
     ${sug ? `<div class="ex-sugg">${icon('up')}<div><small>Letztes Mal: ${esc(sug.last)}</small><b>Heute schlagen: ${esc(sug.next)}</b></div></div>` : ''}
-    ${mode === 'active' ? `<button class="ex-rest" data-act="ed-rest">${icon('timer')} Pause ${rest ? fmtClock(rest) : 'aus'}</button>` : ''}
+    ${mode === 'active' ? `<button class="ex-rest" data-act="ed-rest">${icon('timer')} Pause ${restMode() === 'free' ? 'frei' : restMode() === 'off' || !rest ? 'aus' : fmtClock(rest)}</button>` : ''}
     <div class="sets">
       <div class="set-row head ${rowCls}"><span>Satz</span>${routine ? '' : '<span>Vorher</span>'}${cols.map((c) => `<span>${c}</span>`).join('')}<span></span></div>
       ${rows}
@@ -117,8 +117,34 @@ export function editorHTML(ctx) {
   return `${empty}${blocks}<button class="btn btn-soft wide add-ex" data-act="ed-add-ex">${icon('plus')} Übung hinzufügen</button>`;
 }
 
+export const REST_MODES = {
+  auto: 'Countdown nach jedem Satz',
+  free: 'Frei – ich entscheide selbst (nur Stoppuhr)',
+  off: 'Aus – kein Timer',
+};
+export const restMode = () => state.settings.restMode || 'auto';
+
+/** Pausenzeit wählen – oder ganz frei trainieren. Gibt Sekunden (String) oder 'free'/'off' zurück */
 async function pickRest(current) {
-  return actionSheet('Pausenzeit', REST_OPTIONS.map((v) => ({ label: v ? fmtClock(v) + ' min' : 'Keine Pause', value: String(v), on: v === current })));
+  const m = restMode();
+  return actionSheet('Pause', [
+    { label: REST_MODES.free, value: 'free', icon: 'timer', on: m === 'free' },
+    { label: REST_MODES.off, value: 'off', icon: 'x', on: m === 'off' },
+    ...REST_OPTIONS.map((v) => ({ label: v ? `Countdown ${fmtClock(v)} min` : 'Keine Pause bei dieser Übung', value: String(v), on: m === 'auto' && v === current })),
+  ]);
+}
+
+/** Ergebnis von pickRest anwenden: Modus global, Zeit pro Übung */
+function applyRest(v, exId) {
+  if (v === 'free' || v === 'off') {
+    state.settings.restMode = v;
+    if (v === 'off') stopRest();
+    toast(v === 'free' ? 'Pause frei: Nach jedem Satz läuft nur eine Stoppuhr mit' : 'Pausen-Timer aus');
+    return;
+  }
+  state.settings.restMode = 'auto';
+  (state.exPrefs[exId] ||= {}).rest = +v;
+  toast(`Pause für diese Übung: ${+v ? fmtClock(+v) + ' min' : 'aus'}`);
 }
 
 /** Einheit (kg/lbs) einer Übung wechseln – wird pro Übung gemerkt */
@@ -229,9 +255,10 @@ export function editorActions(getCtx) {
           if (state.settings.vibrate) navigator.vibrate?.(12);
           const i = ctx.w.exercises.indexOf(e);
           const inSuperset = e.ss && ctx.w.exercises[i + 1]?.ss === e.ss;
-          const r = restOf(e.exId);
-          if (r && !inSuperset) startRest(r);
-          else if (inSuperset) toast('Superset – weiter zur nächsten Übung');
+          const r = restOf(e.exId), m = restMode();
+          if (inSuperset) toast('Superset – weiter zur nächsten Übung');
+          else if (m === 'free') startFree();
+          else if (m === 'auto' && r) startRest(r);
         }
       } else {
         s.done = false;
@@ -277,9 +304,8 @@ export function editorActions(getCtx) {
       const { e } = at(el);
       const v = await pickRest(restOf(e.exId));
       if (v == null) return;
-      (state.exPrefs[e.exId] ||= {}).rest = +v;
+      applyRest(v, e.exId);
       commit(getCtx());
-      toast(`Pause für diese Übung: ${+v ? fmtClock(+v) + ' min' : 'aus'}`);
     },
     'ed-ex-menu': async (el) => {
       const { ctx, e, i, ex } = at(el);
@@ -305,7 +331,7 @@ export function editorActions(getCtx) {
       } else if (v === 'rest') {
         const r = await pickRest(restOf(e.exId));
         if (r == null) return;
-        (state.exPrefs[e.exId] ||= {}).rest = +r;
+        applyRest(r, e.exId);
       } else if (v === 'unit') {
         if (!(await switchUnit(ctx, e, ex))) return;
         toast(`${ex.name} jetzt in ${entryUnit(e)} – wird für diese Übung gemerkt`);

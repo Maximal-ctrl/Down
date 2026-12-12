@@ -5,7 +5,7 @@ import {
   exerciseHistory, bestOf, bestSetText, records, e1rm, detectPRs, usageCount,
 } from './stats.js';
 import {
-  esc, icon, logoMark, fmt, num, fmtVol, fmtDur, fmtClock, fmtDate, fmtTime, relDay, dayDiff, unit, exUnit, entryUnit,
+  esc, icon, logoMark, fmt, num, fmtVol, fmtDur, fmtClock, fmtDate, fmtTime, relDay, dayDiff, unit, exUnit, entryUnit, avatarHTML, myAvatar,
   toast, openSheet, actionSheet, confirmDialog, promptDialog, confetti, isStandalone, isIOS,
 } from './util.js';
 import { lineChart, barChart, ring } from './charts.js';
@@ -291,11 +291,48 @@ export function showInstallGuide() {
   });
 }
 
+/* ---------- Profilbild ---------- */
+export function avatarSheet() {
+  const st = state.settings;
+  const draw = () => `<div class="sh-top"><b>Profilbild</b><button class="icon-btn" data-close>${icon('close')}</button></div>
+    <div class="ava-prev">${avatarHTML(st.name, myAvatar(), 'xl', icon('user'))}</div>
+    <p class="fine center" style="margin:0 0 14px">Deine Freunde sehen es in der Rangliste und bei deinen Posts.</p>
+    <div class="row2 tight">
+      <label class="btn btn-soft">${icon('camera')} Selfie<input type="file" accept="image/*" capture="user" hidden class="ava-in"></label>
+      <label class="btn btn-soft">${icon('upload')} Galerie<input type="file" accept="image/*" hidden class="ava-in"></label>
+    </div>
+    ${myAvatar() ? `<button class="btn btn-ghost wide danger-txt" data-act="ava-del">${icon('trash')} Bild entfernen</button>` : ''}
+    <button class="btn btn-primary wide" data-close style="margin-top:8px">Fertig</button>`;
+  const bind = () => s.el.querySelectorAll('.ava-in').forEach((inp) => inp.addEventListener('change', async () => {
+    const f = inp.files?.[0];
+    if (!f) return;
+    try {
+      const { avatarFrom } = await import('./photos.js');
+      st.avatar = await avatarFrom(f);
+      save(true); s.el.querySelector('.sheet-body, .sheet')?.scrollTo?.(0, 0);
+      redraw(); refresh(); toast('Profilbild gespeichert');
+    } catch { toast('Das Bild konnte nicht gelesen werden'); }
+  }));
+  const redraw = () => { const host = s.el.querySelector('.ava-host'); host.innerHTML = draw(); bind(); };
+  const s = openSheet(`<div class="ava-host">${draw()}</div>`, {
+    onAction: (a) => { if (a === 'ava-del') { st.avatar = ''; save(true); redraw(); refresh(); toast('Profilbild entfernt'); } },
+  });
+  bind();
+}
+
 /* ---------- Onboarding ---------- */
-export function showOnboarding() {
+export async function showOnboarding() {
+  document.body.classList.add('onb-open');
+  const { showCover } = await import('./cover.js');
+  const choice = await showCover({ account: cloudReady() });
+  if (choice === 'account') {
+    state.settings.onboarded = true; save(true); document.body.classList.remove('onb-open'); refresh();
+    setTimeout(() => authSheet(), 350);
+    return;
+  }
   let goal = 3, u = 'kg';
   const html = `<div class="onb">
-    <div class="onb-hero">${logoMark(84)}<h1>down</h1><p>Wir holen dich hoch.</p></div>
+    <div class="onb-hero">${logoMark(56)}<h1>Kurz zu dir</h1><p>Drei Fragen, dann geht's los.</p></div>
     <label class="field"><span>Wie heißt du?</span><input class="input" id="onb-name" placeholder="Dein Vorname" autocomplete="given-name"></label>
     <div class="field"><span>Wie oft willst du pro Woche trainieren?</span>
       <div class="seg" id="onb-goal">${[1, 2, 3, 4, 5, 6].map((n) => `<button data-act="goal" data-v="${n}" class="${n === goal ? 'on' : ''}">${n}×</button>`).join('')}</div></div>
@@ -303,7 +340,7 @@ export function showOnboarding() {
       <div class="seg" id="onb-unit"><button data-act="unit" data-v="kg" class="on">kg</button><button data-act="unit" data-v="lbs">lbs</button></div></div>
     <button class="btn btn-primary wide lg" data-act="go">Los geht's ${icon('up')}</button>
     ${cloudReady() ? `<button class="btn btn-ghost wide" data-act="have-acc">Ich habe schon ein Konto</button>` : ''}
-    <p class="fine">Kein Abo, keine Werbung. Ohne Konto bleibt alles auf deinem Gerät.</p>
+    <p class="fine">Ohne Konto bleibt alles auf deinem Gerät.</p>
   </div>`;
   document.body.classList.add('onb-open');
   const s = openSheet(html, {
@@ -340,7 +377,7 @@ const home = {
     <div class="home-top">
       <div><div class="eyebrow">${fmtDate(Date.now(), { weekday: 'long', day: 'numeric', month: 'long' })}</div>
       <h1 class="title">${s.name ? esc(s.name) : greeting()}</h1></div>
-      <button class="avatar" data-go="/profile" aria-label="Profil">${s.name ? esc(s.name[0].toUpperCase()) : icon('user')}</button>
+      <button class="ava-btn" data-go="/profile" aria-label="Profil">${avatarHTML(s.name, myAvatar(), '', icon('user'))}</button>
     </div>
 
     <div class="mindset"><p>${esc(q)}</p></div>
@@ -1145,8 +1182,8 @@ const profile = {
     const theme = { sky: 'Nach Tageszeit', dark: 'Dunkel', light: 'Hell', auto: 'System' }[s.theme] || 'Dunkel';
     const acc = accentHex();
     return `${head('Profil', { back: '/home' })}<div class="prof">
-        <button class="avatar xl" data-act="name">${s.name ? esc(s.name[0].toUpperCase()) : icon('user')}</button>
-        <h1 class="title center">${esc(s.name || 'Dein Profil')}</h1>
+        <button class="ava-wrap" data-act="avatar" aria-label="Profilbild ändern">${avatarHTML(s.name, myAvatar(), 'xl', icon('user'))}<span class="ava-cam">${icon('camera')}</span></button>
+        <h1 class="title center"><button class="link-plain" data-act="name">${esc(s.name || 'Dein Profil')}</button></h1>
         <p class="muted center">${first ? `Dabei seit ${fmtDate(first.start, { month: 'long', year: 'numeric' })}` : 'Bereit für dein erstes Training'}</p>
       </div>
       <div class="stats">
@@ -1161,7 +1198,7 @@ const profile = {
       <div class="list">
         ${row('target', 'Wochenziel', `${s.weeklyGoal}×`, 'goal')}
         ${row('scale', 'Einheit', s.unit, 'unit')}
-        ${row('timer', 'Pause', fmtClock(s.rest), 'rest')}
+        ${row('timer', 'Pause', (s.restMode || 'auto') === 'auto' ? fmtClock(s.rest) : s.restMode === 'free' ? 'frei' : 'aus', 'rest')}
         <div class="row"><span class="row-ic">${icon('sound')}</span><span class="row-txt"><b>Ton nach der Pause</b></span>${sw(s.sound, 'tg-sound')}</div>
         <div class="row"><span class="row-ic">${icon('eye')}</span><span class="row-txt"><b>Bildschirm anlassen</b></span>${sw(s.keepAwake, 'tg-awake')}</div>
       </div>
@@ -1180,13 +1217,25 @@ const profile = {
         <button class="row danger" data-act="reset"><span class="row-ic">${icon('trash')}</span><span class="row-txt"><b>Alle Daten löschen</b></span></button>
       </div>
       <input type="file" id="imp-file" accept="application/json,.json" hidden>
-      <p class="fine center brand-foot">${logoMark(22)} Down 4.2</p>`;
+      <p class="fine center brand-foot">${logoMark(22)} Down 4.3</p>`;
   },
   actions: {
+    avatar: () => avatarSheet(),
     name: async () => { const v = await promptDialog('Wie heißt du?', { value: state.settings.name, placeholder: 'Vorname' }); if (v != null) { state.settings.name = v.trim(); save(); refresh(); } },
     goal: async () => { const v = await actionSheet('Wochenziel', [1, 2, 3, 4, 5, 6, 7].map((n) => ({ label: `${n}× pro Woche`, value: n, on: n === state.settings.weeklyGoal }))); if (v) { state.settings.weeklyGoal = v; save(); refresh(); } },
     unit: async () => { const v = await actionSheet('Einheit', [{ label: 'Kilogramm (kg)', value: 'kg', on: state.settings.unit === 'kg' }, { label: 'Pfund (lbs)', value: 'lbs', on: state.settings.unit === 'lbs' }]); if (v) { state.settings.unit = v; save(); refresh(); } },
-    rest: async () => { const v = await actionSheet('Standard-Pause', REST_OPTIONS.filter(Boolean).map((n) => ({ label: fmtClock(n) + ' min', value: n, on: n === state.settings.rest }))); if (v) { state.settings.rest = v; save(); refresh(); } },
+    rest: async () => {
+      const m = state.settings.restMode || 'auto';
+      const v = await actionSheet('Pause zwischen den Sätzen', [
+        { label: 'Frei – ich entscheide selbst (nur Stoppuhr)', value: 'free', icon: 'timer', on: m === 'free' },
+        { label: 'Aus – kein Timer', value: 'off', icon: 'x', on: m === 'off' },
+        ...REST_OPTIONS.filter(Boolean).map((n) => ({ label: `Countdown ${fmtClock(n)} min`, value: n, on: m === 'auto' && n === state.settings.rest })),
+      ]);
+      if (!v) return;
+      if (v === 'free' || v === 'off') state.settings.restMode = v;
+      else Object.assign(state.settings, { restMode: 'auto', rest: v });
+      save(); refresh();
+    },
     theme: async () => {
       const v = await actionSheet('Licht', [{ label: 'Nach Tageszeit (tags hell, abends dunkel)', value: 'sky' }, { label: 'Immer dunkel', value: 'dark' }, { label: 'Immer hell', value: 'light' }, { label: 'Wie System', value: 'auto' }].map((o) => ({ ...o, on: o.value === state.settings.theme })));
       if (v) { state.settings.theme = v; save(); window.dispatchEvent(new Event('down:theme')); refresh(); }

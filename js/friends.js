@@ -2,7 +2,7 @@
 import { state, save } from './store.js';
 import { getExercise } from './exercises.js';
 import { sortedWorkouts, workoutStats, weekCounts, weekStart, streak, records } from './stats.js';
-import { esc, icon, fmt, fmtVol, relDay, dayDiff, toast, openSheet, confirmDialog, promptDialog } from './util.js';
+import { esc, icon, fmt, fmtVol, relDay, dayDiff, toast, openSheet, confirmDialog, promptDialog, avatarHTML, myAvatar } from './util.js';
 import { go, refresh } from './nav.js';
 import { cloudReady, isLoggedIn, rpc } from './cloud.js';
 import { cloud, syncNow, statusText } from './sync.js';
@@ -50,7 +50,8 @@ export const myLink = () => `${location.origin}${location.pathname}#/friends/add
 
 /* ---------- Abgeleitete Werte ---------- */
 function thisWeek(d) { return weekStart(d.t) === weekStart(Date.now()) ? d.w[7] || 0 : 0; }
-const initial = (n) => esc((n || '?').trim()[0]?.toUpperCase() || '?');
+/** Avatar eines Eintrags: eigenes Bild, sonst Bild aus dem Konto-Stand des Freundes */
+const ava = (r) => avatarHTML(r.name, r.me ? myAvatar() : r.d?.a);
 
 export function addFriend(code) {
   let d;
@@ -114,7 +115,7 @@ function cloudPosts() {
   if (!isLoggedIn()) return '';
   const ps = (cloud.feed || []).slice(0, 30);
   if (!ps.length) return '';
-  return `<h2 class="sec">Posts</h2>${ps.map((p) => postCard({ id: p.id, photo: !!p.photo, text: p.text, stats: p.stats }, { name: p.name, key: 'f:' + p.id, own: false, ts: Date.parse(p.created_at) })).join('')}`;
+  return `<h2 class="sec">Posts</h2>${ps.map((p) => postCard({ id: p.id, photo: !!p.photo, text: p.text, stats: p.stats }, { name: p.name, ava: (cloud.friends || []).find((f) => f.id === p.user_id)?.snapshot?.a, key: 'f:' + p.id, own: false, ts: Date.parse(p.created_at) })).join('')}`;
 }
 
 export const friendsView = {
@@ -140,14 +141,14 @@ export const friendsView = {
     ${head}
     <h2 class="sec">Rangliste · Woche</h2>
     <div class="list">${lb.map((r, i) => `<button class="lb-row ${r.me ? 'me' : ''}" ${r.me ? '' : `data-act="friend" data-id="${esc(r.id)}"`}>
-      <i class="rk">${i + 1}</i><span class="avatar">${initial(r.name)}</span>
+      <i class="rk">${i + 1}</i>${ava(r)}
       <span><b>${esc(r.name)}${r.me ? ' (du)' : ''}</b><small>${r.d.s ? `${r.d.s} Wo. Serie · ` : ''}${r.me ? 'jetzt' : 'Stand ' + relDay(r.d.t).toLowerCase()}</small></span>
       <b>${r.wk}<small>/${r.d.g || 3}</small></b></button>`).join('')}</div>
     ${n ? '' : `<div class="empty small">${icon('user')}<p>Noch keine Freunde. ${acc ? 'Gib den Code eines Freundes ein oder teile deinen.' : 'Teile deinen Code – wer seinen zurückschickt, landet hier.'}</p></div>`}
 
     ${cloudPosts()}
 
-    ${fd.length ? `<h2 class="sec">Rekorde</h2><div class="list">${fd.map((x) => `<button class="feed-item" data-act="friend" data-id="${esc(x.f.id)}"><span class="avatar">${initial(x.f.name)}</span><div>${x.html}<small>${relDay(x.ts)}</small></div></button>`).join('')}</div>` : ''}
+    ${fd.length ? `<h2 class="sec">Rekorde</h2><div class="list">${fd.map((x) => `<button class="feed-item" data-act="friend" data-id="${esc(x.f.id)}">${ava(x.f)}<div>${x.html}<small>${relDay(x.ts)}</small></div></button>`).join('')}</div>` : ''}
 
     <p class="fine center" style="margin-top:22px">${acc ? 'Offline? Kein Problem – Down zeigt den letzten Stand und lädt nach, sobald du online bist.' : 'Ohne Konto: Stände kommen nur über geteilte Links.'}</p>`;
   },
@@ -192,7 +193,7 @@ function friendSheet(id) {
   const cmp = (label, a, b, fmtFn = (x) => fmt(x, 0)) => `<b class="${a > b ? 'win' : ''}">${fmtFn(a)}</b><span>${label}</span><b class="r ${b > a ? 'win' : ''}">${fmtFn(b)}</b>`;
   const max = Math.max(1, ...d.w, ...me.w);
   const bars = (w, cls) => `<div class="fr-bars ${cls}">${w.map((v) => `<i style="height:${(v / max) * 100}%"></i>`).join('')}</div>`;
-  const html = `<div class="sh-top"><b>${esc(f.name)}</b><button class="icon-btn" data-close>${icon('close')}</button></div>
+  const html = `<div class="sh-top"><b class="fr-h">${ava(f)}${esc(f.name)}</b><button class="icon-btn" data-close>${icon('close')}</button></div>
     <p class="fine" style="margin:-8px 0 14px">Stand ${relDay(d.t).toLowerCase()} · ${d.c} Trainings gesamt</p>
     <div class="card"><div class="cmp">
       <b class="muted">Du</b><span></span><b class="r muted">${esc(f.name)}</b>

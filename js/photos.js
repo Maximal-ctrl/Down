@@ -50,6 +50,22 @@ export async function compress(file, max = 1280, q = 0.82) {
   return new Promise((res) => c.toBlob(res, 'image/jpeg', q));
 }
 
+/** Quadratisches Profilbild (Mitte zugeschnitten) als kleine Data-URL */
+export async function avatarFrom(file, size = 192, q = 0.8) {
+  const bmp = await (window.createImageBitmap ? createImageBitmap(file, { imageOrientation: 'from-image' }).catch(() => null) : null);
+  let img = bmp;
+  if (!img) img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = URL.createObjectURL(file); });
+  const side = Math.min(img.width, img.height);
+  const c = document.createElement('canvas');
+  c.width = c.height = size;
+  const g = c.getContext('2d');
+  g.imageSmoothingQuality = 'high';
+  g.drawImage(img, (img.width - side) / 2, (img.height - side) / 2, side, side, 0, 0, size, size);
+  let out = c.toDataURL('image/jpeg', q);
+  if (out.length > 55000) out = c.toDataURL('image/jpeg', 0.6);
+  return out;
+}
+
 /** Fotos in einem Container nachladen: <img data-photo="key"> */
 export function hydratePhotos(root, fallback = null) {
   root.querySelectorAll('img[data-photo]').forEach(async (img) => {
