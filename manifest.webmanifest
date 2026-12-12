@@ -1,0 +1,24 @@
+{
+  "name": "Down – holt dich hoch",
+  "short_name": "Down",
+  "description": "Dein Trainingstagebuch: Pläne, Sätze, Rekorde und Fortschritt. Kostenlos, offline, ohne Konto.",
+  "lang": "de",
+  "start_url": "./#/home",
+  "scope": "./",
+  "id": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#110F0C",
+  "theme_color": "#110F0C",
+  "categories": ["health", "fitness", "sports"],
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+    { "src": "icons/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ],
+  "shortcuts": [
+    { "name": "Training starten", "short_name": "Starten", "url": "./#/training", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] },
+    { "name": "Verlauf", "url": "./#/history", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] }
+  ]
+}

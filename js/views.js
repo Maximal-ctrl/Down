@@ -1,0 +1,1244 @@
+import { state, save, uid, exportData, importData, resetAll } from './store.js';
+import { getExercise, MUSCLES, TEMPLATES } from './exercises.js';
+import {
+  sortedWorkouts, workoutStats, streak, thisWeekCount, weekStart, weekCounts, muscleSets,
+  exerciseHistory, bestOf, bestSetText, records, e1rm, detectPRs, usageCount,
+} from './stats.js';
+import {
+  esc, icon, logoMark, fmt, num, fmtVol, fmtDur, fmtClock, fmtDate, fmtTime, relDay, dayDiff, unit,
+  toast, openSheet, actionSheet, confirmDialog, promptDialog, confetti, isStandalone, isIOS,
+} from './util.js';
+import { lineChart, barChart, ring } from './charts.js';
+import { editorHTML, editorActions, editorInput, REST_OPTIONS } from './editor.js';
+import { exerciseRow, filterExercises, muscleChips, createExercise, lazyFill } from './picker.js';
+import { startWorkout, finalizeActive, discardActive, routineFromWorkout, routineSummary, newSet, entriesFrom, setComplete, FIELDS } from './workout.js';
+import { shareWorkout } from './share.js';
+import { stopRest, adjustRest, keepAwake } from './timer.js';
+import { go, refresh, back } from './nav.js';
+import { bodyMap, exerciseLevels, fineSets, fineName, recovery, recoveryLabel, balance, rateWorkout, rateWeek, heatLegend, bindMap, FINE_KEYS } from './anatomy.js';
+import { howTo, mountMove } from './moves.js';
+import { GOAL_TYPES, goalTitle, goalProgress, paceText, addGoal, activeGoals, currentValue } from './goals.js';
+import { ACCENTS, accentHex, applyAccent } from './theme.js';
+import { openPicker } from './picker.js';
+import { friendsView } from './friends.js';
+import { postSection, postSheet, postOf, showPhotos } from './posts.js';
+import { cloudReady, isLoggedIn, currentUser, signIn, signUp, signOut, resetPassword } from './cloud.js';
+import { syncNow, statusText, status as syncStatus, clearCloudCache } from './sync.js';
+
+/* ====================================================================== */
+const QUOTES = [
+  'Niemand kommt, um dich zu retten. Steh auf und mach es selbst.',
+  'Dein Kopf sagt Stopp, lange bevor dein Körper es muss.',
+  'Motivation ist Wetter. Disziplin ist Klima.',
+  'Bequem macht schwach. Such dir heute das Unbequeme.',
+  'Keine Ausreden. Nur Wiederholungen.',
+  'Du bist nicht müde. Du bist es nur nicht gewohnt.',
+  'Der Satz, den du auslassen willst, ist der, der zählt.',
+  'Wer du morgen bist, entscheidest du in diesem Satz.',
+  'Schmerz vergeht. Aufgeben bleibt.',
+  'Hart zu dir selbst sein heißt: dir treu sein.',
+  'Unten ist kein Ort zum Bleiben. Nur zum Abstoßen.',
+  'Du hast schon Schwereres überlebt als diese Hantel.',
+  'Gewinn den Kampf gegen den Wecker. Der Rest folgt.',
+  'Wenn es weh tut, wirst du gerade besser.',
+  'Jeder Rekord war mal unmöglich – bis du ihn gebrochen hast.',
+  'Nicht verhandeln. Anziehen. Losgehen.',
+  'Die Stimme, die „morgen“ sagt, lügt.',
+  'Halbe Sachen bringen halbe Ergebnisse.',
+  'Du bist erst bei 40 Prozent. Da geht noch was.',
+  'Leiden ist freiwillig. Wachsen auch.',
+];
+
+const greeting = () => {
+  const h = new Date().getHours();
+  return h < 5 ? 'Gute Nacht' : h < 11 ? 'Guten Morgen' : h < 17 ? 'Hallo' : h < 22 ? 'Guten Abend' : 'Gute Nacht';
+};
+
+function coachLine() {
+  const last = sortedWorkouts()[0];
+  const wk = thisWeekCount(), goal = state.settings.weeklyGoal;
+  if (!last) return 'Tag eins. Kein Plan ist perfekt – Anfangen schon. Los.';
+  const days = dayDiff(last.start);
+  if (days >= 7) return `${days} Tage nichts. Schluss mit Ausreden – heute geht's zurück ins Gym.`;
+  if (days >= 3) return `${days} Tage Pause. Genug erholt. Zeit, wieder Arbeit abzuliefern.`;
+  if (days === 0 && wk >= goal) return 'Erledigt. Wochenziel steht. Morgen wieder – kein Ausruhen auf Erfolgen.';
+  if (days === 0) return 'Heute geliefert. Jetzt essen, schlafen, wachsen.';
+  if (wk >= goal) return 'Wochenziel geknackt. Alles ab jetzt baut den Vorsprung aus.';
+  if (goal - wk === 1) return 'Ein Training fehlt noch. Nicht verhandeln – holen.';
+  return `Noch ${goal - wk} Trainings diese Woche. Kein Mensch macht die für dich.`;
+}
+
+/* ---------- Rekorde & Ziele (Startseite) ---------- */
+function prCard() {
+  const ws = sortedWorkouts();
+  if (!ws.length) return '';
+  const recent = [];
+  for (const w of ws) {
+    if (dayDiff(w.start) > 14) break;
+    for (const p of w.prs || []) if (!recent.some((r) => r.exId === p.exId)) recent.push({ ...p, ts: w.start });
+  }
+  if (recent.length) {
+    return `<section class="card pr-card">
+      <div class="pr-head"><span class="pr-tag">${icon('trophy')} Gebrochen</span><small>${recent.length} ${recent.length === 1 ? 'Rekord' : 'Rekorde'} in 14 Tagen</small></div>
+      ${recent.slice(0, 3).map((p) => `<button class="pr-row" data-go="/exercise/${esc(p.exId)}"><span><b>${esc(getExercise(p.exId).name)}</b><small>${esc(p.label)} · ${relDay(p.ts)}</small></span><b class="accent">${esc(p.value)}</b></button>`).join('')}
+      <p class="pr-line">Du hast ihn gebrochen. Und du brichst ihn wieder.</p>
+    </section>`;
+  }
+  // Kein frischer Rekord: der älteste Rekord unter den Top-Übungen
+  const usage = usageCount();
+  const top = Object.entries(usage).sort((a, b) => b[1] - a[1]).slice(0, 5).map(([id]) => id);
+  let pick = null;
+  for (const id of top) {
+    const ex = getExercise(id);
+    if (ex.missing) continue;
+    const prW = ws.find((w) => (w.prs || []).some((p) => p.exId === id));
+    const since = prW ? prW.start : (ws.filter((w) => w.exercises.some((e) => e.exId === id)).at(-1) || {}).start;
+    if (!since) continue;
+    const best = bestSetText(records(id).best || {}, ex);
+    if (!pick || since < pick.since) pick = { id, ex, since, best };
+  }
+  if (!pick) return '';
+  const d = dayDiff(pick.since);
+  return `<button class="card pr-card idle" data-go="/exercise/${esc(pick.id)}">
+    <div class="pr-head"><span class="pr-tag">${icon('target')} Rekord wartet</span><small>seit ${d} ${d === 1 ? 'Tag' : 'Tagen'}</small></div>
+    <div class="pr-row"><span><b>${esc(pick.ex.name)}</b><small>Bestwert: ${esc(pick.best || '–')}</small></span>${icon('chev')}</div>
+    <p class="pr-line">${d < 7 ? 'Der nächste Rekord liegt schon bereit. Hol ihn dir.' : `${d} Tage ohne neuen Rekord. Zeit, ihn zu brechen.`}</p>
+  </button>`;
+}
+
+function goalCard(g, { compact = false } = {}) {
+  const p = goalProgress(g);
+  const u = g.type === 'weight' ? ' ' + unit() : g.type === 'reps' ? ' Wdh.' : '';
+  const st = { done: 'Erreicht', missed: 'Abgelaufen', behind: 'Hinter Plan', ahead: 'Vor Plan', ontrack: 'Im Plan' }[p.status];
+  return `<button class="card goal ${p.status}" data-act="goal" data-id="${g.id}">
+    <div class="goal-top"><b>${esc(goalTitle(g))}</b><span class="gchip ${p.status}">${st}</span></div>
+    <div class="goal-bar"><i style="width:${(p.pct * 100).toFixed(1)}%"></i><em style="left:${(p.timePct * 100).toFixed(1)}%"></em></div>
+    <div class="goal-meta"><span>${fmt(p.cur, 1)}${u} / ${fmt(g.target, 1)}${u}</span><span>${p.done ? fmtDate(g.achievedAt || Date.now(), { day: 'numeric', month: 'short' }) : p.daysLeft >= 0 ? `bis ${fmtDate(g.deadline, { day: 'numeric', month: 'short' })}` : 'Frist vorbei'}</span></div>
+    ${compact ? '' : `<small class="goal-pace">${esc(paceText(g, p))}</small>`}
+  </button>`;
+}
+
+function goalsSection() {
+  const gs = activeGoals().sort((a, b) => a.deadline - b.deadline).slice(0, 2);
+  return `<h2 class="sec">Ziele <span class="sec-r"><button class="link" data-act="new-goal">${icon('plus')} Ziel</button>${(state.goals || []).length ? '<button class="link" data-go="/goals">Alle</button>' : ''}</span></h2>
+    ${gs.length ? gs.map((g) => goalCard(g, { compact: true })).join('') : `<button class="card empty-cta" data-act="new-goal">${icon('target')}<div><b>Setz dir ein Ziel mit Frist</b><small>z. B. 100 kg Bankdrücken in 90 Tagen. Ohne Frist ist es nur ein Wunsch.</small></div>${icon('chev')}</button>`}`;
+}
+
+const DAY = 864e5;
+const dateInput = (ts) => { const d = new Date(ts); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 10); };
+
+export function newGoalSheet() {
+  const f = { type: 'weight', exId: null, target: '', deadline: Date.now() + 90 * DAY };
+  const top = Object.entries(usageCount()).sort((a, b) => b[1] - a[1]).map(([id]) => id);
+  f.exId = top.find((id) => getExercise(id).type === 'w') || 'bench';
+  const html = () => {
+    const ex = getExercise(f.exId);
+    const g = { ...f, target: num(f.target), createdAt: Date.now() };
+    const cur = f.type === 'workouts' ? 0 : currentValue(g);
+    const days = Math.ceil((f.deadline - Date.now()) / DAY);
+    const u = f.type === 'weight' ? ' ' + unit() : f.type === 'reps' ? ' Wdh.' : ' Trainings';
+    const tgt = num(f.target);
+    const preview = tgt && days > 0 ? (f.type === 'workouts'
+      ? `${fmt(tgt / (days / 7), 1)} Trainings pro Woche`
+      : tgt <= cur ? 'Das hast du schon geschafft – setz es höher.'
+      : `Von ${fmt(cur, 1)} auf ${fmt(tgt, 1)}${u}: +${fmt((tgt - cur) / (days / 7), 2)}${u} pro Woche`) : 'Zielwert und Datum wählen.';
+    return `<div class="sh-top"><b>Neues Ziel</b><button class="icon-btn" data-close>${icon('close')}</button></div>
+      <div class="seg">${Object.entries(GOAL_TYPES).map(([k, l]) => `<button data-act="g-type" data-v="${k}" class="${f.type === k ? 'on' : ''}">${l}</button>`).join('')}</div>
+      ${f.type === 'workouts' ? '' : `<button class="row field-row" data-act="g-ex"><span class="row-txt"><small>Übung</small><b>${esc(ex.name)}</b></span><span class="row-val">${cur ? 'Jetzt ' + fmt(cur, 1) + u : ''}</span>${icon('chev', 'faint')}</button>`}
+      <label class="field"><span>Ziel${f.type === 'weight' ? ` (${unit()})` : f.type === 'reps' ? ' (Wdh.)' : ' (Anzahl Trainings)'}</span>
+        <input id="g-target" inputmode="decimal" value="${esc(f.target)}" placeholder="${f.type === 'weight' ? 'z. B. 100' : f.type === 'reps' ? 'z. B. 20' : 'z. B. 36'}"></label>
+      <div class="field"><span>Frist</span>
+        <div class="chips">${[30, 60, 90, 180].map((d) => `<button class="chip ${Math.abs(days - d) <= 0 ? 'on' : ''}" data-act="g-days" data-v="${d}">${d} Tage</button>`).join('')}</div>
+        <input id="g-date" type="date" value="${dateInput(f.deadline)}" min="${dateInput(Date.now() + DAY)}"></div>
+      <p class="goal-preview" id="g-prev">${icon('flame')} ${esc(preview)}</p>
+      <button class="btn btn-primary wide lg" data-act="g-save">Ziel setzen</button>`;
+  };
+  const s = openSheet('<div class="goal-sheet"></div>', {
+    onAction: async (act, el, close) => {
+      if (act === 'g-type') { f.type = el.dataset.v; draw(); }
+      if (act === 'g-days') { f.deadline = Date.now() + +el.dataset.v * DAY; draw(); }
+      if (act === 'g-ex') { const r = await openPicker({ multi: false, title: 'Übung wählen' }); const id = Array.isArray(r) ? r[0] : r; if (id) { f.exId = id; draw(); } }
+      if (act === 'g-save') {
+        const t = num(f.target);
+        if (!t) return toast('Bitte einen Zielwert eingeben');
+        if (f.deadline <= Date.now()) return toast('Die Frist muss in der Zukunft liegen');
+        addGoal({ type: f.type, exId: f.exId, target: t, deadline: f.deadline });
+        close(); toast('Ziel gesetzt. Jetzt liefern.'); refresh();
+      }
+    },
+  });
+  const box = s.el.querySelector('.goal-sheet');
+  const draw = () => { box.innerHTML = html(); };
+  box.addEventListener('input', (e) => {
+    if (e.target.id === 'g-target') { f.target = e.target.value; const pos = e.target.selectionStart; draw(); const i = box.querySelector('#g-target'); i.focus(); i.setSelectionRange(pos, pos); }
+  });
+  box.addEventListener('change', (e) => {
+    if (e.target.id === 'g-date' && e.target.value) { const [y, m, d] = e.target.value.split('-').map(Number); f.deadline = new Date(y, m - 1, d, 23, 59).getTime(); draw(); }
+  });
+  draw();
+}
+
+async function goalMenu(id) {
+  const g = (state.goals || []).find((x) => x.id === id);
+  if (!g) return;
+  const v = await actionSheet(goalTitle(g), [
+    ...(g.exId ? [{ label: 'Übung ansehen', value: 'ex', icon: 'chart' }] : []),
+    { label: 'Frist um 30 Tage verlängern', value: 'ext', icon: 'calendar' },
+    { label: 'Ziel löschen', value: 'del', icon: 'trash', danger: true },
+  ]);
+  if (v === 'ex') go('/exercise/' + g.exId);
+  if (v === 'ext') { g.deadline = Math.max(g.deadline, Date.now()) + 30 * DAY; save(true); refresh(); }
+  if (v === 'del' && (await confirmDialog('Ziel löschen?', '', 'Löschen', true))) { state.goals = state.goals.filter((x) => x.id !== id); save(true); refresh(); }
+}
+
+const goalsView = {
+  render() {
+    const all = [...(state.goals || [])];
+    const open = all.filter((g) => !g.achievedAt).sort((a, b) => a.deadline - b.deadline);
+    const done = all.filter((g) => g.achievedAt).sort((a, b) => b.achievedAt - a.achievedAt);
+    return `${head('Ziele', { back: '/home', right: `<button class="icon-btn" data-act="new-goal" aria-label="Neues Ziel">${icon('plus')}</button>` })}
+      <p class="muted">Ein Ziel ohne Frist ist nur ein Wunsch. Die Linie im Balken zeigt, wo du heute sein solltest.</p>
+      ${open.length ? open.map((g) => goalCard(g)).join('') : `<div class="empty small"><p>Keine offenen Ziele.</p><button class="btn btn-primary" data-act="new-goal">${icon('plus')} Ziel setzen</button></div>`}
+      ${done.length ? `<h2 class="sec">Erreicht <span class="count">${done.length}</span></h2>${done.map((g) => goalCard(g, { compact: true })).join('')}` : ''}`;
+  },
+  actions: { 'new-goal': () => newGoalSheet(), goal: (el) => goalMenu(el.dataset.id) },
+};
+
+const head = (title, { back: b = null, right = '' } = {}) => `<header class="bar">
+  ${b ? `<button class="icon-btn" data-act="back" data-fallback="${esc(b)}" aria-label="Zurück">${icon('back')}</button>` : '<span></span>'}
+  <h2 class="bar-title">${esc(title)}</h2>
+  <div class="bar-right">${right}</div></header>`;
+
+function workoutCard(w) {
+  const st = workoutStats(w);
+  const lines = w.exercises.slice(0, 4).map((e) => {
+    const ex = getExercise(e.exId);
+    const n = e.sets.filter((s) => s.type !== 'W').length;
+    return `<li><span>${n}×</span> ${esc(ex.name)}</li>`;
+  }).join('');
+  const post = postOf(w.id);
+  return `<button class="card wcard ${post?.photo ? 'has-ph' : ''}" data-go="/workout/${w.id}">
+    ${post?.photo ? `<div class="ph wc-ph"><img data-photo="p:${esc(post.id)}" alt=""></div>` : ''}
+    ${post?.text ? `<p class="wc-text">„${esc(post.text)}“</p>` : ''}
+    <div class="wcard-top"><div><b>${esc(w.name)}</b><small>${relDay(w.start)} · ${fmtTime(w.start)}</small></div>${w.prs?.length ? `<span class="badge pr">${icon('trophy')} ${w.prs.length}</span>` : ''}</div>
+    <div class="wcard-stats"><span>${icon('clock')} ${fmtDur(st.duration)}</span><span>${icon('dumbbell')} ${fmtVol(st.vol)}</span><span>${icon('list')} ${st.sets} Sätze</span></div>
+    <ul class="wcard-ex">${lines}${w.exercises.length > 4 ? `<li class="more">+ ${w.exercises.length - 4} weitere</li>` : ''}</ul>
+  </button>`;
+}
+
+function weekStrip() {
+  const ws = weekStart(Date.now());
+  const days = Array.from({ length: 7 }, (_, i) => { const d = new Date(ws); d.setDate(d.getDate() + i); return d; });
+  const trained = new Set(state.workouts.map((w) => new Date(w.start).toDateString()));
+  const today = new Date().toDateString();
+  return `<div class="week">${days.map((d) => `<div class="day"><span>${d.toLocaleDateString('de-DE', { weekday: 'narrow' })}</span>
+    <i class="dot ${trained.has(d.toDateString()) ? 'on' : ''} ${d.toDateString() === today ? 'today' : ''}">${trained.has(d.toDateString()) ? icon('check') : d.getDate()}</i></div>`).join('')}</div>`;
+}
+
+/* ---------- Sicherung ---------- */
+export async function exportBackup() {
+  const blob = new Blob([exportData()], { type: 'application/json' });
+  const name = `down-sicherung-${new Date().toISOString().slice(0, 10)}.json`;
+  const file = new File([blob], name, { type: 'application/json' });
+  const done = () => { state.settings.lastBackup = Date.now(); save(true); refresh(); };
+  if (navigator.canShare && navigator.canShare({ files: [file] })) {
+    try { await navigator.share({ files: [file], title: 'Down Sicherung' }); return done(); } catch (e) { if (e.name === 'AbortError') return; }
+  }
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a'); a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 5000);
+  toast('Sicherung gespeichert');
+  done();
+}
+
+function backupDue() {
+  const n = state.workouts.length;
+  if (n < 5) return false;
+  const last = state.settings.lastBackup || 0;
+  const since = state.workouts.filter((w) => w.start > last).length;
+  return Date.now() - last > 30 * 864e5 && since >= 5;
+}
+
+/* ---------- Installation ---------- */
+let deferredPrompt = null;
+window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); deferredPrompt = e; });
+
+export function showInstallGuide() {
+  const ios = isIOS();
+  const html = `<div class="dlg install">
+    <div class="install-logo">${logoMark(64)}</div>
+    <h3>Down auf deinen Home-Bildschirm</h3>
+    <p>Dann startet Down wie eine echte App – im Vollbild, schnell und auch offline.</p>
+    ${ios ? `<ol class="steps">
+      <li><b>1</b><span>Öffne diese Seite in <b>Safari</b>.</span></li>
+      <li><b>2</b><span>Tippe unten auf <b>Teilen</b> ${icon('share')}</span></li>
+      <li><b>3</b><span>Wähle <b>„Zum Home-Bildschirm“</b> und tippe auf <b>Hinzufügen</b>.</span></li></ol>
+      <p class="warn-box">${icon('info')}<span><b>Wichtig:</b> Auf dem iPhone speichern Safari und die Home-Bildschirm-App getrennt. Installiere Down am besten <b>bevor</b> du trainierst – oder übertrage deine Daten mit „Sicherung exportieren/importieren“ im Profil.</span></p>`
+    : deferredPrompt ? `<button class="btn btn-primary wide" data-act="do-install">${icon('download')} Jetzt installieren</button>`
+    : `<ol class="steps">
+      <li><b>1</b><span>Öffne das Browser-Menü <b>⋮</b> (Chrome) oder <b>☰</b>.</span></li>
+      <li><b>2</b><span>Tippe auf <b>„App installieren“</b> oder <b>„Zum Startbildschirm hinzufügen“</b>.</span></li></ol>`}
+    <button class="btn btn-soft wide" data-close>Alles klar</button></div>`;
+  openSheet(html, {
+    onAction: async (a, el, close) => {
+      if (a === 'do-install' && deferredPrompt) {
+        deferredPrompt.prompt();
+        await deferredPrompt.userChoice;
+        deferredPrompt = null;
+        close();
+      }
+    },
+  });
+}
+
+/* ---------- Onboarding ---------- */
+export function showOnboarding() {
+  let goal = 3, u = 'kg';
+  const html = `<div class="onb">
+    <div class="onb-hero">${logoMark(84)}<h1>down</h1><p>Wir holen dich hoch.</p></div>
+    <label class="field"><span>Wie heißt du?</span><input class="input" id="onb-name" placeholder="Dein Vorname" autocomplete="given-name"></label>
+    <div class="field"><span>Wie oft willst du pro Woche trainieren?</span>
+      <div class="seg" id="onb-goal">${[1, 2, 3, 4, 5, 6].map((n) => `<button data-act="goal" data-v="${n}" class="${n === goal ? 'on' : ''}">${n}×</button>`).join('')}</div></div>
+    <div class="field"><span>Einheit</span>
+      <div class="seg" id="onb-unit"><button data-act="unit" data-v="kg" class="on">kg</button><button data-act="unit" data-v="lbs">lbs</button></div></div>
+    <button class="btn btn-primary wide lg" data-act="go">Los geht's ${icon('up')}</button>
+    ${cloudReady() ? `<button class="btn btn-ghost wide" data-act="have-acc">Ich habe schon ein Konto</button>` : ''}
+    <p class="fine">Kein Abo, keine Werbung. Ohne Konto bleibt alles auf deinem Gerät.</p>
+  </div>`;
+  document.body.classList.add('onb-open');
+  const s = openSheet(html, {
+    full: true, locked: true, cls: 'onb-modal', onClose: () => document.body.classList.remove('onb-open'),
+    onAction: (a, el, close) => {
+      if (a === 'goal') { goal = +el.dataset.v; s.el.querySelectorAll('#onb-goal button').forEach((b) => b.classList.toggle('on', b === el)); }
+      if (a === 'unit') { u = el.dataset.v; s.el.querySelectorAll('#onb-unit button').forEach((b) => b.classList.toggle('on', b === el)); }
+      if (a === 'have-acc') {
+        state.settings.onboarded = true; save(true); close(); refresh();
+        setTimeout(() => authSheet(), 350);
+      }
+      if (a === 'go') {
+        Object.assign(state.settings, { name: s.el.querySelector('#onb-name').value.trim(), weeklyGoal: goal, unit: u, onboarded: true });
+        save(true);
+        close();
+        refresh();
+        if (cloudReady() && !isLoggedIn()) setTimeout(() => authSheet({ mode: 'signup' }), 500);
+        else if (!isStandalone()) setTimeout(showInstallGuide, 500);
+      }
+    },
+  });
+}
+
+/* ====================================================================== */
+/* HEUTE                                                                   */
+/* ====================================================================== */
+const home = {
+  render() {
+    const s = state.settings;
+    const wk = thisWeekCount(), goal = s.weeklyGoal, st = streak();
+    const q = QUOTES[Math.floor(Date.now() / 864e5) % QUOTES.length];
+    const routines = state.routines.slice(0, 4);
+    return `
+    <div class="home-top">
+      <div><div class="eyebrow">${fmtDate(Date.now(), { weekday: 'long', day: 'numeric', month: 'long' })}</div>
+      <h1 class="title">${s.name ? esc(s.name) : greeting()}</h1></div>
+      <button class="avatar" data-go="/profile" aria-label="Profil">${s.name ? esc(s.name[0].toUpperCase()) : icon('user')}</button>
+    </div>
+
+    <div class="mindset"><p>${esc(q)}</p></div>
+
+    ${state.active ? `<button class="card resume" data-go="/active">
+      <span class="pulse"></span><div><b>Training läuft</b><small>${esc(state.active.name)} · <span data-elapsed></span></small></div>${icon('chev')}</button>`
+      : `<button class="btn btn-primary wide lg start" data-act="quick">${icon('play')} Training starten</button>`}
+
+    <section class="card hero">
+      <div class="hero-row">
+        <div class="hero-ring">${ring(wk / goal, 96, 9)}<div class="ring-txt"><b>${wk}</b><span>von ${goal}</span></div></div>
+        <div class="hero-txt">
+          <div class="eyebrow">Diese Woche</div>
+          <p>${esc(coachLine())}</p>
+          ${st ? `<span class="badge fire">${icon('flame')} ${st} ${st === 1 ? 'Woche' : 'Wochen'} Serie</span>` : ''}
+        </div>
+      </div>
+      ${weekStrip()}
+    </section>
+
+    ${prCard()}
+
+    ${goalsSection()}
+
+    <h2 class="sec">Pläne <button class="link" data-go="/training">Alle</button></h2>
+    ${routines.length ? `<div class="rt-scroll">${routines.map((r) => `<div class="card rt-mini">
+        <b>${esc(r.name)}</b><small>${r.exercises.length} Übungen</small>
+        <button class="btn btn-soft sm" data-act="start-rt" data-id="${r.id}">${icon('play')} Start</button></div>`).join('')}
+        <button class="card rt-mini add" data-go="/training">${icon('plus')}<small>Neu</small></button></div>`
+      : `<button class="card empty-cta" data-go="/training">${icon('list')}<div><b>Ersten Plan anlegen</b><small>Oder eine Vorlage nehmen – Push, Pull, Beine.</small></div>${icon('chev')}</button>`}
+
+    ${backupDue() ? `<button class="card empty-cta" data-act="backup" style="margin-top:12px">${icon('download')}<div><b>Zeit für eine Sicherung</b><small>${state.workouts.length} Trainings – mit einem Tipp sichern.</small></div>${icon('chev')}</button>` : ''}
+    `;
+  },
+  actions: {
+    quick: () => startWorkout(),
+    'start-rt': (el) => startRoutine(el.dataset.id),
+    install: () => showInstallGuide(),
+    backup: () => exportBackup(),
+    'new-goal': () => newGoalSheet(),
+    goal: (el) => goalMenu(el.dataset.id),
+  },
+};
+
+function startRoutine(id) {
+  const r = state.routines.find((x) => x.id === id);
+  if (!r) return;
+  r.lastUsed = Date.now();
+  startWorkout({ name: r.name, exercises: r.exercises, routineId: r.id });
+}
+
+/* ====================================================================== */
+/* TRAINING (Pläne)                                                        */
+/* ====================================================================== */
+const training = {
+  render() {
+    return `<h1 class="title">Training</h1>
+    <button class="btn btn-primary wide lg" data-act="quick">${icon('play')} Leeres Training starten</button>
+    <div class="row2">
+      <button class="card tile" data-act="new-rt">${icon('plus')}<b>Neuer Plan</b></button>
+      <button class="card tile" data-go="/exercises">${icon('dumbbell')}<b>Übungen</b></button>
+    </div>
+
+    <h2 class="sec">Meine Pläne <span class="count">${state.routines.length}</span></h2>
+    ${state.routines.length ? state.routines.map((r) => `<div class="card rt">
+        <div class="rt-head"><div><b>${esc(r.name)}</b><small>${r.exercises.length} Übungen${r.lastUsed ? ' · zuletzt ' + relDay(r.lastUsed).toLowerCase() : ''}</small></div>
+        <button class="icon-btn" data-act="rt-menu" data-id="${r.id}" aria-label="Optionen">${icon('more')}</button></div>
+        <p class="rt-sum">${esc(routineSummary(r))}</p>
+        <button class="btn btn-primary wide" data-act="start-rt" data-id="${r.id}">${icon('play')} Plan starten</button>
+      </div>`).join('')
+      : `<div class="empty small">${icon('list')}<p>Noch keine Pläne. Erstelle einen eigenen oder übernimm eine Vorlage.</p></div>`}
+
+    <h2 class="sec">Vorlagen</h2>
+    <div class="list">${TEMPLATES.map((t, i) => `<button class="row" data-act="tpl" data-i="${i}">
+      <span class="row-ic">${icon('layers')}</span><span class="row-txt"><b>${esc(t.name)}</b><small>${esc(t.desc)} · ${t.items.length} Übungen</small></span>${icon('plus', 'faint')}</button>`).join('')}</div>`;
+  },
+  actions: {
+    quick: () => startWorkout(),
+    'new-rt': () => { routineDraft = null; go('/routine/new'); },
+    'start-rt': (el) => startRoutine(el.dataset.id),
+    tpl: async (el) => {
+      const t = TEMPLATES[+el.dataset.i];
+      const ok = await confirmDialog(`Vorlage „${t.name}“ übernehmen?`, t.items.map(([id, n]) => `${n}× ${getExercise(id).name}`).join(', '), 'Zu meinen Plänen');
+      if (!ok) return;
+      state.routines.push({
+        id: uid(), name: t.name, createdAt: Date.now(),
+        exercises: t.items.map(([exId, n, reps]) => {
+          const ex = getExercise(exId);
+          return { exId, note: '', unilateral: false, sets: Array.from({ length: n }, () => newSet(ex.type === 't' ? { time: String(reps) } : { reps: String(reps) })) };
+        }),
+      });
+      save(true);
+      toast(`„${t.name}“ hinzugefügt`);
+      refresh();
+    },
+    'rt-menu': async (el) => {
+      const r = state.routines.find((x) => x.id === el.dataset.id);
+      const v = await actionSheet(r.name, [
+        { label: 'Bearbeiten', value: 'edit', icon: 'edit' },
+        { label: 'Duplizieren', value: 'dup', icon: 'copy' },
+        { label: 'Nach oben', value: 'top', icon: 'up' },
+        { label: 'Löschen', value: 'del', icon: 'trash', danger: true },
+      ]);
+      if (v === 'edit') { routineDraft = null; go('/routine/' + r.id); }
+      if (v === 'dup') { state.routines.push({ ...structuredClone(r), id: uid(), name: r.name + ' (Kopie)', lastUsed: null }); save(); refresh(); }
+      if (v === 'top') { state.routines.splice(state.routines.indexOf(r), 1); state.routines.unshift(r); save(); refresh(); }
+      if (v === 'del' && await confirmDialog(`„${r.name}“ löschen?`, 'Deine bisherigen Trainings bleiben erhalten.', 'Löschen', true)) {
+        state.routines.splice(state.routines.indexOf(r), 1); save(); refresh();
+      }
+    },
+  },
+};
+
+/* ---------- Plan bearbeiten ---------- */
+let routineDraft = null;
+const routineCtx = () => ({ w: routineDraft, mode: 'routine', rerender: refresh, persist: () => {} });
+const routineView = {
+  focus: true,
+  render(id) {
+    if (!routineDraft || routineDraft.id !== id && !(id === 'new' && routineDraft.isNew)) {
+      const r = state.routines.find((x) => x.id === id);
+      routineDraft = r ? structuredClone(r) : { id: uid(), isNew: true, name: '', exercises: [] };
+    }
+    return `${head(routineDraft.isNew ? 'Neuer Plan' : 'Plan bearbeiten', { back: '/training', right: `<button class="btn btn-primary sm" data-act="save-rt">Speichern</button>` })}
+      <input class="input title-in" id="rt-name" value="${esc(routineDraft.name)}" placeholder="Name, z. B. Push Day" autocomplete="off">
+      <p class="hint">Trage Zielwerte ein – beim Training siehst du sie als Vorschlag. Tippe auf die Satznummer für Aufwärm-, Drop- oder Versagenssätze.</p>
+      ${editorHTML(routineCtx())}`;
+  },
+  actions: {
+    ...editorActions(routineCtx),
+    'save-rt': () => {
+      const d = routineDraft;
+      d.name = document.getElementById('rt-name').value.trim() || 'Mein Plan';
+      if (!d.exercises.length) return toast('Füge mindestens eine Übung hinzu');
+      const clean = { ...d }; delete clean.isNew;
+      const i = state.routines.findIndex((x) => x.id === d.id);
+      if (i >= 0) state.routines[i] = clean; else state.routines.push({ ...clean, createdAt: Date.now() });
+      save(true);
+      routineDraft = null;
+      toast('Plan gespeichert');
+      go('/training', true);
+    },
+  },
+  onInput(e) {
+    if (e.target.id === 'rt-name') routineDraft.name = e.target.value;
+    else editorInput(routineCtx, e);
+  },
+};
+
+/* ====================================================================== */
+/* AKTIVES TRAINING                                                        */
+/* ====================================================================== */
+const activeCtx = () => ({ w: state.active, mode: 'active', rerender: refresh, persist: () => save(), onChange: updateLive });
+
+function updateLive() {
+  if (!state.active) return;
+  const st = workoutStats(state.active);
+  const v = document.getElementById('live-vol'), s = document.getElementById('live-sets');
+  if (v) v.textContent = fmtVol(st.vol);
+  if (s) s.textContent = `${st.sets}/${st.total}`;
+}
+
+const active = {
+  focus: true,
+  render() {
+    const w = state.active;
+    if (!w) { setTimeout(() => go('/home')); return ''; }
+    const st = workoutStats(w);
+    return `<header class="bar wk-bar">
+        <button class="icon-btn" data-go="/home" aria-label="Minimieren">${icon('minimize')}</button>
+        <div class="wk-title"><button data-act="rename">${esc(w.name)} ${icon('edit', 'xs')}</button><span data-elapsed>0:00</span></div>
+        <button class="btn btn-primary sm" data-act="finish">Beenden</button>
+      </header>
+      <div class="live">
+        <div><small>Dauer</small><b data-elapsed>0:00</b></div>
+        <div><small>Volumen</small><b id="live-vol">${fmtVol(st.vol)}</b></div>
+        <div><small>Sätze</small><b id="live-sets">${st.sets}/${st.total}</b></div>
+      </div>
+      ${editorHTML(activeCtx())}
+      <button class="btn btn-ghost wide danger-txt" data-act="discard">${icon('trash')} Training verwerfen</button>`;
+  },
+  mount() { keepAwake(true); },
+  actions: {
+    ...editorActions(activeCtx),
+    rename: async () => {
+      const v = await promptDialog('Training benennen', { value: state.active.name });
+      if (v && v.trim()) { state.active.name = v.trim(); save(); refresh(); }
+    },
+    discard: async () => {
+      if (await confirmDialog('Training verwerfen?', 'Alle Sätze dieses Trainings werden gelöscht.', 'Verwerfen', true)) {
+        discardActive(); go('/home', true); toast('Training verworfen');
+      }
+    },
+    finish: async () => {
+      const w = state.active;
+      const all = w.exercises.flatMap((e) => e.sets.map((s) => ({ s, ex: getExercise(e.exId) })));
+      const done = all.filter((x) => x.s.done);
+      const open = all.filter((x) => !x.s.done);
+      const fillable = open.filter((x) => setComplete(x.s, x.ex.type));
+      if (!done.length && !fillable.length) {
+        if (await confirmDialog('Noch keine Sätze abgehakt', 'Hake deine Sätze mit ✓ ab. Möchtest du das Training stattdessen verwerfen?', 'Training verwerfen', true)) {
+          discardActive(); go('/home');
+        }
+        return;
+      }
+      if (open.length) {
+        const opts = [];
+        if (fillable.length) opts.push({ label: `${fillable.length} ausgefüllte Sätze abhaken & beenden`, value: 'fill', icon: 'check' });
+        opts.push({ label: `Offene Sätze verwerfen & beenden`, value: 'drop', icon: 'x' }, { label: 'Weiter trainieren', value: 'cont', icon: 'dumbbell' });
+        const v = await actionSheet(`${open.length} ${open.length === 1 ? 'Satz ist' : 'Sätze sind'} noch offen`, opts);
+        if (!v || v === 'cont') return;
+        if (v === 'fill') fillable.forEach((x) => { x.s.done = true; });
+      } else if (!(await confirmDialog('Training beenden?', 'Super Arbeit! Dein Training wird gespeichert.', 'Beenden & speichern'))) return;
+      const fin = finalizeActive();
+      justFinished = fin.id;
+      go('/summary/' + fin.id, true);
+    },
+  },
+  onInput(e) { editorInput(activeCtx, e); },
+};
+
+/* ---------- Zusammenfassung ---------- */
+let justFinished = null;
+const summary = {
+  focus: true,
+  render(id) {
+    const w = state.workouts.find((x) => x.id === id);
+    if (!w) { setTimeout(() => go('/home')); return ''; }
+    const st = workoutStats(w);
+    const nth = state.workouts.filter((x) => x.start <= w.start).length;
+    const fromRoutine = w.routineId && state.routines.find((r) => r.id === w.routineId);
+    const n = state.settings.name;
+    return `<div class="sum">
+      <div class="sum-hero">
+        <div class="sum-badge">${icon('trophy')}</div>
+        <h1 class="title center">${w.prs?.length ? 'Neuer Rekord' : 'Stark'}${n ? `, ${esc(n)}` : ''}!</h1>
+        <p class="muted center">Training #${nth} abgeschlossen. ${w.prs?.length ? 'Du bist heute über dich hinausgewachsen.' : 'Jedes Training bringt dich ein Stück höher.'}</p>
+      </div>
+      <div class="stats">
+        <div class="stat"><span>Dauer</span><b>${fmtDur(st.duration)}</b></div>
+        <div class="stat"><span>Volumen</span><b>${fmtVol(st.vol)}</b></div>
+        <div class="stat"><span>Sätze</span><b>${st.sets}</b></div>
+      </div>
+      ${postSection(w)}
+      ${w.prs?.length ? `<h2 class="sec"><span class="sec-l">${icon('trophy')} Neue Rekorde</span></h2><div class="list">${w.prs.map((p) => `<div class="row"><span class="row-ic pr">${icon('trophy')}</span><span class="row-txt"><b>${esc(getExercise(p.exId).name)}</b><small>${esc(p.label)}</small></span><b class="accent">${esc(p.value)}</b></div>`).join('')}</div>` : ''}
+      ${(w.goalsHit || []).map((gid) => (state.goals || []).find((g) => g.id === gid)).filter(Boolean).map((g) => `<section class="card goal-hit">${icon('target')}<div><b>Ziel erreicht: ${esc(goalTitle(g))}</b><small>Gesagt. Getan. Setz dir das nächste – höher.</small></div></section>`).join('')}
+      ${muscleSummary(w)}
+      <h2 class="sec">Übungen</h2>
+      ${exerciseSummary(w)}
+      <div class="sum-actions">
+        <button class="btn btn-soft wide" data-act="share">${icon('share')} Als Bild teilen</button>
+        ${fromRoutine ? `<button class="btn btn-soft wide" data-act="update-rt">${icon('repeat')} Plan mit heutigen Werten aktualisieren</button>`
+          : `<button class="btn btn-soft wide" data-act="save-rt">${icon('list')} Als Plan speichern</button>`}
+        <button class="btn btn-primary wide lg" data-go="/home">Fertig</button>
+      </div></div>`;
+  },
+  mount(root, id) {
+    if (justFinished === id) { justFinished = null; setTimeout(confetti, 250); }
+    const w = state.workouts.find((x) => x.id === id);
+    if (w) { const fs = fineSets([w]); bindMap(root, (k) => `· ${fmt(fs[k] || 0, 1)} Sätze`); }
+    showPhotos(root);
+  },
+  actions: {
+    'post-new': () => postSheet(currentWorkout()),
+    'post-edit': () => postSheet(currentWorkout()),
+    share: () => shareWorkout(currentWorkout()),
+    'save-rt': async () => {
+      const w = currentWorkout();
+      const name = await promptDialog('Plan speichern', { value: w.name, ok: 'Als Plan speichern' });
+      if (name == null) return;
+      const r = routineFromWorkout(w, name.trim() || w.name);
+      state.routines.push(r); w.routineId = r.id; save(true);
+      toast('Plan gespeichert'); refresh();
+    },
+    'update-rt': async () => {
+      const w = currentWorkout();
+      const r = state.routines.find((x) => x.id === w.routineId);
+      if (!r || !(await confirmDialog(`„${r.name}“ aktualisieren?`, 'Übungen, Sätze und Werte von heute werden in den Plan übernommen.', 'Aktualisieren'))) return;
+      const nr = routineFromWorkout(w, r.name);
+      r.exercises = nr.exercises; save(true); toast('Plan aktualisiert');
+    },
+  },
+};
+
+function currentWorkout() {
+  const id = location.hash.split('/')[2];
+  return state.workouts.find((x) => x.id === id);
+}
+
+function muscleSummary(w) {
+  const fs = fineSets([w]);
+  const ks = FINE_KEYS.filter((k) => fs[k] >= 0.5).sort((a, b) => fs[b] - fs[a]);
+  if (!ks.length) return '';
+  const lv = Object.fromEntries(ks.map((k) => [k, Math.min(1, fs[k] / 6)]));
+  return `<h2 class="sec">Getroffene Muskeln</h2>
+    <section class="card musc-card"><div class="bm-wrap">${bodyMap(lv)}<div class="bm-tip"></div></div>${heatLegend('leicht', 'zerstört')}
+      <div class="musc-list">${ks.slice(0, 8).map((k) => { const r = rateWorkout(fs[k]); return `<div class="musc-row"><b>${fineName(k)}</b><span class="dots ${r.cls}"><i></i><i></i><i></i></span><small>${r.label}</small><small>${fmt(fs[k], 1)} S.</small></div>`; }).join('')}</div>
+    </section>`;
+}
+
+function exerciseSummary(w) {
+  return w.exercises.map((e) => {
+    const ex = getExercise(e.exId);
+    const labels = (() => { let n = 0; return e.sets.map((s) => (s.type === 'W' ? 'W' : s.side === 'R' ? `${n}` : `${++n}`) + (s.side || '')); })();
+    return `<div class="card exs">
+      <button class="exs-title" data-go="/exercise/${esc(ex.id)}">${esc(ex.name)} ${icon('chev', 'xs faint')}</button>
+      ${e.note ? `<p class="exs-note">${esc(e.note)}</p>` : ''}
+      <ul>${e.sets.map((s, j) => `<li class="t-${s.type}"><span class="sl">${s.type === 'D' || s.type === 'F' ? s.type + (s.side || '') : labels[j]}</span>${esc(bestSetText(s, ex))}${s.type !== 'W' && ex.type === 'w' && num(s.reps) ? `<small>1RM ≈ ${fmt(e1rm(num(s.weight), num(s.reps)), 1)}</small>` : ''}</li>`).join('')}</ul>
+    </div>`;
+  }).join('') || '<p class="muted">Keine Übungen.</p>';
+}
+
+/* ====================================================================== */
+/* VERLAUF                                                                 */
+/* ====================================================================== */
+let calMonth = null;
+const historyView = {
+  mount(root) { showPhotos(root); },
+  render() {
+    const ws = sortedWorkouts();
+    const now = new Date();
+    if (!calMonth) calMonth = new Date(now.getFullYear(), now.getMonth(), 1);
+    const m = calMonth;
+    const first = (m.getDay() + 6) % 7;
+    const daysIn = new Date(m.getFullYear(), m.getMonth() + 1, 0).getDate();
+    const trained = new Map();
+    for (const w of ws) { const k = new Date(w.start).toDateString(); trained.set(k, (trained.get(k) || 0) + 1); }
+    const monthCount = ws.filter((w) => { const d = new Date(w.start); return d.getMonth() === m.getMonth() && d.getFullYear() === m.getFullYear(); }).length;
+    let cells = '';
+    for (let i = 0; i < first; i++) cells += '<span></span>';
+    for (let d = 1; d <= daysIn; d++) {
+      const dt = new Date(m.getFullYear(), m.getMonth(), d);
+      const on = trained.has(dt.toDateString());
+      const gl = (state.goals || []).filter((g) => !g.achievedAt && new Date(g.deadline).toDateString() === dt.toDateString());
+      const dw = on ? ws.find((w) => new Date(w.start).toDateString() === dt.toDateString()) : null;
+      const ph = dw && state.posts.find((p) => p.photo && new Date(p.ts).toDateString() === dt.toDateString());
+      cells += `<${dw ? 'button' : 'span'} class="d ${on ? 'on' : ''} ${ph ? 'ph-d' : ''} ${gl.length ? 'goal-d' : ''} ${dt.toDateString() === now.toDateString() ? 'today' : ''}" ${dw ? `data-go="/workout/${dw.id}"` : ''} ${gl.length ? `title="Ziel: ${esc(gl.map(goalTitle).join(', '))}"` : ''}>${ph ? `<img data-photo="p:${esc(ph.id)}" alt="">` : ''}<em>${d}</em></${dw ? 'button' : 'span'}>`;
+    }
+    // Gruppiert nach Monat
+    let groups = '', cur = '';
+    for (const w of ws) {
+      const label = fmtDate(w.start, { month: 'long', year: 'numeric' });
+      if (label !== cur) { cur = label; groups += `<h2 class="sec">${label}</h2>`; }
+      groups += workoutCard(w);
+    }
+    return `<div class="title-row"><h1 class="title">Verlauf</h1><button class="btn btn-soft sm" data-act="log">${icon('plus')} Nachtragen</button></div>
+      <section class="card cal-card">
+        <div class="cal-head"><button class="icon-btn" data-act="m-prev">${icon('back')}</button>
+          <div><b>${m.toLocaleDateString('de-DE', { month: 'long', year: 'numeric' })}</b><small>${monthCount} ${monthCount === 1 ? 'Training' : 'Trainings'}</small></div>
+          <button class="icon-btn" data-act="m-next">${icon('chev')}</button></div>
+        <div class="cal">${['M', 'D', 'M', 'D', 'F', 'S', 'S'].map((d) => `<span class="dh">${d}</span>`).join('')}${cells}</div>
+        ${(() => { const gm = (state.goals || []).filter((g) => !g.achievedAt && new Date(g.deadline).getMonth() === m.getMonth() && new Date(g.deadline).getFullYear() === m.getFullYear()); return gm.length ? `<div class="cal-goals">${gm.map((g) => `<button class="cal-goal" data-go="/goals"><i></i>${fmtDate(g.deadline, { day: 'numeric', month: 'short' })} · ${esc(goalTitle(g))}</button>`).join('')}</div>` : `<div class="cal-legend"><span><i class="lg-on"></i>Training</span><span><i class="lg-goal"></i>Ziel-Frist</span><span>Tag antippen = Tagebuch</span></div>`; })()}
+      </section>
+      ${ws.length ? groups : `<div class="empty">${icon('calendar')}<p>Hier erscheinen deine Trainings.<br>Starte dein erstes – du wirst es nicht bereuen.</p><button class="btn btn-primary" data-act="quick">${icon('play')} Training starten</button></div>`}`;
+  },
+  actions: {
+    'm-prev': () => { calMonth = new Date(calMonth.getFullYear(), calMonth.getMonth() - 1, 1); refresh(); },
+    'm-next': () => { calMonth = new Date(calMonth.getFullYear(), calMonth.getMonth() + 1, 1); refresh(); },
+    quick: () => startWorkout(),
+    log: () => { editDraft = null; go('/workout/new/edit'); },
+  },
+};
+
+/* ---------- Training ansehen ---------- */
+const workoutView = {
+  mount(root) { showPhotos(root); },
+  render(id) {
+    const w = state.workouts.find((x) => x.id === id);
+    if (!w) { setTimeout(() => go('/history')); return ''; }
+    const st = workoutStats(w);
+    return `${head('', { back: '/history', right: `<button class="icon-btn" data-act="w-menu" aria-label="Optionen">${icon('more')}</button>` })}
+      <div class="eyebrow">${fmtDate(w.start, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })} · ${fmtTime(w.start)}</div>
+      <h1 class="title">${esc(w.name)}</h1>
+      <div class="stats">
+        <div class="stat"><span>Dauer</span><b>${fmtDur(st.duration)}</b></div>
+        <div class="stat"><span>Volumen</span><b>${fmtVol(st.vol)}</b></div>
+        <div class="stat"><span>Sätze</span><b>${st.sets}</b></div>
+      </div>
+      ${w.note ? `<p class="card note">${esc(w.note)}</p>` : ''}
+      ${postSection(w)}
+      ${w.prs?.length ? `<div class="list prs">${w.prs.map((p) => `<div class="row"><span class="row-ic pr">${icon('trophy')}</span><span class="row-txt"><b>${esc(getExercise(p.exId).name)}</b><small>${esc(p.label)}</small></span><b class="accent">${esc(p.value)}</b></div>`).join('')}</div>` : ''}
+      ${(w.goalsHit || []).map((gid) => (state.goals || []).find((g) => g.id === gid)).filter(Boolean).map((g) => `<section class="card goal-hit">${icon('target')}<div><b>Ziel erreicht: ${esc(goalTitle(g))}</b><small>Gesagt. Getan. Setz dir das nächste – höher.</small></div></section>`).join('')}
+      ${muscleSummary(w)}
+      <h2 class="sec">Übungen</h2>
+      ${exerciseSummary(w)}
+      <div class="row2">
+        <button class="btn btn-soft" data-act="edit">${icon('edit')} Bearbeiten</button>
+        <button class="btn btn-soft" data-act="again">${icon('repeat')} Wiederholen</button>
+      </div>`;
+  },
+  actions: {
+    'post-new': () => postSheet(currentWorkout()),
+    'post-edit': () => postSheet(currentWorkout()),
+    edit: () => { editDraft = null; go(`/workout/${currentWorkout().id}/edit`); },
+    again: () => { const w = currentWorkout(); startWorkout({ name: w.name, exercises: w.exercises, routineId: w.routineId }); },
+    'w-menu': async () => {
+      const w = currentWorkout();
+      const v = await actionSheet(w.name, [
+        { label: 'Bearbeiten', value: 'edit', icon: 'edit' },
+        { label: 'Als Bild teilen', value: 'share', icon: 'share' },
+        { label: 'Als Plan speichern', value: 'rt', icon: 'list' },
+        { label: 'Notiz', value: 'note', icon: 'note' },
+        { label: 'Löschen', value: 'del', icon: 'trash', danger: true },
+      ]);
+      if (v === 'edit') { editDraft = null; go(`/workout/${w.id}/edit`); }
+      if (v === 'share') shareWorkout(w);
+      if (v === 'rt') { state.routines.push(routineFromWorkout(w)); save(true); toast('Plan gespeichert'); }
+      if (v === 'note') { const t = await promptDialog('Notiz zum Training', { value: w.note || '', multiline: true }); if (t != null) { w.note = t.trim(); save(); refresh(); } }
+      if (v === 'del' && await confirmDialog('Training löschen?', 'Das kann nicht rückgängig gemacht werden.', 'Löschen', true)) {
+        state.workouts.splice(state.workouts.indexOf(w), 1);
+        recomputePRs(); save(true); toast('Training gelöscht'); go('/history', true);
+      }
+    },
+  },
+};
+
+function recomputePRs() {
+  for (const w of state.workouts) w.prs = detectPRs(w);
+}
+
+/* ---------- Training bearbeiten / nachtragen ---------- */
+let editDraft = null;
+const editCtx = () => ({ w: editDraft, mode: 'edit', rerender: refresh, persist: () => {} });
+const toLocalInput = (ts) => { const d = new Date(ts); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 16); };
+
+const workoutEdit = {
+  focus: true,
+  render(id) {
+    if (!editDraft || (id === 'new' ? !editDraft.isNew : editDraft.id !== id)) {
+      if (id === 'new') {
+        const end = Date.now();
+        editDraft = { id: uid(), isNew: true, name: 'Training', start: end - 3600000, end, exercises: [] };
+      } else {
+        const w = state.workouts.find((x) => x.id === id);
+        if (!w) { setTimeout(() => go('/history')); return ''; }
+        editDraft = structuredClone(w);
+      }
+    }
+    const d = editDraft;
+    return `${head(d.isNew ? 'Training nachtragen' : 'Bearbeiten', { back: d.isNew ? '/history' : `/workout/${d.id}`, right: `<button class="btn btn-primary sm" data-act="save-w">Speichern</button>` })}
+      <input class="input title-in" id="w-name" value="${esc(d.name)}" placeholder="Name" autocomplete="off">
+      <div class="row2 tight">
+        <label class="field"><span>Beginn</span><input class="input" type="datetime-local" id="w-start" value="${toLocalInput(d.start)}"></label>
+        <label class="field"><span>Dauer (min)</span><input class="input" inputmode="numeric" id="w-dur" value="${Math.round((d.end - d.start) / 60000)}"></label>
+      </div>
+      <p class="hint">Vergessene Sätze einfach mit „+ Satz“ ergänzen und abhaken. Nur abgehakte Sätze werden gespeichert.</p>
+      ${editorHTML(editCtx())}`;
+  },
+  actions: {
+    ...editorActions(editCtx),
+    'save-w': () => {
+      const d = editDraft;
+      const name = document.getElementById('w-name').value.trim();
+      const startV = document.getElementById('w-start').value;
+      const dur = Math.max(1, num(document.getElementById('w-dur').value) || 60);
+      d.name = name || 'Training';
+      if (startV) d.start = new Date(startV).getTime();
+      d.end = d.start + dur * 60000;
+      for (const e of d.exercises) {
+        const ex = getExercise(e.exId);
+        e.sets = e.sets.filter((s) => s.done || (d.isNew && setComplete(s, ex.type)));
+        e.sets.forEach((s) => { s.done = true; delete s.tw; delete s.tr; delete s.tt; delete s.tdist; delete s.tdur; });
+      }
+      d.exercises = d.exercises.filter((e) => e.sets.length);
+      if (!d.exercises.length) return toast('Hake mindestens einen Satz ab');
+      const isNew = d.isNew; delete d.isNew;
+      const i = state.workouts.findIndex((x) => x.id === d.id);
+      if (i >= 0) state.workouts[i] = d; else state.workouts.push(d);
+      recomputePRs();
+      save(true);
+      editDraft = null;
+      toast(isNew ? 'Training nachgetragen' : 'Änderungen gespeichert');
+      go('/workout/' + d.id, true);
+    },
+  },
+  onInput(e) {
+    if (e.target.id === 'w-name') editDraft.name = e.target.value;
+    else if (e.target.id === 'w-start') { const v = e.target.value; if (v) { const dur = editDraft.end - editDraft.start; editDraft.start = new Date(v).getTime(); editDraft.end = editDraft.start + dur; } }
+    else if (e.target.id === 'w-dur') { const m = num(e.target.value); if (m) editDraft.end = editDraft.start + m * 60000; }
+    else editorInput(editCtx, e);
+  },
+};
+
+/* ====================================================================== */
+/* STATISTIK                                                               */
+/* ====================================================================== */
+let period = 12; // Wochen
+let amode = 'vol';
+let aInfo = () => '';
+const RARE = new Set(['rotator', 'tibialis', 'serratus']);
+function muscleAnalysis() {
+  const now = Date.now();
+  const wk = state.workouts.filter((w) => now - w.start < 7 * 864e5);
+  const seg = `<div class="seg">${[['vol', 'Volumen'], ['rec', 'Erholung'], ['bal', 'Balance']].map(([v, l]) => `<button data-act="amode" data-v="${v}" class="${amode === v ? 'on' : ''}">${l}</button>`).join('')}</div>`;
+  let body = '';
+  if (amode === 'vol') {
+    const fs = fineSets(wk);
+    const lv = Object.fromEntries(FINE_KEYS.map((k) => [k, Math.min(1, (fs[k] || 0) / 14)]));
+    aInfo = (k) => `· ${fmt(fs[k] || 0, 1)} Sätze`;
+    const ks = FINE_KEYS.filter((k) => (fs[k] || 0) >= 0.5).sort((a, b) => fs[b] - fs[a]);
+    const f14 = fineSets(state.workouts.filter((w) => now - w.start < 14 * 864e5));
+    const miss = FINE_KEYS.filter((k) => !RARE.has(k) && !(f14[k] >= 0.5));
+    body = `<div class="cc-head"><b>Letzte 7 Tage</b><small>Harte Sätze je Muskel · Ziel 10–20 · tippe einen Muskel an</small></div>
+      <div class="bm-wrap">${bodyMap(lv)}<div class="bm-tip"></div></div>${heatLegend('0', '14+ Sätze')}
+      ${ks.length ? `<div class="musc-list">${ks.slice(0, 10).map((k) => { const r = rateWeek(fs[k]); return `<div class="musc-row"><b>${fineName(k)}</b><span class="dots ${r.cls}"><i></i><i></i><i></i></span><small>${r.label}</small><small>${fmt(fs[k], 1)} S.</small></div>`; }).join('')}</div>` : '<div class="chart-empty">Diese Woche noch nichts. Das Eisen wartet.</div>'}
+      ${miss.length && state.workouts.length ? `<div class="neglect"><b>Seit 14 Tagen nicht getroffen:</b> ${miss.map(fineName).join(', ')}</div>` : ''}`;
+  } else if (amode === 'rec') {
+    const rc = recovery(state.workouts, now);
+    const lv = Object.fromEntries(FINE_KEYS.map((k) => [k, 1 - rc[k]]));
+    aInfo = (k) => `· ${Math.round(rc[k] * 100)} % erholt`;
+    const ks = FINE_KEYS.filter((k) => rc[k] < 0.97).sort((a, b) => rc[a] - rc[b]);
+    body = `<div class="cc-head"><b>Erholung jetzt</b><small>Rot = noch erschöpft · geschätzt aus Sätzen und Zeit seit dem Training</small></div>
+      <div class="bm-wrap">${bodyMap(lv, { mode: 'recovery' })}<div class="bm-tip"></div></div><div class="heat-legend rec"><span>bereit</span><i></i><span>platt</span></div>
+      ${ks.length ? `<div class="musc-list rec">${ks.slice(0, 10).map((k) => { const r = recoveryLabel(rc[k]); return `<div class="musc-row"><b>${fineName(k)}</b><span class="dots ${r.cls}"><i></i><i></i><i></i></span><small>${r.label}</small><small>${Math.round(rc[k] * 100)} %</small></div>`; }).join('')}</div>` : '<div class="chart-empty">Alles erholt. Keine Ausrede – ab ins Gym.</div>'}`;
+  } else {
+    const fs = fineSets(state.workouts.filter((w) => now - w.start < 28 * 864e5));
+    const bl = balance(fs);
+    const any = Object.values(fs).some((v) => v > 0);
+    body = `<div class="cc-head"><b>Balance · 4 Wochen</b><small>Verhältnis der Sätze – Strich in der Mitte = ausgeglichen</small></div>
+      ${any ? `<div class="bal">${bl.map((x) => { const t = x.a + x.b || 1; return `<div class="bal-row"><b>${x.name}<em>${fmt(x.r, 2)} : 1</em></b>
+        <div class="bal-bar"><i style="width:${(x.a / t) * 100}%"></i><i style="width:${(x.b / t) * 100}%"></i></div>
+        <small><span>${x.la} ${fmt(x.a, 0)}</span><span>${fmt(x.b, 0)} ${x.lb}</span></small><p class="bal-tip ${x.ok ? 'ok' : 'bad'}">${esc(x.tip)}</p></div>`; }).join('')}</div>` : '<div class="chart-empty">Trainiere ein paar Einheiten, dann siehst du hier deine Balance.</div>'}`;
+  }
+  return `<h2 class="sec">Muskelanalyse</h2><section class="card musc-card">${seg}${body}</section>`;
+}
+const statsView = {
+  mount(root) { bindMap(root, (k) => aInfo(k)); },
+  render() {
+    const now = Date.now();
+    const ws0 = weekStart(now);
+    const weeks = Array.from({ length: period }, (_, i) => { const d = new Date(ws0); d.setDate(d.getDate() - (period - 1 - i) * 7); return d.getTime(); });
+    const since = weeks[0];
+    const inP = state.workouts.filter((w) => w.start >= since);
+    const counts = weekCounts();
+    const volByWeek = new Map();
+    let totVol = 0, totSets = 0, totDur = 0;
+    for (const w of inP) {
+      const st = workoutStats(w);
+      totVol += st.vol; totSets += st.sets; totDur += st.duration;
+      const k = weekStart(w.start); volByWeek.set(k, (volByWeek.get(k) || 0) + st.vol);
+    }
+    const lbl = (ts, i) => (period <= 12 || i % Math.ceil(period / 8) === 0 ? new Date(ts).toLocaleDateString('de-DE', { day: 'numeric', month: 'numeric' }).replace(/\.$/, '') : '');
+    const countItems = weeks.map((ts, i) => ({ value: counts.get(ts) || 0, label: lbl(ts, i), hl: ts === ws0 }));
+    const volItems = weeks.map((ts, i) => ({ value: Math.round(volByWeek.get(ts) || 0), label: lbl(ts, i), hl: ts === ws0 }));
+
+    // Top-Übungen
+    const usage = usageCount();
+    const top = Object.entries(usage).sort((a, b) => b[1] - a[1]).slice(0, 6).map(([id]) => getExercise(id)).filter((e) => !e.missing);
+
+    // Körpergewicht
+    const body = [...state.body].sort((a, b) => a.date - b.date);
+
+    return `<h1 class="title">Statistik</h1>
+      <div class="seg">${[[4, '4 Wochen'], [12, '3 Monate'], [52, '1 Jahr']].map(([v, l]) => `<button data-act="period" data-v="${v}" class="${period === v ? 'on' : ''}">${l}</button>`).join('')}</div>
+      <div class="stats four">
+        <div class="stat"><span>Trainings</span><b>${inP.length}</b></div>
+        <div class="stat"><span>Ø pro Woche</span><b>${fmt(inP.length / period, 1)}</b></div>
+        <div class="stat"><span>Volumen</span><b>${fmtVol(totVol)}</b></div>
+        <div class="stat"><span>Ø Dauer</span><b>${inP.length ? fmtDur(totDur / inP.length) : '–'}</b></div>
+      </div>
+
+      <section class="card chart-card"><div class="cc-head"><b>Trainings pro Woche</b><small>Linie = Wochenziel (${state.settings.weeklyGoal}×)</small></div>
+        ${barChart(countItems, { goal: state.settings.weeklyGoal })}</section>
+
+      <section class="card chart-card"><div class="cc-head"><b>Volumen pro Woche</b><small>Gewicht × Wiederholungen, ohne Aufwärmsätze</small></div>
+        ${barChart(volItems, { fmtY: (v) => (v >= 1000 ? fmt(v / 1000, 1) + 'k' : v) })}</section>
+
+      ${muscleAnalysis()}
+
+      <h2 class="sec">Körpergewicht <button class="btn btn-soft sm" data-act="add-bw">${icon('plus')} Eintragen</button></h2>
+      <section class="card chart-card">
+        ${body.length ? `<div class="cc-head"><b>${fmt(body[body.length - 1].weight, 1)} ${unit()}</b><small>${body.length > 1 ? `${fmt(body[body.length - 1].weight - body[0].weight, 1).replace(/^(?!-)/, '+')} ${unit()} seit ${fmtDate(body[0].date, { day: 'numeric', month: 'short' })}` : 'Erster Eintrag'}</small></div>` : ''}
+        ${body.length ? lineChart(body.map((b) => ({ x: b.date, y: b.weight })), { fmtY: (v) => fmt(v, 1), fmtX: (x) => fmtDate(x, { day: 'numeric', month: 'short' }) }) : `<div class="chart-empty">Trag dein Gewicht regelmäßig ein, um deinen Verlauf zu sehen.</div>`}
+        ${body.length ? `<button class="link sm" data-act="bw-list">Einträge verwalten</button>` : ''}
+      </section>
+
+      <h2 class="sec">Deine Top-Übungen <button class="link" data-go="/exercises">Alle</button></h2>
+      ${top.length ? `<div class="list">${top.map((ex) => {
+        const r = records(ex.id);
+        const val = ex.type === 'w' ? (r.maxE ? `${fmt(r.maxE, 1)} ${unit()}` : (r.maxR ? `${fmt(r.maxR)} Wdh.` : '–')) : ex.type === 'b' ? `${fmt(r.maxR)} Wdh.` : ex.type === 't' ? `${fmt(r.maxT)} s` : `${fmt(r.maxD)} km`;
+        return `<button class="row" data-go="/exercise/${esc(ex.id)}"><span class="row-txt"><b>${esc(ex.name)}</b><small>${usage[ex.id]}× trainiert · ${ex.type === 'w' ? 'bestes 1RM' : 'Rekord'}</small></span><b class="accent">${val}</b>${icon('chev', 'faint')}</button>`;
+      }).join('')}</div>` : `<div class="empty small"><p>Nach deinen ersten Trainings siehst du hier deine Rekorde.</p></div>`}`;
+  },
+  actions: {
+    period: (el) => { period = +el.dataset.v; refresh(); },
+    amode: (el) => { amode = el.dataset.v; refresh(); },
+    'add-bw': async () => {
+      const last = [...state.body].sort((a, b) => b.date - a.date)[0];
+      const v = await promptDialog(`Körpergewicht (${unit()})`, { value: last ? String(last.weight).replace('.', ',') : '', inputmode: 'decimal', placeholder: 'z. B. 78,5' });
+      const n = num(v);
+      if (!n) return;
+      state.body.push({ id: uid(), date: Date.now(), weight: n });
+      save(true); refresh(); toast('Gewicht eingetragen');
+    },
+    'bw-list': async () => {
+      const items = [...state.body].sort((a, b) => b.date - a.date).slice(0, 30);
+      const v = await actionSheet('Eintrag löschen', items.map((b) => ({ label: `${fmtDate(b.date, { day: 'numeric', month: 'short', year: 'numeric' })} – ${fmt(b.weight, 1)} ${unit()}`, value: b.id, icon: 'trash' })));
+      if (!v) return;
+      state.body = state.body.filter((b) => b.id !== v); save(true); refresh();
+    },
+  },
+};
+
+/* ====================================================================== */
+/* ÜBUNGEN                                                                 */
+/* ====================================================================== */
+let exQ = '', exM = '';
+const exercisesView = {
+  render() {
+    return `${head('Übungen', { back: '/training', right: `<button class="icon-btn" data-act="new-ex" aria-label="Neue Übung">${icon('plus')}</button>` })}
+      <label class="search">${icon('search')}<input id="ex-q" type="search" value="${esc(exQ)}" placeholder="Suchen …" autocomplete="off"></label>
+      <div class="chips" id="ex-chips">${muscleChips(exM)}</div>
+      <div class="list ex-list" id="ex-list"></div>`;
+  },
+  mount() { exercisesView.fill();
+  },
+  fill() {
+    const counts = usageCount();
+    const items = filterExercises(exQ, exM);
+    lazyFill(document.getElementById('ex-list'), items, (e) => exerciseRow(e, { act: 'open', count: counts[e.id] }), { head: `<div class="pk-sec">${items.length} Übungen</div>`, empty: '<div class="empty small"><p>Keine Übung gefunden.</p></div>' });
+  },
+  actions: {
+    open: (el) => go('/exercise/' + el.dataset.id),
+    muscle: (el) => { exM = el.dataset.m; document.getElementById('ex-chips').innerHTML = muscleChips(exM); exercisesView.fill(); },
+    'new-ex': async () => { const ex = await createExercise(exQ); if (ex) refresh(); },
+  },
+  onInput(e) {
+    if (e.target.id === 'ex-q') { exQ = e.target.value; exercisesView.fill(); }
+  },
+};
+
+let mover = null;
+const exerciseView = {
+  mount(root, id) {
+    const box = root.querySelector('#move-box');
+    if (box) mover = mountMove(box, getExercise(id));
+    const lv = exerciseLevels(getExercise(id));
+    bindMap(root, (k) => (lv[k] >= 0.9 ? '· Hauptmuskel' : lv[k] ? '· mitbeteiligt' : '· kaum beteiligt'));
+  },
+  unmount() { mover?.stop(); mover = null; },
+  render(id) {
+    const ex = getExercise(id);
+    const hist = exerciseHistory(id);
+    const r = records(id);
+    const u = unit();
+    let tiles = '', points = [], chartTitle = '';
+    if (ex.type === 'w') {
+      tiles = `<div class="stat"><span>1RM (geschätzt)</span><b>${r.maxE ? fmt(r.maxE, 1) + ' ' + u : '–'}</b></div>
+        <div class="stat"><span>Max. Gewicht</span><b>${r.maxW ? fmt(r.maxW) + ' ' + u : '–'}</b></div>
+        <div class="stat"><span>Bester Satz</span><b>${r.maxVol ? fmt(r.maxVol, 0) + ' ' + u : '–'}</b></div>`;
+      points = hist.map((h) => ({ x: h.w.start, y: bestOf(h.sets, ex).maxE })).filter((p) => p.y).reverse();
+      chartTitle = 'Geschätztes 1RM';
+    } else if (ex.type === 'b') {
+      tiles = `<div class="stat"><span>Meiste Wdh.</span><b>${r.maxR || '–'}</b></div><div class="stat"><span>Zusatzgewicht</span><b>${r.maxW ? fmt(r.maxW) + ' ' + u : '–'}</b></div><div class="stat"><span>Einheiten</span><b>${hist.length}</b></div>`;
+      points = hist.map((h) => ({ x: h.w.start, y: bestOf(h.sets, ex).maxR })).filter((p) => p.y).reverse();
+      chartTitle = 'Meiste Wiederholungen';
+    } else if (ex.type === 't') {
+      tiles = `<div class="stat"><span>Längste Zeit</span><b>${r.maxT ? fmtClock(r.maxT) : '–'}</b></div><div class="stat"><span>Einheiten</span><b>${hist.length}</b></div>`;
+      points = hist.map((h) => ({ x: h.w.start, y: bestOf(h.sets, ex).maxT })).filter((p) => p.y).reverse();
+      chartTitle = 'Längste Zeit (s)';
+    } else {
+      tiles = `<div class="stat"><span>Weiteste Distanz</span><b>${r.maxD ? fmt(r.maxD) + ' km' : '–'}</b></div><div class="stat"><span>Längste Dauer</span><b>${r.maxT ? fmt(r.maxT) + ' min' : '–'}</b></div>`;
+      points = hist.map((h) => ({ x: h.w.start, y: bestOf(h.sets, ex).maxD })).filter((p) => p.y).reverse();
+      chartTitle = 'Distanz (km)';
+    }
+    return `${head('', { back: '/exercises', right: ex.custom ? `<button class="icon-btn" data-act="ex-menu" aria-label="Optionen">${icon('more')}</button>` : '' })}
+      <div class="eyebrow">${esc(MUSCLES[ex.muscle] || '')}${ex.secondary.length ? ' · ' + ex.secondary.map((s) => MUSCLES[s]).join(', ') : ''}</div>
+      <h1 class="title">${esc(ex.name)}</h1>
+      <p class="muted">${esc(ex.equipment)}${ex.custom ? ' · Eigene Übung' : ''}</p>
+      ${(() => { const h = howTo(ex); return `<section class="card ex-visual">
+        <div class="exv-move"><div class="move-box" id="move-box"></div>
+          <button class="btn btn-soft sm" data-act="anim" id="anim-btn">${icon('play')} Bewegung abspielen</button></div>
+        <div class="exv-map"><div class="bm-wrap">${bodyMap(exerciseLevels(ex))}<div class="bm-tip"></div></div><div class="exv-legend"><span><i class="lg-p"></i>Hauptmuskel</span><span><i class="lg-s"></i>Mitbeteiligt</span></div></div>
+        <h3 class="exv-h">Ausführung</h3>
+        <ol class="howto">${h.steps.map((t) => `<li>${esc(t)}</li>`).join('')}</ol>
+        ${h.tempo ? `<p class="howto-tip">${icon('timer')} ${esc(h.tempo)}</p>` : ''}
+        ${h.tip ? `<p class="howto-tip">${icon('info')} ${esc(h.tip)}</p>` : ''}
+      </section>`; })()}
+      <div class="stats">${tiles}</div>
+      <section class="card chart-card"><div class="cc-head"><b>${chartTitle}</b><small>Bester Satz pro Training</small></div>
+        ${lineChart(points, { fmtY: (v) => fmt(v, 1), fmtX: (x) => fmtDate(x, { day: 'numeric', month: 'short' }) })}</section>
+      ${ex.type === 'w' && r.maxE ? `<section class="card"><div class="cc-head"><b>Wiederholungs-Rechner</b><small>Basierend auf deinem 1RM von ${fmt(r.maxE, 1)} ${u}</small></div>
+        <div class="rm-grid">${[1, 3, 5, 8, 10, 12].map((n) => `<div><small>${n} Wdh.</small><b>${fmt(Math.round((r.maxE / (n === 1 ? 1 : 1 + n / 30)) * 2) / 2, 1)}</b></div>`).join('')}</div></section>` : ''}
+      <h2 class="sec">Verlauf <span class="count">${hist.length}</span></h2>
+      ${hist.length ? hist.slice(0, 30).map((h) => `<button class="card exs" data-go="/workout/${h.w.id}">
+          <div class="exs-title">${relDay(h.w.start)} <small>${esc(h.w.name)}</small></div>
+          <ul>${h.sets.map((s) => `<li class="t-${s.type}"><span class="sl">${s.type === 'N' ? '•' : s.type}${s.side || ''}</span>${esc(bestSetText(s, ex))}</li>`).join('')}</ul></button>`).join('')
+        : `<div class="empty small"><p>Du hast diese Übung noch nicht gemacht.</p></div>`}`;
+  },
+  actions: {
+    anim: (el) => {
+      if (!mover) return;
+      const on = el.classList.toggle('on');
+      if (on) { mover.play(); el.innerHTML = `${icon('pause')} Stopp`; } else { mover.stop(); el.innerHTML = `${icon('play')} Animation`; }
+    },
+    'ex-menu': async () => {
+      const id = location.hash.split('/')[2];
+      const ex = getExercise(id);
+      const v = await actionSheet(ex.name, [{ label: 'Bearbeiten', value: 'edit', icon: 'edit' }, { label: 'Löschen', value: 'del', icon: 'trash', danger: true }]);
+      if (v === 'edit') { await createExercise('', ex); refresh(); }
+      if (v === 'del') {
+        const used = state.workouts.some((w) => w.exercises.some((e) => e.exId === id)) || state.routines.some((r) => r.exercises.some((e) => e.exId === id));
+        if (used) return toast('Wird in Trainings oder Plänen verwendet – kann nicht gelöscht werden');
+        if (await confirmDialog('Übung löschen?', '', 'Löschen', true)) {
+          state.customExercises = state.customExercises.filter((e) => e.id !== id); save(true); go('/exercises');
+        }
+      }
+    },
+  },
+};
+
+/* ====================================================================== */
+/* PROFIL                                                                  */
+/* ====================================================================== */
+function accountSection() {
+  if (!cloudReady()) {
+    return `<h2 class="sec">Konto</h2><div class="list"><button class="row" data-act="acc-info"><span class="row-ic">${icon('user')}</span><span class="row-txt"><b>Konto & Sync</b><small>Server noch nicht eingerichtet – Down läuft lokal</small></span>${icon('chev', 'faint')}</button></div>`;
+  }
+  if (!isLoggedIn()) {
+    return `<h2 class="sec">Konto</h2><button class="card empty-cta" data-act="login">${icon('user')}<div><b>Anmelden oder Konto erstellen</b><small>Mit E-Mail & Passwort: Daten auf allen Geräten, Freunde & Foto-Posts.</small></div>${icon('chev')}</button>`;
+  }
+  const u = currentUser();
+  return `<h2 class="sec">Konto</h2><div class="list">
+    <div class="row"><span class="row-ic">${icon('user')}</span><span class="row-txt"><b>${esc(u.email)}</b><small class="sync-${syncStatus.mode}" id="sync-txt">${esc(statusText())}</small></span></div>
+    <button class="row" data-act="sync"><span class="row-ic">${icon('repeat')}</span><span class="row-txt"><b>Jetzt synchronisieren</b></span>${icon('chev', 'faint')}</button>
+    <button class="row" data-act="logout"><span class="row-ic">${icon('back')}</span><span class="row-txt"><b>Abmelden</b><small>Deine Daten bleiben auf diesem Gerät</small></span></button>
+  </div>`;
+}
+
+export function authSheet({ mode = 'login' } = {}) {
+  const draw = () => `<div class="sh-top"><b>${mode === 'login' ? 'Anmelden' : 'Konto erstellen'}</b><button class="icon-btn" data-close>${icon('close')}</button></div>
+    <div class="seg"><button data-act="m-login" class="${mode === 'login' ? 'on' : ''}">Anmelden</button><button data-act="m-signup" class="${mode === 'signup' ? 'on' : ''}">Registrieren</button></div>
+    <form id="auth-f" class="dlg">
+      <label class="field"><span>E-Mail</span><input class="input" type="email" id="au-mail" autocomplete="email" inputmode="email" required></label>
+      <label class="field"><span>Passwort</span><input class="input" type="password" id="au-pw" autocomplete="${mode === 'login' ? 'current-password' : 'new-password'}" minlength="6" required></label>
+      <p class="auth-err" id="au-err" hidden></p>
+      <button class="btn btn-primary wide lg" type="submit">${mode === 'login' ? 'Anmelden' : 'Konto erstellen'}</button>
+      ${mode === 'login' ? '<button class="link sm" type="button" data-act="forgot">Passwort vergessen?</button>' : '<p class="fine">Deine bisherigen Trainings auf diesem Gerät werden automatisch ins Konto übernommen.</p>'}
+    </form>`;
+  const s = openSheet('<div class="auth-box"></div>', {
+    onAction: async (a) => {
+      if (a === 'm-login' || a === 'm-signup') { mode = a.slice(2); paint(); }
+      if (a === 'forgot') {
+        const mail = s.el.querySelector('#au-mail').value.trim();
+        if (!mail) return err('Gib zuerst deine E-Mail ein.');
+        try { await resetPassword(mail); toast('Link zum Zurücksetzen ist unterwegs'); } catch (e) { err(e.message); }
+      }
+    },
+  });
+  const box = s.el.querySelector('.auth-box');
+  const err = (m) => { const el = s.el.querySelector('#au-err'); el.textContent = m; el.hidden = !m; };
+  const paint = () => {
+    box.innerHTML = draw();
+    box.querySelector('#auth-f').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const btn = box.querySelector('button[type=submit]');
+      const mail = box.querySelector('#au-mail').value.trim(), pw = box.querySelector('#au-pw').value;
+      if (!navigator.onLine) return err('Zum Anmelden brauchst du einmal Internet. Danach klappt alles auch offline.');
+      btn.disabled = true; err('');
+      try {
+        if (mode === 'signup') {
+          const r = await signUp(mail, pw);
+          if (!r.confirmed) { err(''); s.close(); confirmDialog('Fast geschafft', `Wir haben dir eine E-Mail an ${mail} geschickt. Bestätige den Link und melde dich dann an.`, 'Alles klar'); return; }
+          toast('Konto erstellt – deine Daten werden hochgeladen');
+        } else {
+          await signIn(mail, pw);
+          toast('Angemeldet – Daten werden abgeglichen');
+        }
+        s.close(); refresh();
+      } catch (ex) { err(ex.message); } finally { btn.disabled = false; }
+    });
+  };
+  paint();
+}
+
+const profile = {
+  mount() {
+    this._h = () => { const el = document.getElementById('sync-txt'); if (el) { el.textContent = statusText(); el.className = 'sync-' + syncStatus.mode; } };
+    window.addEventListener('down:sync', this._h);
+  },
+  unmount() { window.removeEventListener('down:sync', this._h); },
+  render() {
+    const s = state.settings;
+    const total = state.workouts.length;
+    const vol = state.workouts.reduce((a, w) => a + workoutStats(w).vol, 0);
+    const prs = state.workouts.reduce((a, w) => a + (w.prs?.length || 0), 0);
+    const first = sortedWorkouts().at(-1);
+    const sw = (on, act) => `<button class="switch ${on ? 'on' : ''}" data-act="${act}" role="switch" aria-checked="${on}"></button>`;
+    const row = (ic, label, value, act) => `<button class="row" data-act="${act}"><span class="row-ic">${icon(ic)}</span><span class="row-txt"><b>${label}</b></span><span class="row-val">${value}</span>${icon('chev', 'faint')}</button>`;
+    const theme = { sky: 'Nach Tageszeit', dark: 'Dunkel', light: 'Hell', auto: 'System' }[s.theme] || 'Dunkel';
+    const acc = accentHex();
+    return `${head('Profil', { back: '/home' })}<div class="prof">
+        <button class="avatar xl" data-act="name">${s.name ? esc(s.name[0].toUpperCase()) : icon('user')}</button>
+        <h1 class="title center">${esc(s.name || 'Dein Profil')}</h1>
+        <p class="muted center">${first ? `Dabei seit ${fmtDate(first.start, { month: 'long', year: 'numeric' })}` : 'Bereit für dein erstes Training'}</p>
+      </div>
+      <div class="stats">
+        <div class="stat"><span>Trainings</span><b>${total}</b></div>
+        <div class="stat"><span>Volumen</span><b>${fmtVol(vol)}</b></div>
+        <div class="stat"><span>Rekorde</span><b>${prs}</b></div>
+      </div>
+
+      ${accountSection()}
+
+      <h2 class="sec">Training</h2>
+      <div class="list">
+        ${row('target', 'Wochenziel', `${s.weeklyGoal}×`, 'goal')}
+        ${row('scale', 'Einheit', s.unit, 'unit')}
+        ${row('timer', 'Pause', fmtClock(s.rest), 'rest')}
+        <div class="row"><span class="row-ic">${icon('sound')}</span><span class="row-txt"><b>Ton nach der Pause</b></span>${sw(s.sound, 'tg-sound')}</div>
+        <div class="row"><span class="row-ic">${icon('eye')}</span><span class="row-txt"><b>Bildschirm anlassen</b></span>${sw(s.keepAwake, 'tg-awake')}</div>
+      </div>
+
+      <h2 class="sec">Aussehen</h2>
+      <div class="list">
+        ${row('sun', 'Licht', theme, 'theme')}
+        <button class="row" data-act="accent"><span class="row-ic">${icon('drop')}</span><span class="row-txt"><b>Akzentfarbe</b></span><span class="row-val"><i class="swatch-dot" style="background:${acc}"></i></span>${icon('chev', 'faint')}</button>
+      </div>
+
+      <h2 class="sec">Daten</h2>
+      <div class="list">
+        <button class="row" data-act="export"><span class="row-ic">${icon('download')}</span><span class="row-txt"><b>Sicherung exportieren</b><small>${s.lastBackup ? 'Zuletzt ' + relDay(s.lastBackup).toLowerCase() : 'Noch nie gesichert'}</small></span>${icon('chev', 'faint')}</button>
+        <button class="row" data-act="import"><span class="row-ic">${icon('upload')}</span><span class="row-txt"><b>Sicherung importieren</b></span>${icon('chev', 'faint')}</button>
+        ${isStandalone() ? '' : `<button class="row" data-act="install"><span class="row-ic">${icon('phone')}</span><span class="row-txt"><b>Als App installieren</b>${isIOS() ? '<small>Safari löscht Daten nach langer Pause – installieren schützt sie</small>' : ''}</span>${icon('chev', 'faint')}</button>`}
+        <button class="row danger" data-act="reset"><span class="row-ic">${icon('trash')}</span><span class="row-txt"><b>Alle Daten löschen</b></span></button>
+      </div>
+      <input type="file" id="imp-file" accept="application/json,.json" hidden>
+      <p class="fine center brand-foot">${logoMark(22)} Down 4.1</p>`;
+  },
+  actions: {
+    name: async () => { const v = await promptDialog('Wie heißt du?', { value: state.settings.name, placeholder: 'Vorname' }); if (v != null) { state.settings.name = v.trim(); save(); refresh(); } },
+    goal: async () => { const v = await actionSheet('Wochenziel', [1, 2, 3, 4, 5, 6, 7].map((n) => ({ label: `${n}× pro Woche`, value: n, on: n === state.settings.weeklyGoal }))); if (v) { state.settings.weeklyGoal = v; save(); refresh(); } },
+    unit: async () => { const v = await actionSheet('Einheit', [{ label: 'Kilogramm (kg)', value: 'kg', on: state.settings.unit === 'kg' }, { label: 'Pfund (lbs)', value: 'lbs', on: state.settings.unit === 'lbs' }]); if (v) { state.settings.unit = v; save(); refresh(); } },
+    rest: async () => { const v = await actionSheet('Standard-Pause', REST_OPTIONS.filter(Boolean).map((n) => ({ label: fmtClock(n) + ' min', value: n, on: n === state.settings.rest }))); if (v) { state.settings.rest = v; save(); refresh(); } },
+    theme: async () => {
+      const v = await actionSheet('Licht', [{ label: 'Nach Tageszeit (tags hell, abends dunkel)', value: 'sky' }, { label: 'Immer dunkel', value: 'dark' }, { label: 'Immer hell', value: 'light' }, { label: 'Wie System', value: 'auto' }].map((o) => ({ ...o, on: o.value === state.settings.theme })));
+      if (v) { state.settings.theme = v; save(); window.dispatchEvent(new Event('down:theme')); refresh(); }
+    },
+    accent: () => accentSheet(),
+    login: () => authSheet(),
+    sync: () => { if (!navigator.onLine) return toast('Offline – Sync startet automatisch, sobald du online bist'); syncNow(); },
+    logout: async () => {
+      if (!(await confirmDialog('Abmelden?', 'Deine Daten bleiben auf diesem Gerät. Noch nicht hochgeladene Änderungen werden beim nächsten Anmelden abgeglichen.', 'Abmelden'))) return;
+      await signOut(); clearCloudCache(); refresh();
+    },
+    'acc-info': () => openSheet(`<div class="dlg"><h3>Konto & Sync</h3><p>Für Konten braucht Down einen Server. Der Betreiber dieser Seite trägt dazu einmalig die Supabase-Zugangsdaten in <b>js/config.js</b> ein (Anleitung in der README). Bis dahin speichert Down alles sicher auf diesem Gerät.</p><button class="btn btn-soft wide" data-close>Alles klar</button></div>`),
+    'tg-sound': () => { state.settings.sound = !state.settings.sound; save(); refresh(); },
+    'tg-awake': () => { state.settings.keepAwake = !state.settings.keepAwake; save(); refresh(); },
+    install: () => showInstallGuide(),
+    export: () => exportBackup(),
+    import: () => document.getElementById('imp-file').click(),
+    reset: async () => {
+      if (!(await confirmDialog('Wirklich alles löschen?', `Alle Trainings, Pläne und Einstellungen werden unwiderruflich gelöscht${isLoggedIn() ? ' – auch in deinem Konto auf allen Geräten' : ''}. Exportiere vorher eine Sicherung!`, 'Alles löschen', true))) return;
+      resetAll(); location.hash = ''; location.reload();
+    },
+  },
+  async onChange(e) {
+    if (e.target.id !== 'imp-file' || !e.target.files[0]) return;
+    try {
+      const text = await e.target.files[0].text();
+      if (!(await confirmDialog('Sicherung importieren?', 'Deine aktuellen Daten werden durch die Sicherung ersetzt.', 'Importieren', true))) return;
+      importData(text);
+      toast(`${state.workouts.length} Trainings importiert`);
+      window.dispatchEvent(new Event('down:theme'));
+      refresh();
+    } catch (err) {
+      toast(err.message || 'Import fehlgeschlagen');
+    } finally { e.target.value = ''; }
+  },
+};
+
+function accentSheet() {
+  const draw = () => {
+    const cur = state.settings.accent || 'brass';
+    return `<div class="sh-top"><b>Akzentfarbe</b><button class="icon-btn" data-close>${icon('close')}</button></div>
+      <div class="swatches">${ACCENTS.map((a) => `<button class="swatch ${cur === a.id ? 'on' : ''}" data-act="pick" data-v="${a.id}" style="--c:${a.hex}" aria-label="${a.name}"><i></i><small>${a.name}</small></button>`).join('')}
+        <label class="swatch custom ${cur.startsWith('#') ? 'on' : ''}" style="--c:${cur.startsWith('#') ? cur : '#ffffff'}"><i><input type="color" id="acc-custom" value="${accentHex()}"></i><small>Eigene</small></label></div>
+      <div class="acc-preview"><button class="btn btn-primary">${icon('play')} So sieht's aus</button><span class="badge fire">${icon('flame')} Serie</span><b class="accent">82,5 kg</b></div>`;
+  };
+  const set = (v) => { state.settings.accent = v; save(); applyAccent(); s.el.querySelector('.acc-box').innerHTML = draw(); };
+  const s = openSheet('<div class="acc-box"></div>', {
+    onAction: (act, el) => { if (act === 'pick') set(el.dataset.v); },
+    onClose: () => refresh(),
+  });
+  s.el.querySelector('.acc-box').innerHTML = draw();
+  s.el.addEventListener('input', (e) => { if (e.target.id === 'acc-custom') { state.settings.accent = e.target.value; save(); applyAccent(); } });
+  s.el.addEventListener('change', (e) => { if (e.target.id === 'acc-custom') set(e.target.value); });
+}
+
+/* ---------- Globale Aktionen ---------- */
+export const globalActions = {
+  back: (el) => back(el.dataset.fallback),
+  'rest-minus': () => adjustRest(-15),
+  'rest-plus': () => adjustRest(15),
+  'rest-skip': () => stopRest(),
+};
+
+export const views = {
+  home, training, routine: routineView, active, summary, history: historyView,
+  workout: workoutView, workoutEdit, stats: statsView, exercises: exercisesView, exercise: exerciseView, profile, goals: goalsView, friends: friendsView,
+};

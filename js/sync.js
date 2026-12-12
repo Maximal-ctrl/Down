@@ -1,0 +1,204 @@
+// Offline-first Sync: Down arbeitet immer lokal. Mit Konto werden Änderungen beim nächsten
+// Online-Moment per Drei-Wege-Abgleich zusammengeführt (nichts geht verloren, Löschungen bleiben gelöscht).
+import { state, save } from './store.js';
+import { cloudReady, isLoggedIn, currentUser, rest, rpc, uploadPhoto, downloadPhoto, CloudError } from './cloud.js';
+import { getPhoto, putPhoto } from './photos.js';
+import { mySnapshot } from './friends.js';
+
+const LISTS = ['workouts', 'routines', 'goals', 'body', 'customExercises', 'posts', 'friends'];
+const MAPS = ['settings', 'exPrefs'];
+const LOCAL_ONLY = new Set(['onboarded']);
+const SYNC_KEY = 'down:sync', CACHE_KEY = 'down:cloud';
+
+const hash = (o) => { const s = JSON.stringify(o) ?? ''; let h = 5381; for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0; return h.toString(36); };
+const readJSON = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) || d; } catch { return d; } };
+
+export const status = { mode: 'local', at: 0, msg: '' };
+let meta = readJSON(SYNC_KEY, {});
+export let cloud = readJSON(CACHE_KEY, { me: null, friends: [], feed: [] });
+
+function setStatus(mode, msg = '') {
+  Object.assign(status, { mode, msg }, mode === 'ok' ? { at: Date.now() } : {});
+  window.dispatchEvent(new Event('down:sync'));
+}
+
+/* ---------- Drei-Wege-Abgleich ---------- */
+function mergeList(L = [], R = [], base = {}) {
+  const lm = new Map(L.map((x) => [x.id, x])), rm = new Map(R.map((x) => [x.id, x]));
+  const out = [];
+  const ids = [...lm.keys(), ...[...rm.keys()].filter((k) => !lm.has(k))];
+  for (const id of ids) {
+    const l = lm.get(id), r = rm.get(id), b = base[id];
+    if (l && r) {
+      const hl = hash(l), hr = hash(r);
+      out.push(hl === b ? r : hr === b ? l : l); // beide geändert → dieses Gerät gewinnt
+    } else if (l) {
+      if (b === undefined || hash(l) !== b) out.push(l); // neu hier oder hier bearbeitet
+    } else if (r) {
+      if (b === undefined || hash(r) !== b) out.push(r); // neu von anderem Gerät
+    }
+  }
+  return out;
+}
+function mergeMap(L = {}, R = {}, base = {}) {
+  const out = {};
+  for (const k of new Set([...Object.keys(L), ...Object.keys(R)])) {
+    if (!(k in R)) { if (base[k] === undefined || hash(L[k]) !== base[k]) out[k] = L[k]; continue; }
+    if (!(k in L)) { if (base[k] === undefined || hash(R[k]) !== base[k]) out[k] = R[k]; continue; }
+    // Erster Abgleich auf diesem Gerät: die Einstellungen aus dem Konto gelten
+    out[k] = base[k] === undefined || hash(L[k]) === base[k] ? R[k] : L[k];
+  }
+  return out;
+}
+function baseOf(d) {
+  const b = {};
+  for (const k of LISTS) b[k] = Object.fromEntries((d[k] || []).map((x) => [x.id, hash(x)]));
+  for (const k of MAPS) b[k] = Object.fromEntries(Object.entries(d[k] || {}).map(([kk, v]) => [kk, hash(v)]));
+  return b;
+}
+function pick(src) {
+  const d = {};
+  for (const k of LISTS) d[k] = src[k] || [];
+  d.exPrefs = src.exPrefs || {};
+  d.settings = Object.fromEntries(Object.entries(src.settings || {}).filter(([k]) => !LOCAL_ONLY.has(k)));
+  return d;
+}
+export function merge(local, remote, base) {
+  const m = {};
+  for (const k of LISTS) m[k] = mergeList(local[k], remote[k], base[k]);
+  for (const k of MAPS) m[k] = mergeMap(local[k], remote[k], base[k]);
+  return m;
+}
+
+/* ---------- Ablauf ---------- */
+let running = null, again = false, applying = false;
+export function syncNow() {
+  if (running) { again = true; return running; }
+  running = run().finally(() => { running = null; if (again) { again = false; syncNow(); } });
+  return running;
+}
+
+async function run() {
+  if (!cloudReady()) return setStatus('local');
+  if (!isLoggedIn()) return setStatus('local');
+  if (!navigator.onLine) return setStatus('offline', 'Offline – wird hochgeladen, sobald du wieder online bist.');
+  const me = currentUser();
+  if (meta.user !== me.id) meta = { user: me.id, base: null, rev: 0, posts: [] };
+  setStatus('syncing');
+  try {
+    await syncData(me);
+    await syncProfileAndPosts(me);
+    await pullFriends(me);
+    localStorage.setItem(SYNC_KEY, JSON.stringify(meta));
+    setStatus('ok');
+  } catch (e) {
+    console.warn('Sync', e);
+    if (e instanceof CloudError && e.offline) setStatus('offline', 'Offline – wird hochgeladen, sobald du wieder online bist.');
+    else setStatus('error', e.message || 'Sync fehlgeschlagen');
+  }
+}
+
+async function syncData(me) {
+  for (let attempt = 0; attempt < 4; attempt++) {
+    const rows = await rest('user_data', `select=data,rev&user_id=eq.${me.id}`);
+    const row = rows?.[0];
+    const local = pick(state);
+    const remote = row ? pick(row.data || {}) : null;
+    const merged = remote ? merge(local, remote, meta.base || {}) : local;
+    // lokal übernehmen
+    applying = true;
+    for (const k of LISTS) state[k] = merged[k];
+    state.exPrefs = merged.exPrefs;
+    Object.assign(state.settings, merged.settings);
+    save(true);
+    applying = false;
+    window.dispatchEvent(new Event('down:remote'));
+    const changed = !remote || hash(merged) !== hash(remote);
+    if (!changed) { meta.base = baseOf(merged); meta.rev = row.rev; return; }
+    const body = { data: merged, rev: (row?.rev || 0) + 1, updated_at: new Date().toISOString() };
+    let res;
+    if (!row) res = await rest('user_data', '', { method: 'POST', body: { user_id: me.id, ...body }, headers: { Prefer: 'return=representation' } }).catch((e) => (e.status === 409 ? [] : Promise.reject(e)));
+    else res = await rest('user_data', `user_id=eq.${me.id}&rev=eq.${row.rev}`, { method: 'PATCH', body, headers: { Prefer: 'return=representation' } });
+    if (res && res.length) { meta.base = baseOf(merged); meta.rev = body.rev; return; }
+    // jemand anderes war schneller → neu abgleichen
+  }
+  throw new CloudError('Sync-Konflikt – versuche es gleich nochmal.');
+}
+
+const postRow = (p, uid) => ({ id: p.id, user_id: uid, workout_id: p.workoutId || null, text: p.text || '', photo: p.photo ? `${uid}/${p.id}.jpg` : null, stats: p.stats || null, created_at: new Date(p.ts).toISOString() });
+
+async function syncProfileAndPosts(me) {
+  // Profil + Stand für Freunde
+  const prof = await rest('profiles', 'on_conflict=id', {
+    method: 'POST', headers: { Prefer: 'resolution=merge-duplicates,return=representation' },
+    body: { id: me.id, name: state.settings.name || me.email.split('@')[0], snapshot: mySnapshot(), updated_at: new Date().toISOString() },
+  });
+  cloud.me = { code: prof?.[0]?.code || cloud.me?.code || '', name: prof?.[0]?.name || state.settings.name };
+  // Fotos hochladen (erst das Bild, dann der Beitrag – Freunde sehen nie ein kaputtes Bild)
+  for (const p of state.posts) {
+    if (!p.photo || p.up) continue;
+    const blob = await getPhoto('p:' + p.id).catch(() => null);
+    if (!blob) continue;
+    await uploadPhoto(`${me.id}/${p.id}.jpg`, blob);
+    p.up = true;
+  }
+  save(true);
+  const posts = state.posts.filter((p) => !p.photo || p.up);
+  if (posts.length) await rest('posts', 'on_conflict=id', { method: 'POST', headers: { Prefer: 'resolution=merge-duplicates,return=minimal' }, body: posts.map((p) => postRow(p, me.id)) });
+  const gone = (meta.posts || []).filter((id) => !state.posts.some((p) => p.id === id));
+  if (gone.length) await rest('posts', `id=in.(${gone.map(encodeURIComponent).join(',')})&user_id=eq.${me.id}`, { method: 'DELETE' });
+  meta.posts = posts.map((p) => p.id);
+}
+
+async function pullFriends() {
+  const friends = await rpc('get_friends');
+  const feed = await rpc('friend_feed', { since: new Date(Date.now() - 45 * 864e5).toISOString() });
+  cloud = { me: cloud.me, friends: friends || [], feed: feed || [], at: Date.now() };
+  localStorage.setItem(CACHE_KEY, JSON.stringify(cloud));
+  window.dispatchEvent(new Event('down:cloud'));
+}
+
+/** Foto nachladen, das nicht auf diesem Gerät liegt (Freunde oder eigenes von anderem Gerät) – danach offline verfügbar */
+export async function remotePhoto(key) {
+  if (!navigator.onLine || !isLoggedIn()) return null;
+  let path = null;
+  if (key.startsWith('f:')) path = cloud.feed.find((p) => 'f:' + p.id === key)?.photo;
+  else if (key.startsWith('p:')) { const p = state.posts.find((x) => 'p:' + x.id === key); if (p?.photo && p.up) path = `${currentUser().id}/${p.id}.jpg`; }
+  if (!path) return null;
+  const blob = await downloadPhoto(path);
+  await putPhoto(key, blob).catch(() => {});
+  return URL.createObjectURL(blob);
+}
+
+export function clearCloudCache() {
+  cloud = { me: null, friends: [], feed: [] };
+  localStorage.removeItem(CACHE_KEY);
+  setStatus('local');
+}
+
+/* ---------- Auslöser ---------- */
+let t = null;
+export function initSync() {
+  window.addEventListener('down:saved', () => {
+    if (applying || !isLoggedIn()) return;
+    clearTimeout(t); t = setTimeout(syncNow, 4000);
+  });
+  window.addEventListener('online', () => syncNow());
+  window.addEventListener('offline', () => isLoggedIn() && setStatus('offline', 'Offline – wird hochgeladen, sobald du wieder online bist.'));
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && isLoggedIn()) syncNow(); });
+  setInterval(() => isLoggedIn() && navigator.onLine && syncNow(), 5 * 60 * 1000);
+  window.addEventListener('down:auth', () => { if (isLoggedIn()) syncNow(); else setStatus('local'); });
+  if (isLoggedIn()) syncNow(); else setStatus('local');
+}
+
+export function statusText() {
+  if (!cloudReady()) return 'Kein Server eingerichtet';
+  if (!isLoggedIn()) return 'Nicht angemeldet';
+  switch (status.mode) {
+    case 'syncing': return 'Synchronisiert …';
+    case 'offline': return 'Offline – lädt hoch, sobald du online bist';
+    case 'error': return status.msg;
+    case 'ok': { const m = Math.round((Date.now() - status.at) / 60000); return m < 1 ? 'Gerade synchronisiert' : `Synchronisiert vor ${m} Min.`; }
+    default: return 'Bereit';
+  }
+}

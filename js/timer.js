@@ -1,0 +1,112 @@
+import { state, save } from './store.js';
+import { fmtClock, icon, toast } from './util.js';
+
+let iv = null, actx = null, built = false;
+
+export function unlockAudio() {
+  try {
+    if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)();
+    if (actx.state === 'suspended') actx.resume();
+  } catch { /* kein Audio */ }
+}
+
+function beep() {
+  if (!state.settings.sound || !actx) return;
+  [0, 0.22, 0.44].forEach((t, i) => {
+    const o = actx.createOscillator(), g = actx.createGain();
+    o.type = 'sine';
+    o.frequency.value = i === 2 ? 1320 : 880;
+    o.connect(g); g.connect(actx.destination);
+    const st = actx.currentTime + t;
+    g.gain.setValueAtTime(0.0001, st);
+    g.gain.exponentialRampToValueAtTime(0.35, st + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.0001, st + 0.18);
+    o.start(st); o.stop(st + 0.2);
+  });
+}
+
+function el() { return document.getElementById('rest'); }
+
+function build() {
+  el().innerHTML = `<div class="rest-card">
+    <div class="rest-bar"><i></i></div>
+    <button class="rest-btn" data-act="rest-minus">−15</button>
+    <div class="rest-mid"><small>Pause</small><b class="rest-time">0:00</b></div>
+    <button class="rest-btn" data-act="rest-plus">+15</button>
+    <button class="rest-skip" data-act="rest-skip">${icon('x')}</button>
+  </div>`;
+  built = true;
+}
+
+export function startRest(sec) {
+  if (!state.active || !sec) return;
+  state.active.rest = { end: Date.now() + sec * 1000, total: sec };
+  save();
+  run();
+}
+
+export function restoreRest() {
+  if (state.active?.rest && state.active.rest.end > Date.now()) run();
+}
+
+function run() {
+  clearInterval(iv);
+  if (!built) build();
+  el().classList.add('show');
+  document.body.classList.add('has-rest');
+  tick();
+  iv = setInterval(tick, 250);
+}
+
+function tick() {
+  const r = state.active?.rest;
+  if (!r) return stopRest();
+  const left = (r.end - Date.now()) / 1000;
+  if (left <= 0) {
+    stopRest();
+    beep();
+    if (state.settings.vibrate) navigator.vibrate?.([220, 100, 220]);
+    toast('Pause vorbei – nächster Satz! 💪');
+    return;
+  }
+  el().querySelector('.rest-time').textContent = fmtClock(Math.ceil(left));
+  el().querySelector('.rest-bar i').style.transform = `scaleX(${Math.max(0, left / r.total)})`;
+}
+
+export function stopRest() {
+  clearInterval(iv);
+  if (state.active) { state.active.rest = null; save(); }
+  el()?.classList.remove('show');
+  document.body.classList.remove('has-rest');
+}
+
+export function adjustRest(d) {
+  const r = state.active?.rest;
+  if (!r) return;
+  r.end += d * 1000;
+  r.total = Math.max(1, r.total + d);
+  save();
+  tick();
+}
+
+/* ---------- Bildschirm anlassen ---------- */
+let lock = null;
+export async function keepAwake(on) {
+  try {
+    if (on && state.settings.keepAwake && 'wakeLock' in navigator && document.visibilityState === 'visible') {
+      if (!lock) {
+        lock = await navigator.wakeLock.request('screen');
+        lock.addEventListener('release', () => { lock = null; });
+      }
+    } else if (!on && lock) {
+      await lock.release();
+      lock = null;
+    }
+  } catch { /* nicht unterstützt */ }
+}
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible') {
+    if (state.active) keepAwake(true);
+    if (state.active?.rest) tick();
+  }
+});
