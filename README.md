@@ -15,6 +15,10 @@
 - Satz-Typen: Aufwärmsatz, Drop-Satz, Satz bis zum Versagen und einseitige Sätze (L/R)
 - Die Werte vom letzten Mal erscheinen als Vorschlag. Ein Antippen übernimmt sie.
 - Ein Ziel für heute, damit du das letzte Training übertriffst (progressive Überlastung)
+- Supersätze, bei denen die Pause erst nach der letzten Übung startet
+- Scheiben-Rechner für die Langhantel
+- „Rückgängig“ nach dem Löschen von Sätzen oder Übungen
+- Erinnerung an eine Sicherung und ein iPhone-Hinweis (Safari speichert getrennt von der App)
 - Pausen-Timer mit Ton und Vibration, die Pause ist pro Übung einstellbar
 - Der Bildschirm bleibt während des Trainings an
 - Persönliche Rekorde mit Konfetti 🎉

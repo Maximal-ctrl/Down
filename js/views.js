@@ -82,6 +82,30 @@ function weekStrip() {
     <i class="dot ${trained.has(d.toDateString()) ? 'on' : ''} ${d.toDateString() === today ? 'today' : ''}">${trained.has(d.toDateString()) ? icon('check') : d.getDate()}</i></div>`).join('')}</div>`;
 }
 
+/* ---------- Sicherung ---------- */
+export async function exportBackup() {
+  const blob = new Blob([exportData()], { type: 'application/json' });
+  const name = `down-sicherung-${new Date().toISOString().slice(0, 10)}.json`;
+  const file = new File([blob], name, { type: 'application/json' });
+  const done = () => { state.settings.lastBackup = Date.now(); save(true); refresh(); };
+  if (navigator.canShare && navigator.canShare({ files: [file] })) {
+    try { await navigator.share({ files: [file], title: 'Down Sicherung' }); return done(); } catch (e) { if (e.name === 'AbortError') return; }
+  }
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a'); a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 5000);
+  toast('Sicherung gespeichert');
+  done();
+}
+
+function backupDue() {
+  const n = state.workouts.length;
+  if (n < 5) return false;
+  const last = state.settings.lastBackup || 0;
+  const since = state.workouts.filter((w) => w.start > last).length;
+  return Date.now() - last > 30 * 864e5 && since >= 5;
+}
+
 /* ---------- Installation ---------- */
 let deferredPrompt = null;
 window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); deferredPrompt = e; });
@@ -95,7 +119,8 @@ export function showInstallGuide() {
     ${ios ? `<ol class="steps">
       <li><b>1</b><span>Öffne diese Seite in <b>Safari</b>.</span></li>
       <li><b>2</b><span>Tippe unten auf <b>Teilen</b> ${icon('share')}</span></li>
-      <li><b>3</b><span>Wähle <b>„Zum Home-Bildschirm“</b> und tippe auf <b>Hinzufügen</b>.</span></li></ol>`
+      <li><b>3</b><span>Wähle <b>„Zum Home-Bildschirm“</b> und tippe auf <b>Hinzufügen</b>.</span></li></ol>
+      <p class="warn-box">${icon('info')}<span><b>Wichtig:</b> Auf dem iPhone speichern Safari und die Home-Bildschirm-App getrennt. Installiere Down am besten <b>bevor</b> du trainierst – oder übertrage deine Daten mit „Sicherung exportieren/importieren“ im Profil.</span></p>`
     : deferredPrompt ? `<button class="btn btn-primary wide" data-act="do-install">${icon('download')} Jetzt installieren</button>`
     : `<ol class="steps">
       <li><b>1</b><span>Öffne das Browser-Menü <b>⋮</b> (Chrome) oder <b>☰</b>.</span></li>
@@ -187,6 +212,9 @@ const home = {
 
     <div class="quote">„${esc(q)}“</div>
 
+    ${isIOS() && !isStandalone() && state.workouts.length ? `<button class="card warn-cta" data-act="install">${icon('info')}<div><b>Du nutzt Down in Safari</b><small>Safari kann Daten nach längerer Pause löschen. Exportiere eine Sicherung, installiere Down und importiere sie dort.</small></div></button>` : ''}
+    ${backupDue() ? `<button class="card empty-cta" data-act="backup">${icon('download')}<div><b>Zeit für eine Sicherung</b><small>${state.workouts.length} Trainings – sichere sie mit einem Tipp.</small></div>${icon('chev')}</button>` : ''}
+
     ${!isStandalone() ? `<button class="card empty-cta install-cta" data-act="install">${icon('phone')}<div><b>Als App installieren</b><small>Zum Home-Bildschirm hinzufügen – Vollbild & offline.</small></div>${icon('chev')}</button>` : ''}
     `;
   },
@@ -194,6 +222,7 @@ const home = {
     quick: () => startWorkout(),
     'start-rt': (el) => startRoutine(el.dataset.id),
     install: () => showInstallGuide(),
+    backup: () => exportBackup(),
   },
 };
 
@@ -819,7 +848,7 @@ const profile = {
 
       <h2 class="sec">Deine Daten</h2>
       <div class="list">
-        <button class="row" data-act="export"><span class="row-ic">${icon('download')}</span><span class="row-txt"><b>Sicherung exportieren</b><small>Alle Trainings als Datei sichern</small></span>${icon('chev', 'faint')}</button>
+        <button class="row" data-act="export"><span class="row-ic">${icon('download')}</span><span class="row-txt"><b>Sicherung exportieren</b><small>${s.lastBackup ? 'Zuletzt ' + relDay(s.lastBackup).toLowerCase() : 'Noch nie gesichert'}</small></span>${icon('chev', 'faint')}</button>
         <button class="row" data-act="import"><span class="row-ic">${icon('upload')}</span><span class="row-txt"><b>Sicherung importieren</b><small>z. B. auf neuem Handy</small></span>${icon('chev', 'faint')}</button>
         <button class="row danger" data-act="reset"><span class="row-ic">${icon('trash')}</span><span class="row-txt"><b>Alle Daten löschen</b></span></button>
       </div>
@@ -828,7 +857,7 @@ const profile = {
       <h2 class="sec">App</h2>
       <div class="list">
         ${isStandalone() ? '' : `<button class="row" data-act="install"><span class="row-ic">${icon('phone')}</span><span class="row-txt"><b>Zum Home-Bildschirm hinzufügen</b></span>${icon('chev', 'faint')}</button>`}
-        <div class="row"><span class="row-ic">${icon('info')}</span><span class="row-txt"><b>Down</b><small>Version 1.0 · Deine Daten bleiben auf diesem Gerät.</small></span></div>
+        <div class="row"><span class="row-ic">${icon('info')}</span><span class="row-txt"><b>Down</b><small>Version 1.1 · Deine Daten bleiben auf diesem Gerät.</small></span></div>
       </div>
       <p class="fine center brand-foot">${logoMark(22)} Down holt dich hoch.</p>`;
   },
@@ -845,18 +874,7 @@ const profile = {
     'tg-vibrate': () => { state.settings.vibrate = !state.settings.vibrate; save(); refresh(); },
     'tg-awake': () => { state.settings.keepAwake = !state.settings.keepAwake; save(); refresh(); },
     install: () => showInstallGuide(),
-    export: async () => {
-      const blob = new Blob([exportData()], { type: 'application/json' });
-      const name = `down-sicherung-${new Date().toISOString().slice(0, 10)}.json`;
-      const file = new File([blob], name, { type: 'application/json' });
-      if (navigator.canShare && navigator.canShare({ files: [file] })) {
-        try { await navigator.share({ files: [file], title: 'Down Sicherung' }); return; } catch (e) { if (e.name === 'AbortError') return; }
-      }
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a'); a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 5000);
-      toast('Sicherung gespeichert');
-    },
+    export: () => exportBackup(),
     import: () => document.getElementById('imp-file').click(),
     reset: async () => {
       if (!(await confirmDialog('Wirklich alles löschen?', 'Alle Trainings, Pläne und Einstellungen werden unwiderruflich gelöscht. Exportiere vorher eine Sicherung!', 'Alles löschen', true))) return;

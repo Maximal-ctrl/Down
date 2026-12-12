@@ -35,6 +35,7 @@ export function entriesFrom(exercises) {
     exId: e.exId,
     note: e.note || '',
     unilateral: !!e.unilateral,
+    ss: e.ss || null,
     sets: e.sets.map((s) => newSet({
       type: s.type, side: s.side,
       tw: s.weight || s.tw || '', tr: s.reps || s.tr || '', tt: s.time || '', tdist: s.dist || '', tdur: s.dur || '',
@@ -88,7 +89,7 @@ export function routineFromWorkout(w, name) {
   return {
     id: uid(), name: name || w.name, createdAt: Date.now(),
     exercises: w.exercises.map((e) => ({
-      exId: e.exId, note: e.note || '', unilateral: !!e.unilateral,
+      exId: e.exId, note: e.note || '', unilateral: !!e.unilateral, ss: e.ss || null,
       sets: e.sets.map((s) => newSet({ type: s.type, side: s.side, weight: s.weight, reps: s.reps, time: s.time, dist: s.dist, dur: s.dur })),
     })),
   };
@@ -104,4 +105,16 @@ export function setComplete(s, type) {
   if (type === 't') return s.time !== '' && s.time != null;
   if (type === 'c') return (s.dur !== '' && s.dur != null) || (s.dist !== '' && s.dist != null);
   return true;
+}
+
+/* ---------- Scheiben-Rechner ---------- */
+export function plates(total, bar, unit) {
+  const avail = unit === 'lbs' ? [45, 35, 25, 10, 5, 2.5] : [25, 20, 15, 10, 5, 2.5, 1.25];
+  let side = (total - bar) / 2;
+  const out = [];
+  if (side < 0) return { out, rest: side * 2 };
+  for (const p of avail) {
+    while (side >= p - 1e-9) { out.push(p); side -= p; }
+  }
+  return { out, rest: Math.round(side * 2 * 100) / 100 };
 }

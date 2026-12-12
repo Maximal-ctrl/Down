@@ -1,5 +1,5 @@
 // Down – Service Worker: App offline verfügbar machen
-const VERSION = 'down-v1.0.0';
+const VERSION = 'down-v1.1.0';
 const ASSETS = [
   './', 'index.html', 'manifest.webmanifest', 'css/app.css',
   'js/app.js', 'js/store.js', 'js/util.js', 'js/nav.js', 'js/exercises.js', 'js/stats.js', 'js/charts.js',

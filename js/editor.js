@@ -4,7 +4,8 @@ import { lastSets, suggestion } from './stats.js';
 import { esc, icon, fmt, num, fmtClock, actionSheet, promptDialog, confirmDialog, toast, unit } from './util.js';
 import { openPicker } from './picker.js';
 import { startRest, unlockAudio } from './timer.js';
-import { FIELDS, newSet, restOf, makeEntry, setComplete } from './workout.js';
+import { FIELDS, newSet, restOf, makeEntry, setComplete, plates } from './workout.js';
+import { openSheet } from './util.js';
 
 const COLS = { w: ['KG', 'WDH'], b: ['+KG', 'WDH'], t: ['SEK'], c: ['KM', 'MIN'] };
 const TARGET = { weight: 'tw', reps: 'tr', time: 'tt', dist: 'tdist', dur: 'tdur' };
@@ -53,7 +54,13 @@ function placeholder(s, p, f) {
   return t !== '' && t != null ? t : '';
 }
 
-function block(ctx, e, i) {
+function ssLetters(w) {
+  const m = {}; let n = 0;
+  for (const e of w.exercises) if (e.ss && !(e.ss in m)) m[e.ss] = String.fromCharCode(65 + (n++ % 26));
+  return m;
+}
+
+function block(ctx, e, i, letters) {
   const ex = getExercise(e.exId);
   const mode = ctx.mode;
   const routine = mode === 'routine';
@@ -78,7 +85,10 @@ function block(ctx, e, i) {
     </div>`;
   }).join('');
 
-  return `<section class="ex-block" data-e="${i}">
+  const prevSS = i > 0 && ctx.w.exercises[i - 1].ss === e.ss && e.ss;
+  const nextSS = ctx.w.exercises[i + 1]?.ss === e.ss && e.ss;
+  return `<section class="ex-block ${e.ss ? 'ss' : ''} ${prevSS ? 'ss-mid' : ''} ${nextSS ? 'ss-next' : ''}" data-e="${i}">
+    ${e.ss && !prevSS ? `<div class="ss-tag">Superset ${letters[e.ss]}</div>` : ''}
     <div class="ex-head">
       <div class="ex-hl">
         ${mode === 'active' ? `<button class="ex-title" data-go="/exercise/${esc(ex.id)}">${esc(ex.name)}</button>` : `<div class="ex-title">${esc(ex.name)}</div>`}
@@ -98,7 +108,8 @@ function block(ctx, e, i) {
 }
 
 export function editorHTML(ctx) {
-  const blocks = ctx.w.exercises.map((e, i) => block(ctx, e, i)).join('');
+  const letters = ssLetters(ctx.w);
+  const blocks = ctx.w.exercises.map((e, i) => block(ctx, e, i, letters)).join('');
   const empty = ctx.w.exercises.length ? '' : `<div class="empty small">${icon('dumbbell')}<p>Noch keine Übungen. Füge deine erste hinzu.</p></div>`;
   return `${empty}${blocks}<button class="btn btn-soft wide add-ex" data-act="ed-add-ex">${icon('plus')} Übung hinzufügen</button>`;
 }
@@ -118,6 +129,10 @@ export function editorActions(getCtx) {
     return { ctx, i, e, j, s: j >= 0 ? e.sets[j] : null, row, ex: getExercise(e.exId), block: b };
   };
   const commit = (ctx, rerender = true) => { ctx.persist(); if (rerender) ctx.rerender(); else ctx.onChange?.(); };
+  const undoable = (ctx, msg) => {
+    const snap = structuredClone(ctx.w.exercises);
+    return () => toast(msg, { action: 'Rückgängig', onAction: () => { ctx.w.exercises = snap; commit(ctx); } });
+  };
 
   return {
     'ed-add-ex': async () => {
@@ -145,8 +160,10 @@ export function editorActions(getCtx) {
     },
     'ed-del-set': (el) => {
       const { ctx, e, j } = at(el);
+      const undo = undoable(ctx, 'Satz gelöscht');
       e.sets.splice(j, 1);
       commit(ctx);
+      undo();
     },
     'ed-fill': (el) => {
       const { row } = at(el);
@@ -178,8 +195,11 @@ export function editorActions(getCtx) {
         setTimeout(() => row.classList.remove('pop'), 350);
         if (ctx.mode === 'active') {
           if (state.settings.vibrate) navigator.vibrate?.(12);
+          const i = ctx.w.exercises.indexOf(e);
+          const inSuperset = e.ss && ctx.w.exercises[i + 1]?.ss === e.ss;
           const r = restOf(e.exId);
-          if (r) startRest(r);
+          if (r && !inSuperset) startRest(r);
+          else if (inSuperset) toast('Superset – weiter zur nächsten Übung');
         }
       } else {
         s.done = false;
@@ -196,14 +216,23 @@ export function editorActions(getCtx) {
         { label: 'Bis zum Versagen (F)', value: 'F', on: s.type === 'F' },
       ];
       if (e.unilateral) opts.push({ label: 'Seite: Links', value: 'L', on: s.side === 'L' }, { label: 'Seite: Rechts', value: 'R', on: s.side === 'R' });
+      const ex = getExercise(e.exId);
+      if (ex.type === 'w' && ['Langhantel', 'SZ-Stange', 'Smith-Maschine'].includes(ex.equipment)) opts.push({ label: 'Scheiben-Rechner', value: 'plates', icon: 'calc' });
       opts.push({ label: 'Satz duplizieren', value: 'dup', icon: 'copy' }, { label: 'Satz löschen', value: 'del', icon: 'trash', danger: true });
       const v = await actionSheet('Satz', opts);
       if (!v) return;
+      if (v === 'plates') {
+        const row = el.closest('.set-row');
+        const ph = row.querySelector('[data-f="weight"]')?.placeholder;
+        return plateCalc(num(s.weight) || num(ph) || 60, ex.equipment === 'SZ-Stange');
+      }
+      const undo = v === 'del' ? undoable(ctx, 'Satz gelöscht') : null;
       if ('NWDF'.includes(v)) s.type = v;
       else if (v === 'L' || v === 'R') s.side = v;
       else if (v === 'dup') e.sets.splice(j + 1, 0, { ...s, id: uid(), done: false });
       else if (v === 'del') e.sets.splice(j, 1);
       commit(ctx);
+      undo?.();
     },
     'ed-note': async (el) => {
       const { ctx, e } = at(el);
@@ -228,6 +257,8 @@ export function editorActions(getCtx) {
         ctx.mode === 'active' && { label: 'Pausenzeit ändern', value: 'rest', icon: 'timer' },
         { label: e.unilateral ? 'Einseitig (L/R) ausschalten' : 'Einseitig trainieren (L/R)', value: 'uni', icon: 'layers' },
         { label: 'Übung ersetzen', value: 'swap', icon: 'swap' },
+        i < n - 1 && !(e.ss && ctx.w.exercises[i + 1].ss === e.ss) && { label: 'Superset mit nächster Übung', value: 'ss', icon: 'link' },
+        e.ss && { label: 'Aus Superset lösen', value: 'unss', icon: 'link' },
         i > 0 && { label: 'Nach oben verschieben', value: 'upx', icon: 'up' },
         i < n - 1 && { label: 'Nach unten verschieben', value: 'downx', icon: 'arrowDown' },
         { label: 'Übung entfernen', value: 'del', icon: 'trash', danger: true },
@@ -260,9 +291,26 @@ export function editorActions(getCtx) {
         ctx.w.exercises.splice(i - 1, 0, ctx.w.exercises.splice(i, 1)[0]);
       } else if (v === 'downx') {
         ctx.w.exercises.splice(i + 1, 0, ctx.w.exercises.splice(i, 1)[0]);
+      } else if (v === 'ss') {
+        const next = ctx.w.exercises[i + 1];
+        const id = e.ss || next.ss || uid();
+        const old = next.ss;
+        e.ss = id;
+        if (old && old !== id) ctx.w.exercises.forEach((x) => { if (x.ss === old) x.ss = id; });
+        next.ss = id;
+        toast('Superset erstellt – Pause erst nach der letzten Übung');
+      } else if (v === 'unss') {
+        const id = e.ss;
+        e.ss = null;
+        const rest = ctx.w.exercises.filter((x) => x.ss === id);
+        if (rest.length < 2) rest.forEach((x) => { x.ss = null; });
       } else if (v === 'del') {
-        if (e.sets.some((s) => s.done) && !(await confirmDialog('Übung entfernen?', 'Bereits erledigte Sätze gehen verloren.', 'Entfernen', true))) return;
+        const undo = undoable(ctx, `${ex.name} entfernt`);
         ctx.w.exercises.splice(i, 1);
+        const id = e.ss;
+        if (id && ctx.w.exercises.filter((x) => x.ss === id).length < 2) ctx.w.exercises.forEach((x) => { if (x.ss === id) x.ss = null; });
+        commit(ctx);
+        return undo();
       }
       commit(ctx);
     },
@@ -282,4 +330,33 @@ export function editorInput(getCtx, ev) {
   ctx.persist();
   ctx.onChange?.();
   return true;
+}
+
+/* ---------- Scheiben-Rechner ---------- */
+export function plateCalc(weight, ez = false) {
+  const u = unit();
+  const bars = u === 'lbs' ? [45, 35, 25, 15] : ez ? [10, 7.5, 20] : [20, 15, 10];
+  let bar = bars[0], total = weight;
+  const html = `<div class="dlg plates">
+    <h3>Scheiben-Rechner</h3>
+    <label class="field"><span>Gesamtgewicht (${u})</span><input class="input" id="pc-w" inputmode="decimal" value="${String(total).replace('.', ',')}"></label>
+    <div class="field"><span>Stange</span><div class="seg" id="pc-bar">${bars.map((b) => `<button data-act="bar" data-v="${b}" class="${b === bar ? 'on' : ''}">${fmt(b)} ${u}</button>`).join('')}</div></div>
+    <div id="pc-out"></div>
+    <button class="btn btn-soft wide" data-close>Fertig</button></div>`;
+  const s = openSheet(html, {
+    onAction: (a, el) => {
+      if (a === 'bar') { bar = +el.dataset.v; s.el.querySelectorAll('#pc-bar button').forEach((b) => b.classList.toggle('on', b === el)); draw(); }
+    },
+  });
+  const out = s.el.querySelector('#pc-out');
+  const draw = () => {
+    const r = plates(total, bar, u);
+    if (total < bar) { out.innerHTML = `<p class="muted">Das Gewicht ist leichter als die Stange.</p>`; return; }
+    const max = u === 'lbs' ? 45 : 25;
+    out.innerHTML = `<div class="pc-vis"><i class="pc-bar"></i>${r.out.map((p) => `<i class="pc-plate" style="height:${40 + (p / max) * 60}%"><b>${fmt(p)}</b></i>`).join('') || '<span class="muted">Nur die Stange</span>'}</div>
+      <p class="pc-txt">Pro Seite: <b>${r.out.length ? r.out.map((p) => fmt(p)).join(' + ') + ' ' + u : 'keine Scheiben'}</b></p>
+      ${r.rest ? `<p class="muted">Nicht exakt möglich – es fehlen ${fmt(r.rest)} ${u}.</p>` : ''}`;
+  };
+  s.el.querySelector('#pc-w').addEventListener('input', (e) => { total = num(e.target.value) || 0; draw(); });
+  draw();
 }

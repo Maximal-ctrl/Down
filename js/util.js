@@ -110,6 +110,7 @@ export const logoMark = (size = 30) => `<svg class="logo-mark" width="${size}" h
 /* ---------- Toast ---------- */
 export function toast(msg, opts = {}) {
   const host = document.getElementById('toasts');
+  host.querySelectorAll('.toast').forEach((t) => t.remove());
   const el = document.createElement('div');
   el.className = 'toast';
   el.innerHTML = `<span>${esc(msg)}</span>${opts.action ? `<button>${esc(opts.action)}</button>` : ''}`;
