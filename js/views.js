@@ -1202,7 +1202,7 @@ const profile = {
         <button class="row danger" data-act="reset"><span class="row-ic">${icon('trash')}</span><span class="row-txt"><b>Alle Daten löschen</b></span></button>
       </div>
       <input type="file" id="imp-file" accept="application/json,.json" hidden>
-      <p class="fine center brand-foot">${logoMark(22)} Down 4.4</p>`;
+      <p class="fine center brand-foot">${logoMark(22)} Down 4.5</p>`;
   },
   actions: {
     avatar: () => avatarSheet(),

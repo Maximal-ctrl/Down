@@ -1,7 +1,6 @@
-// Server für Konten & Sync (Supabase). Beide Werte findest du im Supabase-Dashboard unter
-// Project Settings → API. Der „anon“-Schlüssel ist öffentlich gedacht – die Daten schützt die
-// Zeilen-Sicherheit aus supabase/schema.sql. Leer lassen = Down läuft rein lokal ohne Konten.
+// Supabase-Verbindung. Der Publishable Key ist öffentlich gedacht – die Daten schützt der Zugriffsschutz (supabase/schema.sql).
+// Niemals den secret/service_role-Key hier eintragen.
 export const CLOUD = {
-  url: '',      // z. B. 'https://abcdefgh.supabase.co'
-  anonKey: '',  // z. B. 'eyJhbGciOi…'
+  url: 'https://tvrjtxufxcjjrncheqhl.supabase.co',
+  anonKey: 'sb_publishable_F8w3OkWPGzHHkBy5EgRZXw__U95nLvc',
 };
