@@ -12,6 +12,34 @@
 
 Oldschool-Eisen mit Natur: Berge, Tannenwald, Sonne und Mond in Gold- und Eisentönen. Der Himmel folgt der Uhrzeit (Morgen, Tag, Abend, Nacht), tagsüber hell wie Gym-Plakat-Papier, abends dunkel. Messing ist der Standard-Akzent, Ochsenblut-Rot das Signal. Überschriften in Anton und Oswald (SIL Open Font License, in `fonts/`).
 
+## Neu in 4.4
+
+- **Neues Logo** – goldenes Abzeichen: Gipfel mit Pfeilspitze vor aufgehender Sonne, Langhantel als Horizont. Auch als App-Icon, Favicon und Home-Bildschirm-Symbol.
+- **Neues erstes Anmeldemenü** – direkt auf dem Titelbild: Name & Profilbild, Wochenziel, kg/lbs und Konto in vier kurzen Schritten.
+- **Links aus E-Mails** – „E-Mail bestätigen“ meldet dich direkt an, „Passwort vergessen“ führt zum neuen Passwort.
+
+## Neu in 4.3
+
+- **Neues Titelbild** – goldene Stunde in den Bergen: aufgehende Sonne, Lichtstrahlen, Nebel, Tannen, Glut-Funken und ein „DOWN“-Schriftzug in poliertem Gold. Erscheint beim ersten Start und kurz beim Öffnen der App (Tippen überspringt).
+- **Pause frei wählen** – Profil → Pause (oder im Training auf „Pause“ tippen): *Countdown*, *Frei* (nur eine mitlaufende Stoppuhr „Seit letztem Satz“, kein Signal) oder *Aus*.
+- **Profilbilder** – Profil → aufs Bild tippen → Selfie oder Galerie. Freunde sehen es in der Rangliste und bei deinen Posts.
+
+## Eigene Domain (GitHub Pages)
+
+1. Domain bei einem Anbieter kaufen (z. B. INWX, IONOS, Strato, Namecheap, Cloudflare).
+2. GitHub → Repo **Down** → *Settings → Pages → Custom domain* → Domain eintragen → *Save*.
+3. Beim Domain-Anbieter im DNS eintragen:
+   - **Subdomain** (z. B. `app.deinedomain.de`): `CNAME`  `app` → `maximal-ctrl.github.io`
+   - **Hauptdomain** (`deinedomain.de`): vier `A`-Einträge für `@` → `185.199.108.153`, `185.199.109.153`, `185.199.110.153`, `185.199.111.153` und zusätzlich `CNAME`  `www` → `maximal-ctrl.github.io`
+4. Warten, bis GitHub „DNS check successful“ zeigt, dann **Enforce HTTPS** anhaken.
+5. Supabase → *Authentication → URL Configuration*: neue Adresse als *Site URL* und unter *Redirect URLs* eintragen.
+
+Hinweis: Daten im Browser hängen an der Adresse. Auf der neuen Domain einloggen (Konto) oder vorher eine Sicherung exportieren und dort importieren. Die Home-Bildschirm-App einmal neu von der neuen Adresse hinzufügen.
+
+## Neu in 4.2
+
+- **kg oder lbs pro Übung** – im Training einfach auf die Spaltenüberschrift „KG ⇄“ tippen (oder ⋯ → Einheit), oder auf der Übungsseite umschalten. Die Einheit wird pro Übung gemerkt und mit dem Konto synchronisiert. Vorher-Werte, Vorschläge, Rekorde und der Scheiben-Rechner rechnen automatisch um; Volumen und Statistik bleiben in deiner Haupteinheit.
+
 ## Neu in 4.1
 
 - **Natur-Hintergrund in Gold** – Landschaft und Tag-Nacht-Himmel sind zurück, passend zum Messing-Look.
@@ -20,17 +48,53 @@ Oldschool-Eisen mit Natur: Berge, Tannenwald, Sonne und Mond in Gold- und Eisent
 - **Foto-Posts nach dem Training** – Foto aufnehmen oder hochladen, kurzer Text dazu. Erscheint im Kalender als Tagebuch und, mit Konto, im Feed deiner Freunde. Fotos werden verkleinert und offline zwischengespeichert.
 - **Muskel-Zuordnung geprüft** – Grundübungen gegen gängige Kinesiologie-Quellen abgeglichen (z. B. Kreuzheben, Kniebeugen, Ausfallschritte, Face Pulls, aufrechtes Rudern, Swings, Carries).
 
-## Konten einrichten (einmalig, kostenlos)
+## Konten einrichten mit Supabase (einmalig, kostenlos, ca. 15 Minuten)
 
-Down nutzt [Supabase](https://supabase.com) als Server – im kostenlosen Tarif reicht das für viele Nutzer.
+Ohne Supabase läuft Down komplett lokal. Mit Supabase gibt es Konten, Sync zwischen Geräten, Freunde per Code, Profilbilder und Foto-Posts.
 
-1. Auf supabase.com ein Projekt anlegen.
-2. Im Dashboard **SQL Editor** öffnen, den Inhalt von `supabase/schema.sql` einfügen und ausführen. Das legt Tabellen, Zugriffsschutz (jeder sieht nur Eigenes und das seiner Freunde) und den privaten Foto-Speicher an.
-3. Unter **Project Settings → API** die *Project URL* und den *anon public key* kopieren und in `js/config.js` eintragen.
-4. Unter **Authentication → URL Configuration** die Adresse deiner Down-Seite als *Site URL* eintragen (für Bestätigungs-Mails). Wer ohne Bestätigungs-Mail starten will, schaltet unter **Authentication → Providers → Email** „Confirm email“ aus.
-5. Committen und veröffentlichen – fertig.
+### 1. Projekt anlegen
+1. Auf **supabase.com** → *Start your project* → mit GitHub anmelden.
+2. **New project**: Name `down`, ein starkes **Database Password** erzeugen (gut aufheben, wird in der App nicht gebraucht), Region **Central EU (Frankfurt)**, Tarif *Free* → *Create new project*. Dauert 1–2 Minuten.
 
-Ohne Eintrag in `js/config.js` läuft Down wie bisher rein lokal.
+### 2. Datenbank einrichten
+1. Links **SQL Editor** → *New query*.
+2. Den kompletten Inhalt von [`supabase/schema.sql`](supabase/schema.sql) einfügen → **Run**. Es muss „Success. No rows returned“ erscheinen.
+   Das legt Tabellen, Zugriffsschutz (jeder sieht nur Eigenes und das seiner Freunde), Freundes-Funktionen und den privaten Foto-Speicher an. Mehrfach ausführen schadet nicht.
+3. Kontrolle: Links **Table Editor** zeigt `profiles`, `user_data`, `friendships`, `posts`; unter **Storage** gibt es den Bucket `photos` (privat).
+
+### 3. Adressen für die E-Mails eintragen
+**Authentication → URL Configuration**:
+- **Site URL**: `https://maximal-ctrl.github.io/Down/`
+- **Redirect URLs** → *Add URL*: `https://maximal-ctrl.github.io/Down/**` (später zusätzlich deine eigene Domain, z. B. `https://app.deinedomain.de/**`)
+
+Die Links aus „E-Mail bestätigen“ und „Passwort vergessen“ führen dann zurück in Down und melden dich direkt an.
+
+### 4. E-Mails (empfohlen)
+- **Authentication → Sign In / Providers → Email**: *Confirm email* an lassen (schützt vor Fake-Konten). Zum schnellen Testen kannst du es kurz ausschalten.
+- Der eingebaute Mail-Versand von Supabase ist nur für Tests gedacht (wenige Mails pro Stunde). Für echte Nutzer unter **Authentication → Emails → SMTP Settings** einen Anbieter eintragen (z. B. Resend, Brevo oder dein Mail-Postfach).
+- Optional: unter **Authentication → Emails → Templates** die Texte auf Deutsch ändern.
+
+### 5. Schlüssel in Down eintragen
+1. **Project Settings → API** (bzw. *Data API*/*API Keys*): **Project URL** und den **anon public** Key kopieren (beginnt mit `eyJ…`; bei neuen Projekten heißt er *publishable key*, beginnt mit `sb_publishable_…` – beides funktioniert).
+2. In GitHub die Datei `js/config.js` öffnen → Stift-Symbol → so ausfüllen:
+   ```js
+   export const CLOUD = { url: 'https://DEIN-PROJEKT.supabase.co', anonKey: 'DEIN-ANON-KEY' };
+   ```
+3. *Commit changes* direkt auf `main`. Nach 1–2 Minuten ist die Seite aktualisiert.
+
+> Der anon/publishable Key ist **öffentlich gedacht** und darf in der App stehen – die Daten schützt der Zugriffsschutz aus Schritt 2. Den **service_role**/**secret** Key dagegen **niemals** eintragen oder weitergeben.
+
+### 6. Testen
+1. Down öffnen (am besten im privaten Fenster) → *Los geht's* → Fragen beantworten → **Konto erstellen**.
+2. Bestätigungs-Mail öffnen → Link tippen → Down öffnet sich, „E-Mail bestätigt – du bist angemeldet“.
+3. Im Profil steht „Gerade synchronisiert“. In Supabase unter **Authentication → Users** erscheint dein Konto, in `user_data` deine Daten.
+4. Auf einem zweiten Gerät *Ich habe schon ein Konto* → anmelden → Trainings und Profilbild sind da.
+5. Freunde: Tab *Freunde* → Freundescode teilen → der andere tippt *Freund hinzufügen*.
+
+### Gut zu wissen
+- **Kostenloser Tarif**: 500 MB Datenbank, 1 GB Fotos, 50 000 aktive Nutzer im Monat. Projekte, die 7 Tage gar nicht benutzt werden, pausiert Supabase – im Dashboard mit einem Klick wieder starten.
+- **Offline**: Down funktioniert ohne Netz weiter und lädt alles hoch, sobald du wieder online bist.
+- **Konto löschen**: Supabase → *Authentication → Users* → Nutzer löschen; seine Daten werden automatisch mit gelöscht.
 
 ## Neu in 4.0
 

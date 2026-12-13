@@ -36,6 +36,12 @@ create table if not exists public.posts (
 );
 create index if not exists posts_user_created on public.posts (user_id, created_at desc);
 
+-- Zugriff über die App-Schnittstelle (nur angemeldete Nutzer; die Zeilen-Sicherheit unten filtert)
+grant usage on schema public to anon, authenticated;
+grant select, insert, update, delete on public.profiles, public.user_data, public.posts to authenticated;
+grant select on public.friendships to authenticated;
+revoke all on public.profiles, public.user_data, public.friendships, public.posts from anon;
+
 -- ---------- Zeilen-Sicherheit: jeder sieht nur Eigenes und das seiner Freunde ----------
 alter table public.profiles enable row level security;
 alter table public.user_data enable row level security;
@@ -103,7 +109,9 @@ language sql stable security definer set search_path = public as $$
   order by po.created_at desc limit 100;
 $$;
 
-revoke all on function public.add_friend(text), public.remove_friend(uuid), public.get_friends(), public.friend_feed(timestamptz) from anon;
+revoke all on function public.add_friend(text), public.remove_friend(uuid), public.get_friends(), public.friend_feed(timestamptz) from public, anon;
+revoke all on function public.is_friend(uuid) from public, anon;
+grant execute on function public.is_friend(uuid) to authenticated;
 grant execute on function public.add_friend(text), public.remove_friend(uuid), public.get_friends(), public.friend_feed(timestamptz) to authenticated;
 
 -- ---------- Fotos (privat; nur du und deine Freunde) ----------

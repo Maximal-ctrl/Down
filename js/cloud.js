@@ -27,6 +27,8 @@ const GERMAN = [
   [/password.*(at least|short|weak)|weak_password/i, 'Passwort zu kurz – mindestens 6 Zeichen.'],
   [/invalid.*email|email_address_invalid|unable to validate email/i, 'Diese E-Mail-Adresse ist ungültig.'],
   [/rate limit|too many/i, 'Zu viele Versuche. Warte kurz und probier es dann nochmal.'],
+  [/otp_expired|expired|invalid.*(link|token)/i, 'Der Link ist abgelaufen oder wurde schon benutzt. Fordere einfach einen neuen an.'],
+  [/same_password|should be different/i, 'Das neue Passwort muss sich vom alten unterscheiden.'],
   [/code nicht gefunden|not_found|friend code/i, 'Kein Konto mit diesem Code gefunden.'],
 ];
 const german = (m) => (GERMAN.find(([re]) => re.test(m)) || [0, m])[1];
@@ -75,8 +77,11 @@ export async function api(path, opts = {}) {
 }
 
 /* ---------- Konto ---------- */
+/** Hierher führen Bestätigungs- und Passwort-Links zurück (muss in Supabase unter Redirect URLs stehen) */
+const backHere = () => encodeURIComponent(location.origin + location.pathname);
+
 export async function signUp(email, password) {
-  const d = await raw('/auth/v1/signup', { method: 'POST', body: { email, password }, auth: false });
+  const d = await raw(`/auth/v1/signup?redirect_to=${backHere()}`, { method: 'POST', body: { email, password }, auth: false });
   if (d?.access_token) { setSession(d); return { confirmed: true }; }
   return { confirmed: false };
 }
@@ -89,7 +94,34 @@ export async function signOut() {
   setSession(null);
 }
 export async function resetPassword(email) {
-  await raw('/auth/v1/recover', { method: 'POST', body: { email }, auth: false });
+  await raw(`/auth/v1/recover?redirect_to=${backHere()}`, { method: 'POST', body: { email }, auth: false });
+}
+
+/** Neues Passwort setzen (nach dem Link aus „Passwort vergessen“) */
+export async function updatePassword(password) {
+  await api('/auth/v1/user', { method: 'PUT', body: { password } });
+}
+
+/**
+ * Rückkehr aus einer Supabase-Mail (#access_token=…&type=signup|recovery oder #error=…).
+ * Räumt die Adresse sofort auf (vor dem Router) und meldet sich danach im Hintergrund an.
+ * @returns {null | Promise<{type:string}|{error:string}>}
+ */
+export function takeAuthRedirect() {
+  const h = location.hash;
+  if (!/access_token=|error_code=|error_description=/.test(h)) return null;
+  const q = new URLSearchParams(h.replace(/^#\/?/, ''));
+  history.replaceState(null, '', location.pathname + location.search + '#/home');
+  return (async () => {
+    if (q.get('error') || q.get('error_code')) return { error: german(q.get('error_code') || q.get('error_description') || q.get('error')) };
+    if (!cloudReady()) return { error: 'Kein Server eingerichtet.' };
+    const tok = { access_token: q.get('access_token'), refresh_token: q.get('refresh_token'), expires_in: +q.get('expires_in') || 3600, expires_at: +q.get('expires_at') || 0 };
+    try {
+      const user = await raw('/auth/v1/user', { auth: false, headers: { Authorization: `Bearer ${tok.access_token}` } });
+      setSession({ ...tok, expires_at: tok.expires_at || undefined, user });
+      return { type: q.get('type') || 'signup' };
+    } catch (e) { return { error: e.message }; }
+  })();
 }
 
 /* ---------- Datenbank ---------- */

@@ -4,6 +4,7 @@ import { state, save } from './store.js';
 import { cloudReady, isLoggedIn, currentUser, rest, rpc, uploadPhoto, downloadPhoto, CloudError } from './cloud.js';
 import { getPhoto, putPhoto } from './photos.js';
 import { mySnapshot } from './friends.js';
+import { myAvatar } from './util.js';
 
 const LISTS = ['workouts', 'routines', 'goals', 'body', 'customExercises', 'posts', 'friends'];
 const MAPS = ['settings', 'exPrefs'];
@@ -71,8 +72,11 @@ export function merge(local, remote, base) {
 }
 
 /* ---------- Ablauf ---------- */
-let running = null, again = false, applying = false;
-export function syncNow() {
+let running = null, again = false, applying = false, wantFriends = false;
+const FRIENDS_EVERY = 10 * 60 * 1000; // Freunde/Feed höchstens alle 10 min laden (spart Datenvolumen)
+/** @param {{friends?: boolean}} o  friends: Freunde & Feed jetzt sofort neu laden */
+export function syncNow(o = {}) {
+  if (o.friends) wantFriends = true;
   if (running) { again = true; return running; }
   running = run().finally(() => { running = null; if (again) { again = false; syncNow(); } });
   return running;
@@ -88,7 +92,7 @@ async function run() {
   try {
     await syncData(me);
     await syncProfileAndPosts(me);
-    await pullFriends(me);
+    if (wantFriends || !cloud.at || Date.now() - cloud.at > FRIENDS_EVERY) { wantFriends = false; await pullFriends(me); }
     localStorage.setItem(SYNC_KEY, JSON.stringify(meta));
     setStatus('ok');
   } catch (e) {
@@ -98,7 +102,21 @@ async function run() {
   }
 }
 
+/* Datenvolumen sparen: erst nur die Versionsnummer abfragen. Ist das Konto unverändert,
+   wird nichts heruntergeladen; geänderte lokale Daten werden direkt hochgeladen. */
 async function syncData(me) {
+  if (meta.base && meta.rev) {
+    const head = await rest('user_data', `select=rev&user_id=eq.${me.id}`);
+    if (head?.[0]?.rev === meta.rev) {
+      const local = pick(state);
+      const h = hash(local);
+      if (h === meta.h) return; // nichts geändert – nichts zu tun
+      const body = { data: local, rev: meta.rev + 1, updated_at: new Date().toISOString() };
+      const res = await rest('user_data', `user_id=eq.${me.id}&rev=eq.${meta.rev}&select=rev`, { method: 'PATCH', body, headers: { Prefer: 'return=representation' } });
+      if (res && res.length) { meta.base = baseOf(local); meta.rev = body.rev; meta.h = h; return; }
+      // dazwischen hat ein anderes Gerät gespeichert → vollständiger Abgleich
+    }
+  }
   for (let attempt = 0; attempt < 4; attempt++) {
     const rows = await rest('user_data', `select=data,rev&user_id=eq.${me.id}`);
     const row = rows?.[0];
@@ -114,12 +132,12 @@ async function syncData(me) {
     applying = false;
     window.dispatchEvent(new Event('down:remote'));
     const changed = !remote || hash(merged) !== hash(remote);
-    if (!changed) { meta.base = baseOf(merged); meta.rev = row.rev; return; }
+    if (!changed) { meta.base = baseOf(merged); meta.rev = row.rev; meta.h = hash(pick(state)); return; }
     const body = { data: merged, rev: (row?.rev || 0) + 1, updated_at: new Date().toISOString() };
     let res;
-    if (!row) res = await rest('user_data', '', { method: 'POST', body: { user_id: me.id, ...body }, headers: { Prefer: 'return=representation' } }).catch((e) => (e.status === 409 ? [] : Promise.reject(e)));
-    else res = await rest('user_data', `user_id=eq.${me.id}&rev=eq.${row.rev}`, { method: 'PATCH', body, headers: { Prefer: 'return=representation' } });
-    if (res && res.length) { meta.base = baseOf(merged); meta.rev = body.rev; return; }
+    if (!row) res = await rest('user_data', 'select=rev', { method: 'POST', body: { user_id: me.id, ...body }, headers: { Prefer: 'return=representation' } }).catch((e) => (e.status === 409 ? [] : Promise.reject(e)));
+    else res = await rest('user_data', `user_id=eq.${me.id}&rev=eq.${row.rev}&select=rev`, { method: 'PATCH', body, headers: { Prefer: 'return=representation' } });
+    if (res && res.length) { meta.base = baseOf(merged); meta.rev = body.rev; meta.h = hash(pick(state)); return; }
     // jemand anderes war schneller → neu abgleichen
   }
   throw new CloudError('Sync-Konflikt – versuche es gleich nochmal.');
@@ -127,27 +145,39 @@ async function syncData(me) {
 
 const postRow = (p, uid) => ({ id: p.id, user_id: uid, workout_id: p.workoutId || null, text: p.text || '', photo: p.photo ? `${uid}/${p.id}.jpg` : null, stats: p.stats || null, created_at: new Date(p.ts).toISOString() });
 
+const PROFILE_EVERY = 6 * 60 * 60 * 1000; // Stand für Freunde spätestens alle 6 h auffrischen
+
 async function syncProfileAndPosts(me) {
-  // Profil + Stand für Freunde
-  const prof = await rest('profiles', 'on_conflict=id', {
-    method: 'POST', headers: { Prefer: 'resolution=merge-duplicates,return=representation' },
-    body: { id: me.id, name: state.settings.name || me.email.split('@')[0], snapshot: mySnapshot(), updated_at: new Date().toISOString() },
-  });
-  cloud.me = { code: prof?.[0]?.code || cloud.me?.code || '', name: prof?.[0]?.name || state.settings.name };
+  // Profil + Stand für Freunde – nur hochladen, wenn sich etwas geändert hat
+  const snap = { ...mySnapshot(), a: myAvatar() || null };
+  const name = state.settings.name || me.email.split('@')[0];
+  const ph = hash([name, { ...snap, t: 0 }]);
+  if (ph !== meta.ph || !cloud.me?.code || Date.now() - (meta.pt || 0) > PROFILE_EVERY) {
+    const prof = await rest('profiles', 'on_conflict=id&select=code,name', {
+      method: 'POST', headers: { Prefer: 'resolution=merge-duplicates,return=representation' },
+      body: { id: me.id, name, snapshot: snap, updated_at: new Date().toISOString() },
+    });
+    cloud.me = { code: prof?.[0]?.code || cloud.me?.code || '', name: prof?.[0]?.name || name };
+    localStorage.setItem(CACHE_KEY, JSON.stringify(cloud));
+    meta.ph = ph; meta.pt = Date.now();
+  }
   // Fotos hochladen (erst das Bild, dann der Beitrag – Freunde sehen nie ein kaputtes Bild)
+  let uploaded = false;
   for (const p of state.posts) {
     if (!p.photo || p.up) continue;
     const blob = await getPhoto('p:' + p.id).catch(() => null);
     if (!blob) continue;
     await uploadPhoto(`${me.id}/${p.id}.jpg`, blob);
-    p.up = true;
+    p.up = true; uploaded = true;
   }
-  save(true);
+  if (uploaded) { applying = true; save(true); applying = false; again = true; } // „hochgeladen“-Markierung gleich mitsyncen
   const posts = state.posts.filter((p) => !p.photo || p.up);
-  if (posts.length) await rest('posts', 'on_conflict=id', { method: 'POST', headers: { Prefer: 'resolution=merge-duplicates,return=minimal' }, body: posts.map((p) => postRow(p, me.id)) });
+  const psh = hash(posts.map((p) => postRow(p, me.id)));
+  if (posts.length && psh !== meta.psh) await rest('posts', 'on_conflict=id', { method: 'POST', headers: { Prefer: 'resolution=merge-duplicates,return=minimal' }, body: posts.map((p) => postRow(p, me.id)) });
   const gone = (meta.posts || []).filter((id) => !state.posts.some((p) => p.id === id));
   if (gone.length) await rest('posts', `id=in.(${gone.map(encodeURIComponent).join(',')})&user_id=eq.${me.id}`, { method: 'DELETE' });
   meta.posts = posts.map((p) => p.id);
+  meta.psh = psh;
 }
 
 async function pullFriends() {

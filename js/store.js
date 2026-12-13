@@ -5,7 +5,7 @@ function defaults() {
     v: 1,
     createdAt: Date.now(),
     settings: {
-      name: '', unit: 'kg', rest: 90, weeklyGoal: 3, theme: 'sky', sky: 'real', accent: 'brass', v2: true, v4: true,
+      name: '', unit: 'kg', rest: 90, restMode: 'auto', avatar: '', weeklyGoal: 3, theme: 'sky', sky: 'real', accent: 'brass', v2: true, v4: true,
       sound: true, vibrate: true, keepAwake: true, onboarded: false, uid: '',
     },
     customExercises: [],

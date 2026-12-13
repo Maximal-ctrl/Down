@@ -1,7 +1,7 @@
 import { state } from './store.js';
 import { getExercise } from './exercises.js';
 import { workoutStats, bestOf, bestSetText } from './stats.js';
-import { fmtDur, fmtVol, toast } from './util.js';
+import { fmtDur, fmtVol, toast, entryUnit } from './util.js';
 import { accentHex } from './theme.js';
 
 const FONT = '-apple-system, BlinkMacSystemFont, "SF Pro Display", "Inter", "Segoe UI", Roboto, sans-serif';
@@ -69,7 +69,7 @@ export function drawCard(w) {
     g.fillStyle = ACC; g.font = `800 34px ${FONT}`; g.fillText(`${n}×`, 80, y);
     g.fillStyle = '#EFE6D2'; g.font = `700 36px ${FONT}`; g.fillText(fit(g, ex.name, 560), 160, y);
     g.fillStyle = 'rgba(239,230,210,0.66)'; g.font = `600 32px ${FONT}`; g.textAlign = 'right';
-    g.fillText(bestSetText(b.best, ex), 1000, y); g.textAlign = 'left';
+    g.fillText(bestSetText(b.best, ex, entryUnit(e)), 1000, y); g.textAlign = 'left';
     y += 66;
   });
   if (w.exercises.length > max) { g.fillStyle = '#8A857B'; g.font = `600 30px ${FONT}`; g.fillText(`+ ${w.exercises.length - max} weitere`, 160, y); y += 60; }
