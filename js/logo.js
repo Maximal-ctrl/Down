@@ -45,17 +45,10 @@ export function logoSVG({ size = 30, shape = 'app', id = null, cls = 'logo-mark'
     <circle cx="256" cy="256" r="208" fill="#0D0906" stroke="#000" stroke-opacity=".5" stroke-width="2"/>
     <g clip-path="url(#${p}ring)">
       <rect x="40" y="40" width="432" height="432" fill="url(#${p}glow)"/>
-      <!-- Sonnenstrahlen -->
-      <g fill="#FFD58A" opacity=".13">
-        <path d="M256 214 L150 40 L190 40 Z"/><path d="M256 214 L322 40 L362 40 Z"/>
-        <path d="M256 214 L40 120 L40 165 Z"/><path d="M256 214 L472 120 L472 165 Z"/><path d="M256 214 L236 40 L276 40 Z"/>
-      </g>
       <!-- Sonne -->
-      <circle cx="256" cy="214" r="118" fill="#FFC765" opacity=".18"/>
       <circle cx="256" cy="214" r="98" fill="url(#${p}sun)"/>
       <!-- Hintere Gipfel -->
       <path d="M40 330 L98 262 L150 300 L190 276 L256 340 L322 276 L362 300 L414 258 L472 318 L472 472 L40 472 Z" fill="#5A3513"/>
-      <path d="M40 330 L98 262 L150 300 L190 276 L256 340 L322 276 L362 300 L414 258 L472 318" fill="none" stroke="#F2B65C" stroke-opacity=".45" stroke-width="3"/>
       <!-- Hauptgipfel -->
       <path d="M104 372 L256 150 L408 372 Z" fill="url(#${p}rock)"/>
       <path d="M256 150 L104 372" stroke="#FFD58A" stroke-opacity=".8" stroke-width="5"/>

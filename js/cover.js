@@ -37,24 +37,15 @@ let svgCache = null;
 function coverSVG() {
   if (svgCache) return svgCache;
   const r = rng(7031);
-  const stars = Array.from({ length: 70 }, () => {
+  const stars = Array.from({ length: 36 }, () => {
     const x = r() * 400, y = r() * 380, s = r() < 0.12 ? 1.5 : 0.5 + r() * 0.8;
     return `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${s.toFixed(2)}" style="animation-delay:${(r() * 4).toFixed(2)}s;opacity:${(0.35 + r() * 0.6).toFixed(2)}"/>`;
-  }).join('');
-  const rays = Array.from({ length: 18 }, (_, i) => {
-    const a = (i / 18) * Math.PI * 2, b = a + 0.05 + r() * 0.05;
-    const R = 700;
-    return `<path d="M200,560 L${(200 + Math.cos(a) * R).toFixed(0)},${(560 + Math.sin(a) * R).toFixed(0)} L${(200 + Math.cos(b) * R).toFixed(0)},${(560 + Math.sin(b) * R).toFixed(0)} Z"/>`;
   }).join('');
   const far = ridge(r, { base: 612, peaks: [[40, 150, 55], [115, 95, 40], [292, 120, 42], [370, 185, 50]], jag: 6 });
   const mid = ridge(r, { base: 668, peaks: [[10, 105, 65], [140, 35, 45], [255, 45, 40], [395, 110, 60]], jag: 5 });
   const near = ridge(r, { base: 720, peaks: [[90, 55, 90], [310, 70, 80]], jag: 4 });
   const trees1 = pines(r, { y0: 725, n: 26, hMin: 34, hMax: 62 });
   const trees2 = pines(r, { y0: 800, n: 16, hMin: 70, hMax: 130 });
-  const embers = Array.from({ length: 22 }, () => {
-    const x = 20 + r() * 360, y = 560 + r() * 260;
-    return `<circle cx="${x.toFixed(0)}" cy="${y.toFixed(0)}" r="${(0.8 + r() * 1.6).toFixed(1)}" style="animation-delay:-${(r() * 9).toFixed(2)}s;animation-duration:${(7 + r() * 6).toFixed(1)}s"/>`;
-  }).join('');
 
   svgCache = `<svg class="cv-art" viewBox="0 0 400 860" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
     <defs>
@@ -85,7 +76,6 @@ function coverSVG() {
     </defs>
     <rect width="400" height="860" fill="url(#cv-sky)"/>
     <g class="cv-stars" fill="#FFF3D6">${stars}</g>
-    <g class="cv-rays" fill="#FFD58A" opacity=".07">${rays}</g>
     <rect width="400" height="860" fill="url(#cv-glow)"/>
     <g class="cv-sunwrap"><circle class="cv-sun" cx="200" cy="560" r="64" fill="url(#cv-sun)"/></g>
     <path d="${far}" fill="url(#cv-far)"/>
@@ -96,7 +86,6 @@ function coverSVG() {
     <rect class="cv-mist m2" x="-60" y="640" width="520" height="60" fill="url(#cv-mist)" opacity=".7"/>
     <path d="${near}" fill="#120B05"/>
     <path d="${trees1}" fill="#0E0904"/>
-    <g class="cv-embers" fill="#FFC765">${embers}</g>
     <path d="${trees2}" fill="#070402"/>
     <rect y="800" width="400" height="60" fill="#070402"/>
     <rect width="400" height="860" fill="url(#cv-shade)"/>
@@ -114,7 +103,6 @@ const BARBELL = `<svg class="cv-bar" viewBox="0 0 220 24" aria-hidden="true">
 
 function wordmark(size = '') {
   return `<div class="cv-mark ${size}">
-    <div class="cv-kicker"><i></i><span>Eisen · Natur · Disziplin</span><i></i></div>
     <h1 class="cv-word" aria-label="Down"><span data-t="DOWN">DOWN</span></h1>
     ${BARBELL}
     <p class="cv-tag">Wir holen dich hoch.</p>
