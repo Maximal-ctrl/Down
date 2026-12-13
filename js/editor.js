@@ -1,7 +1,7 @@
 import { state, save, uid } from './store.js';
 import { getExercise, MUSCLES } from './exercises.js';
 import { lastSets, suggestion } from './stats.js';
-import { esc, icon, fmt, num, fmtClock, actionSheet, promptDialog, confirmDialog, toast, unit, entryUnit, convW, roundW } from './util.js';
+import { esc, icon, fmt, num, fmtClock, actionSheet, promptDialog, confirmDialog, toast, unit, entryUnit, convW, roundW, eqChip, exThumb } from './util.js';
 import { openPicker } from './picker.js';
 import { startRest, startFree, stopRest, unlockAudio } from './timer.js';
 import { FIELDS, newSet, restOf, makeEntry, setComplete, plates } from './workout.js';
@@ -93,20 +93,23 @@ function block(ctx, e, i, letters) {
   return `<section class="ex-block ${e.ss ? 'ss' : ''} ${prevSS ? 'ss-mid' : ''} ${nextSS ? 'ss-next' : ''}" data-e="${i}">
     ${e.ss && !prevSS ? `<div class="ss-tag">Superset ${letters[e.ss]}</div>` : ''}
     <div class="ex-head">
+      ${mode === 'active' ? `<button class="ex-thumb" data-go="/exercise/${esc(ex.id)}" aria-label="Übung ansehen">${exThumb(ex)}</button>` : exThumb(ex)}
       <div class="ex-hl">
         ${mode === 'active' ? `<button class="ex-title" data-go="/exercise/${esc(ex.id)}">${esc(ex.name)}</button>` : `<div class="ex-title">${esc(ex.name)}</div>`}
-        <div class="ex-sub">${esc(MUSCLES[ex.muscle] || '')} · ${esc(ex.equipment)}${e.unilateral ? ' · <b>Einseitig</b>' : ''}${(ex.type === 'w' || ex.type === 'b') && u !== unit() ? ` · <b>${u}</b>` : ''}</div>
+        <div class="ex-sub">${eqChip(ex.equipment)}<span>${esc(MUSCLES[ex.muscle] || '')}</span>${e.unilateral ? '<b>Einseitig</b>' : ''}${(ex.type === 'w' || ex.type === 'b') && u !== unit() ? `<b>${u}</b>` : ''}</div>
       </div>
       <button class="icon-btn" data-act="ed-ex-menu" aria-label="Übungsoptionen">${icon('more')}</button>
     </div>
     ${e.note ? `<button class="ex-note" data-act="ed-note">${icon('note')}<span>${esc(e.note)}</span></button>` : ''}
     ${sug ? `<div class="ex-sugg">${icon('up')}<div><small>Letztes Mal: ${esc(sug.last)}</small><b>Heute schlagen: ${esc(sug.next)}</b></div></div>` : ''}
-    ${mode === 'active' ? `<button class="ex-rest" data-act="ed-rest">${icon('timer')} Pause ${restMode() === 'free' ? 'frei' : restMode() === 'off' || !rest ? 'aus' : fmtClock(rest)}</button>` : ''}
     <div class="sets">
       <div class="set-row head ${rowCls}"><span>Satz</span>${routine ? '' : '<span>Vorher</span>'}${cols.map((c) => `<span>${c}</span>`).join('')}<span></span></div>
       ${rows}
     </div>
-    <button class="add-set" data-act="ed-add-set">${icon('plus')} Satz</button>
+    <div class="ex-foot">
+      <button class="add-set" data-act="ed-add-set">${icon('plus')} Satz</button>
+      ${mode === 'active' ? `<button class="ex-rest" data-act="ed-rest" aria-label="Pause einstellen">${icon('timer')} ${restMode() === 'free' ? 'Frei' : restMode() === 'off' || !rest ? 'Aus' : fmtClock(rest)}</button>` : ''}
+    </div>
   </section>`;
 }
 
@@ -114,6 +117,9 @@ export function editorHTML(ctx) {
   const letters = ssLetters(ctx.w);
   const blocks = ctx.w.exercises.map((e, i) => block(ctx, e, i, letters)).join('');
   const empty = ctx.w.exercises.length ? '' : `<div class="empty small">${icon('dumbbell')}<p>Noch keine Übungen. Füge deine erste hinzu.</p></div>`;
+  if (ctx.mode === 'active') {
+    return `${empty}${blocks}<div class="row2 ex-end"><button class="btn btn-soft add-ex" data-act="ed-add-ex">${icon('plus')} Übung</button><button class="btn btn-danger-soft" data-act="discard">${icon('trash')} Verwerfen</button></div>`;
+  }
   return `${empty}${blocks}<button class="btn btn-soft wide add-ex" data-act="ed-add-ex">${icon('plus')} Übung hinzufügen</button>`;
 }
 
