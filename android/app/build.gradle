@@ -1,0 +1,46 @@
+plugins {
+    id 'com.android.application'
+}
+
+// Signatur für Release-Builds kommt aus Umgebungsvariablen – der Schlüssel gehört NIE ins Repo.
+def ks = System.getenv('DOWN_KEYSTORE')
+
+android {
+    namespace 'io.github.maximalctrl.down'
+    compileSdk 35
+
+    defaultConfig {
+        applicationId 'io.github.maximalctrl.down'
+        minSdk 24
+        targetSdk 35
+        versionCode 1
+        versionName '1.0'
+    }
+
+    signingConfigs {
+        release {
+            if (ks) {
+                storeFile file(ks)
+                storePassword System.getenv('DOWN_KEYSTORE_PASSWORD')
+                keyAlias System.getenv('DOWN_KEY_ALIAS') ?: 'down'
+                keyPassword System.getenv('DOWN_KEY_PASSWORD') ?: System.getenv('DOWN_KEYSTORE_PASSWORD')
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            if (ks) signingConfig signingConfigs.release
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    implementation 'androidx.core:core:1.13.1'
+}

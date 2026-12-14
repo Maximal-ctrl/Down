@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="down_bg">#110F0C</color>
+    <color name="icon_bg">#0A0807</color>
+    <style name="DownTheme" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/down_bg</item>
+        <item name="android:statusBarColor">@color/down_bg</item>
+        <item name="android:navigationBarColor">@color/down_bg</item>
+        <item name="android:colorAccent">#D9A43B</item>
+    </style>
+</resources>

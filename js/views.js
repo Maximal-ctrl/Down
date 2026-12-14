@@ -6,7 +6,7 @@ import {
 } from './stats.js';
 import {
   esc, icon, logoMark, fmt, num, fmtVol, fmtDur, fmtClock, fmtDate, fmtTime, relDay, dayDiff, unit, exUnit, entryUnit, avatarHTML, myAvatar, eqChip, exThumb,
-  toast, openSheet, actionSheet, confirmDialog, promptDialog, confetti, isStandalone, isIOS,
+  toast, openSheet, actionSheet, confirmDialog, promptDialog, confetti, isStandalone, isIOS, isAndroid, APK_URL,
 } from './util.js';
 import { lineChart, barChart, ring } from './charts.js';
 import { editorHTML, editorActions, editorInput, REST_OPTIONS } from './editor.js';
@@ -313,6 +313,10 @@ export function showInstallGuide() {
     : `<ol class="steps">
       <li><b>1</b><span>Öffne das Browser-Menü <b>⋮</b> (Chrome) oder <b>☰</b>.</span></li>
       <li><b>2</b><span>Tippe auf <b>„App installieren“</b> oder <b>„Zum Startbildschirm hinzufügen“</b>.</span></li></ol>`}
+    ${isAndroid() ? `<div class="apk-box"><b>Lieber als Android-App?</b>
+      <p>Lade die Down-App direkt herunter und öffne die Datei. Android fragt einmal, ob du Apps aus dieser Quelle erlauben willst.</p>
+      <a class="btn btn-soft wide" href="${APK_URL}" rel="noopener">${icon('download')} Android-App laden (APK)</a>
+      <small>Browser und App speichern getrennt – mit Konto wird alles abgeglichen, sonst nimm „Sicherung exportieren/importieren“.</small></div>` : ''}
     <button class="btn btn-soft wide" data-close>Alles klar</button></div>`;
   openSheet(html, {
     onAction: async (a, el, close) => {
@@ -1249,7 +1253,7 @@ const profile = {
         <button class="row danger" data-act="reset"><span class="row-ic">${icon('trash')}</span><span class="row-txt"><b>Alle Daten löschen</b></span></button>
       </div>
       <input type="file" id="imp-file" accept="application/json,.json" hidden>
-      <p class="fine center brand-foot">${logoMark(22)} Down 4.6</p>`;
+      <p class="fine center brand-foot">${logoMark(22)} Down 4.7</p>`;
   },
   actions: {
     avatar: () => avatarSheet(),
