@@ -1,3 +1,4 @@
+import './android.js';
 import { state, save } from './store.js';
 import { views, globalActions, showOnboarding } from './views.js';
 import { esc, icon, fmtClock, toast, confirmDialog, promptDialog } from './util.js';

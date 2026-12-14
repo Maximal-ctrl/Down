@@ -12,6 +12,31 @@
 
 Oldschool-Eisen mit Natur: Berge, Tannenwald, Sonne und Mond in Gold- und Eisentönen. Der Himmel folgt der Uhrzeit (Morgen, Tag, Abend, Nacht), tagsüber hell wie Gym-Plakat-Papier, abends dunkel. Messing ist der Standard-Akzent, Ochsenblut-Rot das Signal. Überschriften in Anton und Oswald (SIL Open Font License, in `fonts/`).
 
+## Neu in 4.7: Android-App
+
+Down gibt es jetzt auch als **echte Android-App** (APK):
+
+- **Download:** https://maximal-ctrl.github.io/Down/download/Down.apk – auf dem Handy öffnen, Android fragt einmal, ob Apps aus dieser Quelle installiert werden dürfen.
+- Die App ist eine schlanke Hülle um die Website: Neue Funktionen kommen automatisch, ohne Neuinstallation. Offline geht sie trotzdem (Service Worker).
+- In der App funktionieren Teilen (Trainingsbild, Sicherung, Freundes-Link), Bildschirm-anlassen beim Training, Fotos aus der Galerie und die Zurück-Taste.
+- Alternativ geht weiterhin Chrome → Menü ⋮ → „App installieren“.
+- Browser und App speichern getrennt. Mit Konto wird abgeglichen, sonst „Sicherung exportieren/importieren“.
+
+### App selbst bauen
+
+Der Quellcode liegt in `android/`. Gebraucht werden JDK 17+ und das Android-SDK (Plattform 35).
+
+```bash
+cd android
+echo "sdk.dir=/pfad/zum/android-sdk" > local.properties
+export DOWN_KEYSTORE=/sicherer/ort/down-release.jks DOWN_KEYSTORE_PASSWORD=…
+./gradlew assembleRelease   # → app/build/outputs/apk/release/app-release.apk
+```
+
+**Den Signaturschlüssel (`down-release.jks`) und sein Passwort niemals ins Repo legen und gut aufheben:** Updates einer installierten App müssen mit genau diesem Schlüssel signiert sein. Für den Play Store wird statt der APK ein Bundle gebaut (`./gradlew bundleRelease`). Die fertige APK nach `download/Down.apk` kopieren – von dort lädt die Website sie herunter.
+
+SHA-256-Fingerabdruck des Schlüssels: `47:7D:D7:35:0B:D7:CF:8A:D4:6B:9D:B9:0A:66:2B:6B:DC:35:80:15:00:5C:18:73:AD:AB:18:32:85:15:52:78`
+
 ## Neu in 4.6
 
 - **Schlichteres Design**: ruhigere Schrift (die markante Titelschrift bleibt für große Überschriften), weiche runde Karten ohne Ränder, flache Knöpfe, iOS-artige Schalter und Segmente, runde Wochentage.

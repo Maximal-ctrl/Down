@@ -261,5 +261,8 @@ export function confetti() {
   })(t0);
 }
 
-export const isStandalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+export const isStandalone = () => !!window.DownAndroid || matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+export const isAndroid = () => /android/i.test(navigator.userAgent);
+/** Stabiler Download-Link der Android-App (immer die neueste Version) */
+export const APK_URL = new URL('download/Down.apk', location.href.split('#')[0]).href;
 export const isIOS = () => /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
