@@ -5,7 +5,7 @@ import {
   exerciseHistory, bestOf, bestSetText, records, e1rm, detectPRs, usageCount,
 } from './stats.js';
 import {
-  esc, icon, logoMark, fmt, num, fmtVol, fmtDur, fmtClock, fmtDate, fmtTime, relDay, dayDiff, unit, exUnit, entryUnit, avatarHTML, myAvatar,
+  esc, icon, logoMark, fmt, num, fmtVol, fmtDur, fmtClock, fmtDate, fmtTime, relDay, dayDiff, unit, exUnit, entryUnit, avatarHTML, myAvatar, eqChip, exThumb,
   toast, openSheet, actionSheet, confirmDialog, promptDialog, confetti, isStandalone, isIOS,
 } from './util.js';
 import { lineChart, barChart, ring } from './charts.js';
@@ -209,21 +209,56 @@ const head = (title, { back: b = null, right = '' } = {}) => `<header class="bar
   <h2 class="bar-title">${esc(title)}</h2>
   <div class="bar-right">${right}</div></header>`;
 
+/** Trainingskarte im Verlauf: Kopf, Kennzahlen, wischbare Seiten (Foto · Übungen · Muskeln · Rekord) */
 function workoutCard(w) {
   const st = workoutStats(w);
-  const lines = w.exercises.slice(0, 4).map((e) => {
+  const post = postOf(w.id);
+  const prs = w.prs || [];
+  const exRows = w.exercises.slice(0, 3).map((e) => {
     const ex = getExercise(e.exId);
     const n = e.sets.filter((s) => s.type !== 'W').length;
-    return `<li><span>${n}×</span> ${esc(ex.name)}</li>`;
+    const pr = prs.some((p) => p.exId === e.exId);
+    return `<li>${exThumb(ex)}<span><b>${n} ${n === 1 ? 'Satz' : 'Sätze'}</b> ${esc(ex.name)}</span>${pr ? `<i class="wp-medal" title="Rekord">${icon('trophy')}</i>` : ''}</li>`;
   }).join('');
-  const post = postOf(w.id);
-  return `<button class="card wcard ${post?.photo ? 'has-ph' : ''}" data-go="/workout/${w.id}">
-    ${post?.photo ? `<div class="ph wc-ph"><img data-photo="p:${esc(post.id)}" alt=""></div>` : ''}
+  const more = w.exercises.length > 3 ? `<li class="more">+ ${w.exercises.length - 3} weitere ${w.exercises.length - 3 === 1 ? 'Übung' : 'Übungen'}</li>` : '';
+  const slides = [];
+  if (post?.photo) slides.push(`<div class="wp-slide wp-photo"><div class="ph"><img data-photo="p:${esc(post.id)}" alt=""></div></div>`);
+  slides.push(`<div class="wp-slide"><ul class="wp-ex">${exRows}${more}</ul></div>`);
+  if (Object.values(fineSets([w])).some((v) => v >= 0.5)) slides.push(`<div class="wp-slide wp-map" data-map="${esc(w.id)}"></div>`);
+  if (prs.length) {
+    const p = prs[0];
+    slides.push(`<div class="wp-slide wp-hl">${icon('trophy')}<b>${prs.length === 1 ? 'Neuer Rekord' : `${prs.length} neue Rekorde`}</b><span>${esc(p.label)} bei ${esc(getExercise(p.exId).name)}: ${esc(p.value)}</span></div>`);
+  }
+  return `<article class="card wpost" data-go="/workout/${w.id}">
+    <div class="wp-head"><span class="wp-t"><b>${esc(w.name)}</b><small>${relDay(w.start)} · ${fmtTime(w.start)}</small></span>${icon('chev', 'faint')}</div>
     ${post?.text ? `<p class="wc-text">„${esc(post.text)}“</p>` : ''}
-    <div class="wcard-top"><div><b>${esc(w.name)}</b><small>${relDay(w.start)} · ${fmtTime(w.start)}</small></div>${w.prs?.length ? `<span class="badge pr">${icon('trophy')} ${w.prs.length}</span>` : ''}</div>
-    <div class="wcard-stats"><span>${icon('clock')} ${fmtDur(st.duration)}</span><span>${icon('dumbbell')} ${fmtVol(st.vol)}</span><span>${icon('list')} ${st.sets} Sätze</span></div>
-    <ul class="wcard-ex">${lines}${w.exercises.length > 4 ? `<li class="more">+ ${w.exercises.length - 4} weitere</li>` : ''}</ul>
-  </button>`;
+    <div class="wp-stats"><div><small>Dauer</small><b>${fmtDur(st.duration)}</b></div><div><small>Volumen</small><b>${fmtVol(st.vol)}</b></div><div><small>${prs.length ? 'Rekorde' : 'Sätze'}</small><b>${prs.length || st.sets}</b></div></div>
+    <div class="wp-car">${slides.join('')}</div>
+    ${slides.length > 1 ? `<div class="wp-dots">${slides.map((_, i) => `<i class="${i ? '' : 'on'}"></i>`).join('')}</div>` : ''}
+  </article>`;
+}
+
+/** Karussells der Trainingskarten: Punkte mitführen, Muskelkarte erst beim Hinwischen zeichnen */
+function bindCarousels(root) {
+  root.querySelectorAll('.wp-car').forEach((car) => {
+    const dots = car.nextElementSibling?.classList.contains('wp-dots') ? [...car.nextElementSibling.children] : [];
+    let raf = 0;
+    car.addEventListener('scroll', () => {
+      cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(() => {
+        const i = Math.round(car.scrollLeft / car.clientWidth);
+        dots.forEach((d, j) => d.classList.toggle('on', i === j));
+        const sl = car.children[i];
+        if (sl?.dataset.map && !sl.firstChild) {
+          const w = state.workouts.find((x) => x.id === sl.dataset.map);
+          if (!w) return;
+          const fs = fineSets([w]);
+          const ks = FINE_KEYS.filter((k) => fs[k] >= 0.5);
+          sl.innerHTML = bodyMap(Object.fromEntries(ks.map((k) => [k, Math.min(1, fs[k] / 6)])));
+        }
+      });
+    }, { passive: true });
+  });
 }
 
 function weekStrip() {
@@ -541,8 +576,7 @@ const active = {
         <div><small>Volumen</small><b id="live-vol">${fmtVol(st.vol)}</b></div>
         <div><small>Sätze</small><b id="live-sets">${st.sets}/${st.total}</b></div>
       </div>
-      ${editorHTML(activeCtx())}
-      <button class="btn btn-ghost wide danger-txt" data-act="discard">${icon('trash')} Training verwerfen</button>`;
+      ${editorHTML(activeCtx())}`;
   },
   mount() { keepAwake(true); },
   actions: {
@@ -680,7 +714,7 @@ function exerciseSummary(w) {
 /* ====================================================================== */
 let calMonth = null;
 const historyView = {
-  mount(root) { showPhotos(root); },
+  mount(root) { showPhotos(root); bindCarousels(root); },
   render() {
     const ws = sortedWorkouts();
     const now = new Date();
@@ -1008,30 +1042,40 @@ const exerciseView = {
     const u = exUnit(id);
     const hist = exerciseHistory(id, u);
     const r = records(id, Infinity, null, u);
-    let tiles = '', points = [], chartTitle = '';
+    let recs = [], points = [], chartTitle = '';
+    const kg = (v, d = 1) => (v ? `${fmt(v, d)} ${u}` : '');
     if (ex.type === 'w') {
-      tiles = `<div class="stat"><span>1RM (geschätzt)</span><b>${r.maxE ? fmt(r.maxE, 1) + ' ' + u : '–'}</b></div>
-        <div class="stat"><span>Max. Gewicht</span><b>${r.maxW ? fmt(r.maxW, 1) + ' ' + u : '–'}</b></div>
-        <div class="stat"><span>Bester Satz</span><b>${r.maxVol ? fmt(r.maxVol, 0) + ' ' + u : '–'}</b></div>`;
+      recs = [['Max. Gewicht', kg(r.maxW)], ['1RM (geschätzt)', kg(r.maxE)], ['Bester Satz (Volumen)', kg(r.maxVol, 0)], ['Meiste Wiederholungen', r.maxR ? fmt(r.maxR) : '']];
       points = hist.map((h) => ({ x: h.w.start, y: bestOf(h.sets, ex).maxE })).filter((p) => p.y).reverse();
       chartTitle = 'Geschätztes 1RM';
     } else if (ex.type === 'b') {
-      tiles = `<div class="stat"><span>Meiste Wdh.</span><b>${r.maxR || '–'}</b></div><div class="stat"><span>Zusatzgewicht</span><b>${r.maxW ? fmt(r.maxW, 1) + ' ' + u : '–'}</b></div><div class="stat"><span>Einheiten</span><b>${hist.length}</b></div>`;
+      recs = [['Meiste Wiederholungen', r.maxR ? fmt(r.maxR) : ''], ['Max. Zusatzgewicht', kg(r.maxW)]];
       points = hist.map((h) => ({ x: h.w.start, y: bestOf(h.sets, ex).maxR })).filter((p) => p.y).reverse();
       chartTitle = 'Meiste Wiederholungen';
     } else if (ex.type === 't') {
-      tiles = `<div class="stat"><span>Längste Zeit</span><b>${r.maxT ? fmtClock(r.maxT) : '–'}</b></div><div class="stat"><span>Einheiten</span><b>${hist.length}</b></div>`;
+      recs = [['Längste Zeit', r.maxT ? fmtClock(r.maxT) : '']];
       points = hist.map((h) => ({ x: h.w.start, y: bestOf(h.sets, ex).maxT })).filter((p) => p.y).reverse();
       chartTitle = 'Längste Zeit (s)';
     } else {
-      tiles = `<div class="stat"><span>Weiteste Distanz</span><b>${r.maxD ? fmt(r.maxD) + ' km' : '–'}</b></div><div class="stat"><span>Längste Dauer</span><b>${r.maxT ? fmt(r.maxT) + ' min' : '–'}</b></div>`;
+      recs = [['Weiteste Distanz', r.maxD ? `${fmt(r.maxD)} km` : ''], ['Längste Dauer', r.maxT ? `${fmt(r.maxT)} min` : '']];
       points = hist.map((h) => ({ x: h.w.start, y: bestOf(h.sets, ex).maxD })).filter((p) => p.y).reverse();
       chartTitle = 'Distanz (km)';
     }
+    const all = hist.flatMap((h) => h.sets).filter((s) => s.type !== 'W');
+    const totReps = all.reduce((a, s) => a + (num(s.reps) || 0), 0);
+    const totVol = all.reduce((a, s) => a + (num(s.weight) || 0) * (num(s.reps) || 0), 0);
+    const mine = [
+      ['Wie oft trainiert', hist.length ? `${hist.length}×` : '–'],
+      ['Sätze gesamt', all.length || '–'],
+      ...(ex.type === 'w' || ex.type === 'b' ? [['Wiederholungen gesamt', totReps ? fmt(totReps) : '–']] : []),
+      ...(ex.type === 'w' ? [['Volumen gesamt', totVol ? fmtVol(totVol, u) : '–']] : []),
+      ['Zuletzt', hist.length ? relDay(hist[0].w.start) : '–'],
+    ];
+    const valRow = ([l, v]) => `<div class="row kv"><span class="row-txt"><b>${l}</b></span><span class="row-val">${esc(String(v))}</span></div>`;
     return `${head('', { back: '/exercises', right: ex.custom ? `<button class="icon-btn" data-act="ex-menu" aria-label="Optionen">${icon('more')}</button>` : '' })}
       <div class="eyebrow">${esc(MUSCLES[ex.muscle] || '')}${ex.secondary.length ? ' · ' + ex.secondary.map((s) => MUSCLES[s]).join(', ') : ''}</div>
       <h1 class="title">${esc(ex.name)}</h1>
-      <p class="muted">${esc(ex.equipment)}${ex.custom ? ' · Eigene Übung' : ''}</p>
+      <p class="ex-tags">${eqChip(ex.equipment)}${ex.custom ? '<span class="muted">Eigene Übung</span>' : ''}</p>
       ${ex.type === 'w' || ex.type === 'b' ? `<div class="field unit-seg"><span>Gewicht bei dieser Übung</span><div class="seg" id="ex-unit"><button data-act="ex-unit" data-v="kg" class="${u === 'kg' ? 'on' : ''}">kg</button><button data-act="ex-unit" data-v="lbs" class="${u === 'lbs' ? 'on' : ''}">lbs</button></div></div>` : ''}
       ${(() => { const h = howTo(ex); return `<section class="card ex-visual">
         <div class="exv-move"><div class="move-box" id="move-box"></div>
@@ -1042,11 +1086,14 @@ const exerciseView = {
         ${h.tempo ? `<p class="howto-tip">${icon('timer')} ${esc(h.tempo)}</p>` : ''}
         ${h.tip ? `<p class="howto-tip">${icon('info')} ${esc(h.tip)}</p>` : ''}
       </section>`; })()}
-      <div class="stats">${tiles}</div>
       <section class="card chart-card"><div class="cc-head"><b>${chartTitle}</b><small>Bester Satz pro Training</small></div>
         ${lineChart(points, { fmtY: (v) => fmt(v, 1), fmtX: (x) => fmtDate(x, { day: 'numeric', month: 'short' }) })}</section>
       ${ex.type === 'w' && r.maxE ? `<section class="card"><div class="cc-head"><b>Wiederholungs-Rechner</b><small>Basierend auf deinem 1RM von ${fmt(r.maxE, 1)} ${u}</small></div>
         <div class="rm-grid">${[1, 3, 5, 8, 10, 12].map((n) => `<div><small>${n} Wdh.</small><b>${fmt(Math.round((r.maxE / (n === 1 ? 1 : 1 + n / 30)) * 2) / 2, 1)}</b></div>`).join('')}</div></section>` : ''}
+      <h2 class="sec">Deine Statistik</h2>
+      <div class="list">${mine.map(valRow).join('')}</div>
+      <h2 class="sec">Rekorde</h2>
+      <div class="list">${recs.map(([l, v]) => `<div class="row kv"><span class="row-ic ${v ? 'pr' : ''}">${icon('trophy')}</span><span class="row-txt"><b>${l}</b></span><span class="row-val ${v ? 'accent' : ''}">${v ? esc(v) : '–'}</span></div>`).join('')}</div>
       <h2 class="sec">Verlauf <span class="count">${hist.length}</span></h2>
       ${hist.length ? hist.slice(0, 30).map((h) => `<button class="card exs" data-go="/workout/${h.w.id}">
           <div class="exs-title">${relDay(h.w.start)} <small>${esc(h.w.name)}</small></div>
@@ -1202,7 +1249,7 @@ const profile = {
         <button class="row danger" data-act="reset"><span class="row-ic">${icon('trash')}</span><span class="row-txt"><b>Alle Daten löschen</b></span></button>
       </div>
       <input type="file" id="imp-file" accept="application/json,.json" hidden>
-      <p class="fine center brand-foot">${logoMark(22)} Down 4.5</p>`;
+      <p class="fine center brand-foot">${logoMark(22)} Down 4.6</p>`;
   },
   actions: {
     avatar: () => avatarSheet(),

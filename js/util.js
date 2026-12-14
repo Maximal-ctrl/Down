@@ -21,6 +21,15 @@ export function avatarHTML(name, src, cls = '', inner = null) {
   const ch = esc((name || '').trim()[0]?.toUpperCase() || '');
   return `<span class="avatar ${cls}">${ch || inner || '?'}</span>`;
 }
+/* ---------- Geräte-Chip & Übungs-Vorschaubild ---------- */
+const EQ_TONE = {
+  'Maschine': 'r', 'Kabel': 'b', 'Smith-Maschine': 'o', 'Langhantel': 's', 'SZ-Stange': 's', 'Trap Bar': 's', 'Landmine': 's',
+  'Kurzhantel': 'g', 'Kettlebell': 'g',
+};
+/** Kleiner farbiger Chip für das Gerät (wie ein Etikett) */
+export const eqChip = (eq) => (eq ? `<span class="eq eq-${EQ_TONE[eq] || 'n'}">${esc(eq)}</span>` : '');
+/** Rundes Vorschaubild einer Übung: Anfangsbuchstabe in Muskelfarbe */
+export const exThumb = (ex, cls = '') => `<span class="pk-av m-${esc(ex.muscle)} ${cls}">${esc(ex.name.slice(0, 1))}</span>`;
 export const myAvatar = () => (validAvatar(state.settings.avatar) ? state.settings.avatar : '');
 
 /* ---------- Einheiten pro Übung (kg / lbs) ---------- */
@@ -44,11 +53,11 @@ export function setIn(s, from, to = state.settings.unit, round = false) {
   return { ...s, weight: String(round ? roundW(c, to) : c) };
 }
 
-export function fmtVol(v) {
+export function fmtVol(v, u = unit()) {
   const n = v >= 100000
     ? new Intl.NumberFormat('de-DE', { notation: 'compact', maximumFractionDigits: 1 }).format(v)
     : fmt(Math.round(v), 0);
-  return `${n} ${unit()}`;
+  return `${n} ${u}`;
 }
 
 export function fmtDur(ms) {

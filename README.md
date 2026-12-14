@@ -12,6 +12,13 @@
 
 Oldschool-Eisen mit Natur: Berge, Tannenwald, Sonne und Mond in Gold- und Eisentönen. Der Himmel folgt der Uhrzeit (Morgen, Tag, Abend, Nacht), tagsüber hell wie Gym-Plakat-Papier, abends dunkel. Messing ist der Standard-Akzent, Ochsenblut-Rot das Signal. Überschriften in Anton und Oswald (SIL Open Font License, in `fonts/`).
 
+## Neu in 4.6
+
+- **Schlichteres Design**: ruhigere Schrift (die markante Titelschrift bleibt für große Überschriften), weiche runde Karten ohne Ränder, flache Knöpfe, iOS-artige Schalter und Segmente, runde Wochentage.
+- **Verlauf im Post-Stil**: Jede Trainingskarte zeigt Dauer, Volumen und Rekorde – und lässt sich wischen: Übungen → getroffene Muskeln → Rekord (→ Foto, falls gepostet).
+- **Aktives Training aufgeräumt**: Vorschaubild und farbiges Geräte-Etikett je Übung, „+ Satz“ und Pause in einer Zeile, unten „+ Übung“ und „Verwerfen“ nebeneinander.
+- **Übungsseite**: „Deine Statistik“ (wie oft, Sätze, Wiederholungen, Volumen, zuletzt) und eine Rekorde-Liste.
+
 ## Neu in 4.4
 
 - **Neues Logo** – goldenes Abzeichen: Gipfel mit Pfeilspitze vor aufgehender Sonne, Langhantel als Horizont. Auch als App-Icon, Favicon und Home-Bildschirm-Symbol.
