@@ -10,7 +10,7 @@ export function unlockAudio() {
   } catch { /* kein Audio */ }
 }
 
-function beep() {
+export function beep() {
   if (!state.settings.sound || !actx) return;
   [0, 0.22, 0.44].forEach((t, i) => {
     const o = actx.createOscillator(), g = actx.createGain();

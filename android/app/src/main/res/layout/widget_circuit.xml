@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/w_root" android:layout_width="match_parent" android:layout_height="match_parent"
+    android:background="@drawable/widget_bg" android:orientation="vertical" android:gravity="center" android:padding="12dp">
+    <TextView android:id="@+id/w_label" android:layout_width="wrap_content" android:layout_height="wrap_content"
+        android:text="DOWN · ZIRKEL" android:textColor="#B3EFE6D2" android:textSize="11sp" android:letterSpacing="0.12" />
+    <Chronometer android:id="@+id/w_clock" android:layout_width="wrap_content" android:layout_height="wrap_content"
+        android:textColor="#FFE8BC63" android:textSize="40sp" android:textStyle="bold" android:fontFamily="sans-serif-condensed" />
+    <TextView android:id="@+id/w_idle" android:layout_width="wrap_content" android:layout_height="wrap_content"
+        android:text="Bereit?" android:textColor="#FFE8BC63" android:textSize="28sp" android:textStyle="bold" android:fontFamily="sans-serif-condensed" android:visibility="gone" />
+    <TextView android:id="@+id/w_sub" android:layout_width="wrap_content" android:layout_height="wrap_content"
+        android:text="" android:textColor="#FFEFE6D2" android:textSize="13sp" android:maxLines="2" android:gravity="center" />
+</LinearLayout>

@@ -69,6 +69,15 @@ export async function startWorkout({ name, exercises = [], routineId = null } = 
   go('/active');
 }
 
+/** Fertiges Training ablegen: Rekorde und Ziele auswerten */
+export function storeWorkout(w) {
+  w.prs = detectPRs(w);
+  state.workouts.push(w);
+  const hit = checkGoals();
+  if (hit.length) w.goalsHit = hit.map((g) => g.id);
+  return w;
+}
+
 /** Training abschließen: offene Sätze entfernen, Rekorde berechnen, speichern */
 export function finalizeActive() {
   const w = state.active;
@@ -77,10 +86,7 @@ export function finalizeActive() {
   w.end = Date.now();
   delete w.rest;
   for (const e of w.exercises) for (const s of e.sets) { delete s.tw; delete s.tr; delete s.tt; delete s.tdist; delete s.tdur; }
-  w.prs = detectPRs(w);
-  state.workouts.push(w);
-  const hit = checkGoals();
-  if (hit.length) w.goalsHit = hit.map((g) => g.id);
+  storeWorkout(w);
   state.active = null;
   stopRest();
   keepAwake(false);

@@ -99,6 +99,9 @@ public class MainActivity extends Activity {
             }
         });
 
+        Notify.channels(this);
+        if (Notify.prefs(this).getBoolean("notify", false)) Notify.schedule(this, true);
+
         if (saved != null) web.restoreState(saved);
         else web.loadUrl(startUrl(getIntent()));
     }
@@ -202,6 +205,41 @@ public class MainActivity extends Activity {
         }
 
         @JavascriptInterface
-        public String version() { return "1.0"; }
+        public String version() { return "2.0"; }
+
+        /** Erinnerungen an/aus. Fragt auf Android 13+ nach der Erlaubnis. */
+        @JavascriptInterface
+        public boolean setNotify(boolean on) {
+            Notify.prefs(MainActivity.this).edit().putBoolean("notify", on).apply();
+            Notify.schedule(MainActivity.this, on);
+            if (on && Build.VERSION.SDK_INT >= 33 && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                runOnUiThread(() -> requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS}, 7));
+            }
+            return true;
+        }
+
+        @JavascriptInterface
+        public void setLastWorkout(double ms) {
+            android.content.SharedPreferences p = Notify.prefs(MainActivity.this);
+            long lw = (long) ms;
+            if (p.getLong("lastWorkout", 0) != lw) p.edit().putLong("lastWorkout", lw).putInt("lastLevel", 0).apply();
+            Notify.updateWidgets(MainActivity.this);
+        }
+
+        @JavascriptInterface
+        public void testNotify(String title, String body) {
+            Notify.show(MainActivity.this, Notify.ID_REMIND, title, body, "#/home");
+        }
+
+        @JavascriptInterface
+        public void circuitStart(double endAt, String name, int rounds, String station) {
+            if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                runOnUiThread(() -> requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS}, 8));
+            }
+            Notify.circuitStart(MainActivity.this, (long) endAt, name == null ? "Zirkel" : name, rounds, station);
+        }
+
+        @JavascriptInterface
+        public void circuitStop() { Notify.circuitStop(MainActivity.this); }
     }
 }
