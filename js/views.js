@@ -25,7 +25,7 @@ import { circuitView } from './circuit.js';
 import { activitySheet, activityCard, activityMenu, sortedActivities } from './activity.js';
 import { notifySupported, notifyOn, enableNotify, disableNotify, testNotify, APP_VERSION } from './notify.js';
 import { winterOn, WINTER_QUOTES, applyWinter } from './winter.js';
-import { postSection, postSheet, postOf, showPhotos } from './posts.js';
+import { postSection, postSheet, postOf, showPhotos, moodTag } from './posts.js';
 import { cloudReady, isLoggedIn, currentUser, signIn, signUp, signOut, resetPassword } from './cloud.js';
 import { syncNow, statusText, status as syncStatus, clearCloudCache } from './sync.js';
 
@@ -242,7 +242,7 @@ function workoutCard(w) {
   }
   return `<article class="card wpost" data-go="/workout/${w.id}">
     <div class="wp-head"><span class="wp-t"><b>${esc(w.name)}</b><small>${relDay(w.start)} · ${fmtTime(w.start)}</small></span>${icon('chev', 'faint')}</div>
-    ${post?.text ? `<p class="wc-text">„${esc(post.text)}“</p>` : ''}
+    ${post?.stats?.mood ? moodTag(post.stats.mood) : ''}${post?.text ? `<p class="wc-text">„${esc(post.text)}“</p>` : ''}
     <div class="wp-stats"><div><small>Dauer</small><b>${fmtDur(st.duration)}</b></div><div><small>Volumen</small><b>${fmtVol(st.vol)}</b></div><div><small>${prs.length ? 'Rekorde' : 'Sätze'}</small><b>${prs.length || st.sets}</b></div></div>
     <div class="wp-car">${slides.join('')}</div>
     ${slides.length > 1 ? `<div class="wp-dots">${slides.map((_, i) => `<i class="${i ? '' : 'on'}"></i>`).join('')}</div>` : ''}
@@ -416,7 +416,6 @@ const home = {
     </div>
 
     <button class="mindset" data-act="next-quote" aria-label="Nächster Spruch">
-      ${winterOn() ? `<span class="winter-tag">${icon('snow')} Winter-Edition</span>` : ''}
       <p>„${esc(q)}“</p><small>Antippen für den nächsten · Heute zählt.</small></button>
 
     ${state.active ? `<button class="card resume" data-go="/active">

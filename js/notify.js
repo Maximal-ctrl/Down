@@ -4,7 +4,7 @@ import { state, save } from './store.js';
 import { cloudReady, rpcAny } from './cloud.js';
 import { toast } from './util.js';
 
-export const APP_VERSION = '5.0.0';
+export const APP_VERSION = '5.1.0';
 export const VAPID_PUBLIC = 'BOIHql-w27elKQIvG01XFfYPzgh1KhOEabzM59N_00_sR9HmpbH7ta-s48qpi_-6_8BxfJ86bKQZNavk4ADsOLc';
 
 const A = () => window.DownAndroid;
