@@ -1,13 +1,14 @@
 // Community: öffentlicher Feed, Profile, Freunde und Gruppen.
 // Alles läuft über das Konto (Supabase); ohne Konto bleibt das Freunde-per-Link-System.
-import { state } from './store.js';
+import { state, save, uid } from './store.js';
 import { getExercise } from './exercises.js';
 import { weekStart } from './stats.js';
-import { esc, icon, fmt, fmtVol, fmtDur, toast, openSheet, confirmDialog, promptDialog, avatarHTML, myAvatar, eqChip, exThumb, relDay } from './util.js';
+import { esc, icon, fmt, fmtVol, fmtDur, toast, openSheet, confirmDialog, promptDialog, avatarHTML, myAvatar, eqChip, exThumb, relDay, actionSheet, exUnit, convW, roundW, num } from './util.js';
 import { go, refresh, back } from './nav.js';
 import { cloudReady, isLoggedIn, currentUser, rpc } from './cloud.js';
 import { cloud, syncNow, registerPhotos, saveCloud } from './sync.js';
-import { statsLine, funFact, showPhotos } from './posts.js';
+import { statsLine, funFact, showPhotos, moodOf } from './posts.js';
+import { newSet, startWorkout } from './workout.js';
 import { friendsPane, addFriend, mySnapshot } from './friends.js';
 
 const KIND = { workout: ['Krafttraining', 'dumbbell'], activity: ['Cardio & Sport', 'run'], circuit: ['Zirkel', 'circuit'] };
@@ -65,7 +66,7 @@ function coverSlide(p) {
  * Beitrag aus dem Feed (Server-Format)
  * @param p {id,user_id,name,text,photo,stats,detail,kind,visibility,created_at,likes,liked,friend}
  */
-export function feedCard(p, { head = true } = {}) {
+export function feedCard(p, { head = true, add = true } = {}) {
   const mine = p.user_id === meId();
   const key = mine ? 'p:' + p.id : 'c:' + p.id;
   const ff = funFact(p.stats, p.detail);
@@ -74,15 +75,18 @@ export function feedCard(p, { head = true } = {}) {
   if (ff) slides.push(`<div class="wp-slide wp-hl fp-fun">${icon(ff.icon)}<b>${esc(ff.big)}</b><span>${esc(ff.text)}</span></div>`);
   const [label] = KIND[p.kind] || KIND.workout;
   const name = p.name || users[p.user_id]?.name || 'Athlet';
-  const canAdd = !mine && !p.friend && head;
+  const canAdd = !mine && !p.friend && head && add;
+  const mood = moodOf(p.stats?.mood);
+  const canImport = !mine && p.kind !== 'activity' && (p.detail?.ex?.length || p.detail?.circ);
   return `<article class="card fpost" data-pid="${esc(p.id)}">
-    ${head ? `<header class="fp-h"><button class="fp-who" data-go="/u/${esc(p.user_id)}">${avaOf(p.user_id, name)}<span><b>${esc(name)}</b><small>${ago(Date.parse(p.created_at))} · ${label}${p.visibility === 'friends' ? ` · ${icon('lock', 'xs')}` : ''}</small></span></button>
+    ${head ? `<header class="fp-h"><button class="fp-who" data-go="/u/${esc(p.user_id)}">${avaOf(p.user_id, name)}<span><b>${esc(name)}</b><small>${ago(Date.parse(p.created_at))} · ${mood ? `${mood[1]} ${esc(mood[2])}` : label}${p.visibility === 'friends' ? ` · ${icon('lock', 'xs')}` : ''}</small></span></button>
       ${canAdd ? `<button class="chip fp-add" data-act="c-add" data-id="${esc(p.user_id)}">${icon('user-plus')} Adden</button>` : ''}</header>` : ''}
     <div class="wp-car">${slides.join('')}</div>
     ${slides.length > 1 ? `<div class="wp-dots">${slides.map((_, i) => `<i class="${i ? '' : 'on'}"></i>`).join('')}</div>` : ''}
     <div class="fp-foot">
       <button class="fp-like ${p.liked ? 'on' : ''}" data-act="c-like" data-id="${esc(p.id)}" aria-label="Feuer geben">${icon('flame')}<b>${p.likes || ''}</b></button>
       <small>${esc(statsLine(p.stats))}</small>
+      ${canImport ? `<button class="fp-imp" data-act="c-import" data-id="${esc(p.id)}" aria-label="Training übernehmen">${icon('download')}<span>Übernehmen</span></button>` : ''}
     </div>
     ${p.text ? `<p class="fp-text"><b>${esc(name)}</b> ${esc(p.text)}</p>` : ''}
   </article>`;
@@ -156,7 +160,50 @@ async function addById(id, name = '') {
 }
 const findAll = (uid) => [cloud.pub?.posts, cloud.frs?.posts, ...Object.values(groupCache)].flat().filter((p) => p && p.user_id === uid);
 
+/** Training aus einem Beitrag übernehmen: als Plan, direkt starten oder als Zirkel */
+function postExercises(p) {
+  const d = p.detail || {};
+  const from = d.u === 'lbs' ? 'lbs' : 'kg';
+  const src = d.pl?.length ? d.pl : (d.ex || []).map(([id, , , n]) => [id, Array.from({ length: Math.max(1, n || 3) }, () => ['', '', '', '', ''])]);
+  let skipped = 0;
+  const exercises = [];
+  for (const [id, sets] of src) {
+    if (getExercise(id).missing) { skipped++; continue; }
+    const u = exUnit(id);
+    exercises.push({ exId: id, note: '', unilateral: false, unit: u, sets: sets.map(([w, r, t, di, du]) => {
+      const v = num(w);
+      return newSet({ weight: v == null ? '' : String(from === u ? v : roundW(convW(v, from, u), u)), reps: r, time: t, dist: di, dur: du });
+    }) });
+  }
+  return { exercises, skipped };
+}
+async function importPost(id) {
+  const p = findPost(id)[0];
+  if (!p) return;
+  const who = p.name || users[p.user_id]?.name || 'Athlet';
+  const items = [{ label: 'Als Plan speichern', value: 'plan', icon: 'list' }, { label: 'Jetzt genau so trainieren', value: 'start', icon: 'play' }];
+  if (p.detail?.circ) items.unshift({ label: `Zirkel übernehmen (${p.detail.circ.min} min)`, value: 'circ', icon: 'circuit' });
+  const v = await actionSheet(`Training von ${who}`, items);
+  if (!v) return;
+  if (v === 'circ') {
+    const c = p.detail.circ;
+    const stations = c.st.filter(([eid]) => !getExercise(eid).missing).map(([eid, , reps, w]) => ({ id: uid(), exId: eid, reps: String(reps || ''), weight: String(w || ''), unit: exUnit(eid) }));
+    if (state.circuit?.phase === 'run') return toast('Es läuft schon ein Zirkel');
+    state.circuit = { phase: 'setup', name: `${p.stats?.name || 'Zirkel'} (${who})`, min: c.min, stations, rounds: 0, at: 0 };
+    save(true); go('/circuit'); return;
+  }
+  const { exercises, skipped } = postExercises(p);
+  if (!exercises.length) return toast('Keine bekannten Übungen in diesem Training');
+  const name = `${p.stats?.name || 'Training'} · ${who}`;
+  if (v === 'plan') {
+    state.routines.unshift({ id: uid(), name, createdAt: Date.now(), from: p.user_id, exercises });
+    save(true);
+    toast(`Plan „${name}“ gespeichert${skipped ? ` · ${skipped} eigene Übung(en) übersprungen` : ''}`, { action: 'Ansehen', onAction: () => go('/training') });
+  } else startWorkout({ name, exercises });
+}
+
 const sharedActions = {
+  'c-import': (el) => importPost(el.dataset.id),
   'c-like': (el) => like(el),
   'c-add': (el) => addById(el.dataset.id),
   login: async () => { const { authSheet } = await import('./views.js'); authSheet(); },
@@ -266,6 +313,7 @@ function bars(w = []) {
   return `<div class="u-bars">${w.map((v, i) => `<div><i style="height:${Math.max(4, (v / max) * 100)}%" class="${i === w.length - 1 ? 'now' : ''}"></i><small>${v || ''}</small></div>`).join('')}</div>`;
 }
 
+let uMode = 'feed';
 function profileHTML(pr, id) {
   const mine = id === meId();
   const snap = mine ? { ...mySnapshot(), a: myAvatar() } : pr?.snapshot || {};
@@ -298,8 +346,9 @@ function profileHTML(pr, id) {
       <div class="u-lifts">${lifts.map(([n, v]) => `<div><small>${n}</small><b>${fmt(fromKg(v), 0)}<em>${u}</em></b></div>`).join('')}</div></section>` : ''}
     ${(snap.p || []).length ? `<section class="card"><div class="cc-head"><b>Letzte Rekorde</b></div>
       <ul class="u-prs">${snap.p.map(([, n, l, v, ts]) => `<li>${icon('trophy')}<span><b>${esc(n)}</b><small>${esc(l)} · ${relDay(ts)}</small></span><em>${esc(v)}</em></li>`).join('')}</ul></section>` : ''}
-    <h2 class="sec">Beiträge <span class="count">${posts.length}</span></h2>
-    ${posts.length ? `<div class="u-grid">${posts.map((p) => {
+    <h2 class="sec">So hat ${mine ? 'du' : esc(name)} trainiert <span class="count">${posts.length}</span>
+      ${posts.length ? `<span class="u-view"><button data-act="u-view" data-v="feed" class="${uMode === 'feed' ? 'on' : ''}" aria-label="Feed">${icon('list')}</button><button data-act="u-view" data-v="grid" class="${uMode === 'grid' ? 'on' : ''}" aria-label="Raster">${icon('grid')}</button></span>` : ''}</h2>
+    ${posts.length && uMode === 'feed' ? posts.slice(0, 15).map((p) => feedCard(p, { add: false })).join('') : posts.length ? `<div class="u-grid">${posts.map((p) => {
       const key = mine ? 'p:' + p.id : 'c:' + p.id;
       const [, ic] = KIND[p.kind] || KIND.workout;
       return `<button class="u-cell" data-act="u-post" data-id="${esc(p.id)}">${p.photo ? `<img data-photo="${esc(key)}" alt="">` : `<span class="k-${esc(p.kind || 'workout')}">${icon(ic)}<small>${esc(p.stats?.name || '')}</small></span>`}</button>`;
@@ -316,7 +365,7 @@ export const userView = {
     return head + profileHTML(pr, id);
   },
   mount(root, id) {
-    showPhotos(root);
+    showPhotos(root); bindCars(root);
     if (online() && (!profileCache[id] || Date.now() - (profileCache[id]._t || 0) > 30e3)) {
       rpc('profile_of', { uid: id }).then((r) => {
         if (!r) { toast('Profil nicht gefunden'); return; }
@@ -329,11 +378,12 @@ export const userView = {
     back: (el) => back(el.dataset.fallback),
     ...sharedActions,
     'u-add': (el) => addById(el.dataset.id),
+    'u-view': (el) => { uMode = el.dataset.v; refresh(); },
     'u-post': (el) => {
       const p = findPost(el.dataset.id)[0];
       if (!p) return;
       const s = openSheet(`<div class="sh-top"><b>Beitrag</b><button class="icon-btn" data-close>${icon('close')}</button></div>${feedCard(p)}`, {
-        onAction: (a, b) => { if (a === 'c-like') like(b); if (a === 'c-add') addById(b.dataset.id); },
+        onAction: (a, b, close) => { if (a === 'c-like') like(b); if (a === 'c-add') addById(b.dataset.id); if (a === 'c-import') { close(); importPost(b.dataset.id); } },
       });
       s.el.addEventListener('click', (e) => { const g = e.target.closest('[data-go]'); if (g) { s.close(); go(g.dataset.go); } });
       showPhotos(s.el); bindCars(s.el);

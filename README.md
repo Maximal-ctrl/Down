@@ -12,6 +12,13 @@
 
 Oldschool-Eisen mit Natur: Berge, Tannenwald, Sonne und Mond in Gold- und Eisentönen. Der Himmel folgt der Uhrzeit (Morgen, Tag, Abend, Nacht), tagsüber hell wie Gym-Plakat-Papier, abends dunkel. Messing ist der Standard-Akzent, Ochsenblut-Rot das Signal. Überschriften in Anton und Oswald (SIL Open Font License, in `fonts/`).
 
+## Neu in 5.1
+
+- **Training übernehmen:** Bei Beiträgen anderer „Übernehmen“ tippen → als Plan speichern, sofort genau so trainieren oder einen Zirkel übernehmen (Gewichte werden in deine Einheit umgerechnet).
+- **Profil-Feed:** Auf jedem Profil siehst du, wie die Person zuletzt trainiert hat – mit Fotos, Übungen und Stimmung (umschaltbar auf Raster).
+- **Stimmung beim Posten:** 🔥 Brutal gut, 💪 Stark, 🙂 Solide, 🏆 Stolz, 😮‍💨 Zäh, 😴 Müde, 🤕 Angeschlagen, 💩 Mies.
+- **Weihnachten:** Lichterkette, geschmückter Baum und Zipfelmütze – bis Silvester, danach automatisch weg.
+
 ## Neu in 5.0
 
 - **Community:** öffentlicher Feed (wie Instagram) – jeder Beitrag ist öffentlich oder „nur Freunde“. 🔥 geben, Profile mit Stats ansehen, Leute direkt aus Feed oder Profil adden.

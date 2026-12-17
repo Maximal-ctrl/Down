@@ -1,5 +1,6 @@
 // Natur-Hintergrund im Gold/Eisen-Look: Berge, Tannen, Sonne & Mond folgen der Tageszeit.
 import { state } from './store.js';
+import { winterOn } from './winter.js';
 
 const W = 400, H = 900;
 
@@ -56,6 +57,36 @@ function trees(r, pts, minH, maxH, gap) {
   return d;
 }
 
+/** Weihnachtsbaum mit Stern, Kugeln und Lichterkette (nur in der Winter-Edition) */
+function xmasTree(x, y) {
+  const h = 230, tiers = 6;
+  let body = '', snow = '', balls = '', lights = '';
+  const r = rng(77);
+  for (let k = 0; k < tiers; k++) {
+    const t = k / (tiers - 1);
+    const top = y - h + k * h * 0.13, bw = 34 + t * 100, by = top + 46 + t * 16;
+    body += `M${x},${top}L${x - bw / 2},${by}Q${x},${by + 7} ${x + bw / 2},${by}Z`;
+    snow += `M${x - bw / 2 + 2},${by - 1}Q${x - bw / 4},${by + 3} ${x},${by + 2}Q${x + bw / 4},${by + 4} ${x + bw / 2 - 2},${by - 1}`;
+    for (let i = 0; i < 2 + k; i++) {
+      const bx = x + (r() - 0.5) * bw * 0.75, byy = by - 4 - r() * 10;
+      balls += `<circle cx="${bx.toFixed(1)}" cy="${byy.toFixed(1)}" r="${(3.2 + r() * 1.8).toFixed(1)}" class="xm-ball ${r() > 0.5 ? 'g' : ''}"/>`;
+    }
+    for (let i = 0; i <= 6; i++) {
+      const u = i / 6, lx = x - bw * 0.42 + u * bw * 0.84, ly = by - 8 + Math.sin(u * Math.PI) * 6;
+      lights += `<circle cx="${lx.toFixed(1)}" cy="${ly.toFixed(1)}" r="2" style="animation-delay:${(r() * 2).toFixed(2)}s"/>`;
+    }
+  }
+  const sy = y - h - 4;
+  const star = Array.from({ length: 10 }, (_, i) => { const a = -Math.PI / 2 + (i * Math.PI) / 5, rr = i % 2 ? 5.5 : 13; return `${(x + Math.cos(a) * rr).toFixed(1)},${(sy + Math.sin(a) * rr).toFixed(1)}`; }).join(' ');
+  return `<g class="bg-xmas">
+    <ellipse cx="${x}" cy="${y + 4}" rx="80" ry="9" class="xm-ground"/>
+    <rect x="${x - 9}" y="${y - 18}" width="18" height="22" rx="2" class="xm-trunk"/>
+    <path d="${body}" class="xm-body"/><path d="${snow}" class="xm-snow"/>
+    <g class="xm-lights">${lights}</g>${balls}
+    <circle cx="${x}" cy="${sy}" r="34" class="xm-glow"/><polygon points="${star}" class="xm-star"/>
+  </g>`;
+}
+
 function scene() {
   const r = rng(424242);
   const far = peaks(r, 520, 170, 9);
@@ -78,7 +109,7 @@ function scene() {
     </g>
     <g class="bg-l1"><path d="${smooth(far)}" style="fill:var(--m1)"/><path d="${snow}" class="bg-snow"/><rect x="0" y="380" width="${W}" height="200" fill="url(#bg-mist)"/></g>
     <g class="bg-l2"><path d="${smooth(mid)}" style="fill:var(--m2)"/><path d="${trees(r, mid, 14, 26, 9)}" style="fill:var(--m2)"/></g>
-    <g class="bg-l3"><path d="${smooth(front)}" style="fill:var(--m3)"/><path d="${trees(r, front, 26, 58, 13)}" style="fill:var(--m3)"/></g>
+    <g class="bg-l3"><path d="${smooth(front)}" style="fill:var(--m3)"/><path d="${trees(r, front, 26, 58, 13)}" style="fill:var(--m3)"/>${winterOn() ? xmasTree(332, yAt(front, 332) + 6) : ''}</g>
   </svg>`;
 }
 

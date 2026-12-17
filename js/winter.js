@@ -38,9 +38,28 @@ function size() {
   flakes = Array.from({ length: n }, () => ({ x: Math.random() * cv.width, y: Math.random() * cv.height, r: (0.8 + Math.random() * 2) * d, s: (0.25 + Math.random() * 0.7) * d, a: 0.35 + Math.random() * 0.55, o: Math.random() * 200 }));
 }
 
+/** Lichterkette quer über den Himmel */
+function garland() {
+  const W = 400, swags = 3, w = W / swags;
+  let d = '', bulbs = '', i = 0;
+  const cols = ['r', 'g', 'y', 'b'];
+  for (let k = 0; k < swags; k++) {
+    const x0 = k * w, x1 = x0 + w;
+    d += `M${x0},4 Q${x0 + w / 2},46 ${x1},4`;
+    for (let j = 1; j < 7; j++) {
+      const t = j / 7, x = x0 + t * w, y = (1 - t) * (1 - t) * 4 + 2 * (1 - t) * t * 46 + t * t * 4;
+      bulbs += `<g transform="translate(${x.toFixed(1)} ${(y + 1).toFixed(1)}) rotate(${((t - 0.5) * -50).toFixed(0)})"><rect x="-1.6" y="-1" width="3.2" height="3" rx=".6" class="gl-cap"/><ellipse cy="5.5" rx="3.2" ry="4.6" class="gl-b ${cols[i++ % 4]}" style="animation-delay:${((i * 0.37) % 2).toFixed(2)}s"/></g>`;
+    }
+  }
+  return `<svg viewBox="0 0 400 60" preserveAspectRatio="none" aria-hidden="true"><path d="${d}" class="gl-wire"/>${bulbs}</svg>`;
+}
+
 export function applyWinter() {
   const on = winterOn();
   document.documentElement.classList.toggle('winter', on);
+  let gl = document.getElementById('garland');
+  if (on && !gl) { gl = document.createElement('div'); gl.id = 'garland'; gl.innerHTML = garland(); document.getElementById('bg')?.appendChild(gl); }
+  else if (!on && gl) gl.remove();
   const want = snowOn();
   if (want && !cv) {
     cv = document.createElement('canvas');

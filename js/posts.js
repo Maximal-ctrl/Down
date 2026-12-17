@@ -21,6 +21,14 @@ export function statsLine(st) {
     st.prs ? `${st.prs} ${st.prs === 1 ? 'Rekord' : 'Rekorde'}` : ''].filter(Boolean).join(' · ');
 }
 
+/* ---------- Stimmung ---------- */
+export const MOODS = [
+  ['fire', '🔥', 'Brutal gut'], ['strong', '💪', 'Stark'], ['good', '🙂', 'Solide'], ['proud', '🏆', 'Stolz'],
+  ['tough', '😮‍💨', 'Zäh'], ['tired', '😴', 'Müde'], ['pain', '🤕', 'Angeschlagen'], ['bad', '💩', 'Mies'],
+];
+export const moodOf = (k) => MOODS.find((m) => m[0] === k) || null;
+export const moodTag = (k) => { const m = moodOf(k); return m ? `<span class="mood-tag">${m[1]} ${esc(m[2])}</span>` : ''; };
+
 /* ---------- Spaß-Vergleiche ---------- */
 const WEIGHTS = [ // kg
   [4.5, 'eine Hauskatze', 'Hauskatzen'], [17, 'ein Bierkasten', 'Bierkästen'], [70, 'eine Waschmaschine', 'Waschmaschinen'],
@@ -68,7 +76,10 @@ export function workoutDetail(w) {
     sets.forEach((s) => { reps += +s.reps || 0; });
     return [e.exId, x.name, x.equipment || '', sets.length, bestSetText(bestOf(sets, x).best, x, u)];
   });
-  const d = { ex, u, reps, more: Math.max(0, w.exercises.length - 12) };
+  // Kompakter Plan zum Übernehmen: je Übung die Sätze als [Gewicht, Wdh., Zeit, Distanz, Dauer]
+  const pl = w.exercises.slice(0, 12).map((e) => [e.exId, e.sets.filter((s) => s.done && s.type !== 'W').slice(0, 10)
+    .map((s) => setIn(s, entryUnit(e), u, true)).map((s) => [s.weight || '', s.reps || '', s.time || '', s.dist || '', s.dur || ''].map(String))]);
+  const d = { ex, u, reps, pl, more: Math.max(0, w.exercises.length - 12) };
   if (w.circuit) d.circ = { min: w.circuit.min, rounds: w.circuit.rounds, st: w.circuit.stations.map((s) => [s.exId, getExercise(s.exId).name, s.reps || '', s.weight || '']) };
   return d;
 }
@@ -78,7 +89,7 @@ export function postCard(p, { name = '', ava = '', key = 'p:' + p.id, own = true
   return `<article class="post ${compact ? 'compact' : ''}">
     ${name ? `<header class="post-h">${avatarHTML(name, ava)}<div><b>${esc(name)}</b><small>${new Date(ts).toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric', month: 'short' })}</small></div></header>` : ''}
     ${p.photo ? `<div class="ph"><img data-photo="${esc(key)}" alt="Trainingsfoto" loading="lazy"></div>` : ''}
-    <div class="post-b">${p.text ? `<p>${esc(p.text)}</p>` : ''}<small>${esc(statsLine(p.stats))}${p.vis === 'friends' ? ' · nur Freunde' : ''}</small>
+    <div class="post-b">${p.stats?.mood ? moodTag(p.stats.mood) : ''}${p.text ? `<p>${esc(p.text)}</p>` : ''}<small>${esc(statsLine(p.stats))}${p.vis === 'friends' ? ' · nur Freunde' : ''}</small>
       ${own ? `<button class="link sm" data-act="post-edit" data-id="${esc(p.id)}">${icon('edit')} Bearbeiten</button>` : ''}</div>
   </article>`;
 }
@@ -93,6 +104,8 @@ export function postSheet(item, kind = 'workout') {
   const existing = isAct ? postOfActivity(item.id) : postOf(item.id);
   let blob = null, removed = false;
   let vis = existing?.vis || 'public';
+  let mood = existing?.stats?.mood || '';
+  const moods = () => MOODS.map(([k, e, l]) => `<button class="mood ${mood === k ? 'on' : ''}" data-act="pp-mood" data-k="${k}"><span>${e}</span><small>${esc(l)}</small></button>`).join('');
   const acc = isLoggedIn();
   const html = `<div class="sh-top"><b>${existing ? 'Beitrag' : 'Posten'}</b><button class="icon-btn" data-close>${icon('close')}</button></div>
     <div class="post-pick">
@@ -103,7 +116,8 @@ export function postSheet(item, kind = 'workout') {
       </div>
       ${existing?.photo ? '<button class="link sm" data-act="pp-rm">Foto entfernen</button>' : ''}
     </div>
-    <label class="field" style="margin-top:14px"><span>Dein Satz dazu</span>
+    <div class="field" style="margin-top:14px"><span>Wie war's?</span><div class="moods" id="pp-moods">${moods()}</div></div>
+    <label class="field"><span>Dein Satz dazu</span>
       <textarea class="input area" id="pp-text" maxlength="500" placeholder="${isAct ? 'z. B. 5 km vor der Arbeit. Kopf frei.' : 'z. B. Bank endlich über 100. Nächste Woche 105.'}">${esc(existing?.text || '')}</textarea></label>
     <div class="field"><span>Wer sieht es?</span>
       <div class="seg vis-seg" id="pp-vis">
@@ -120,6 +134,7 @@ export function postSheet(item, kind = 'workout') {
   };
   const s = openSheet(html, {
     onAction: async (a, el, close) => {
+      if (a === 'pp-mood') { mood = mood === el.dataset.k ? '' : el.dataset.k; s.el.querySelector('#pp-moods').innerHTML = moods(); }
       if (a === 'pp-vis') { vis = el.dataset.v; s.el.querySelectorAll('#pp-vis button').forEach((b) => b.classList.toggle('on', b === el)); hint(); }
       if (a === 'pp-rm') { removed = true; blob = null; s.el.querySelector('#pp-prev').innerHTML = `<span>${icon('camera')}<small>Kein Foto</small></span>`; el.remove(); }
       if (a === 'pp-del' && await confirmDialog('Beitrag löschen?', 'Foto und Text verschwinden überall.', 'Löschen', true)) {
@@ -127,7 +142,7 @@ export function postSheet(item, kind = 'workout') {
       }
       if (a === 'pp-save') {
         const text = s.el.querySelector('#pp-text').value.trim();
-        if (!blob && !text && !existing?.photo && !isAct && !item.circuit) return toast('Foto oder Text hinzufügen');
+        if (!blob && !text && !mood && !existing?.photo && !isAct && !item.circuit) return toast('Foto, Stimmung oder Text hinzufügen');
         const p = existing || (isAct ? { id: uid(), activityId: item.id, ts: item.ts } : { id: uid(), workoutId: item.id, ts: item.start });
         p.text = text;
         p.vis = vis;
@@ -142,6 +157,7 @@ export function postSheet(item, kind = 'workout') {
           p.stats = { name: item.name, dur: st.duration, vol: Math.round(st.vol), sets: st.sets, prs: item.prs?.length || 0, u: unit(), ...(item.circuit ? { rounds: item.circuit.rounds } : {}) };
           p.detail = workoutDetail(item);
         }
+        if (mood) p.stats.mood = mood;
         if (blob) { await putPhoto('p:' + p.id, blob); p.photo = true; p.up = false; p.v = Date.now(); }
         if (removed && !blob) { p.photo = false; p.up = false; delPhoto('p:' + p.id).catch(() => {}); }
         if (!existing) state.posts.push(p);
