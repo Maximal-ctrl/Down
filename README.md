@@ -12,6 +12,26 @@
 
 Oldschool-Eisen mit Natur: Berge, Tannenwald, Sonne und Mond in Gold- und Eisentönen. Der Himmel folgt der Uhrzeit (Morgen, Tag, Abend, Nacht), tagsüber hell wie Gym-Plakat-Papier, abends dunkel. Messing ist der Standard-Akzent, Ochsenblut-Rot das Signal. Überschriften in Anton und Oswald (SIL Open Font License, in `fonts/`).
 
+## Neu in 5.0
+
+- **Community:** öffentlicher Feed (wie Instagram) – jeder Beitrag ist öffentlich oder „nur Freunde“. 🔥 geben, Profile mit Stats ansehen, Leute direkt aus Feed oder Profil adden.
+- **Gruppen:** erstellen, per 6-stelligem Code beitreten, Wochen-Rangliste und Beiträge der Gruppe.
+- **Beiträge zum Wischen:** Foto → Übungen mit Geräten und Varianten → Spaß-Vergleich („576 kg bewegt – so viel wie 2,5 Klaviere“).
+- **Cardio & Sport:** über 370 Aktivitäten (Laufen, Schwimmen, Radfahren, Ballsport …) – eintragen und posten, zählt aber nicht als Krafttraining.
+- **Zirkel:** Stationen mit Gewicht/Wiederholungen, Zeit wählen (z. B. 20 min), Uhr läuft runter, am Ende Runden eintragen. In der Android-App mit Countdown in der Benachrichtigung und **Homescreen-Widget**.
+- **Körper-Auswahl:** In der Übungsauswahl „Körper“ antippen, Muskel auf der Figur wählen → passende Übungen.
+- **Benachrichtigungen:** Erinnerung nach 7, 10, 14, 21, 30 … Tagen ohne Training (mit harter Ansage) und Hinweis bei neuen Updates.
+- **Startseite:** klarer, großer Tagesspruch, Himmel deutlicher sichtbar. Winter-Edition mit Schnee bis Silvester – ab 1.1.2027 automatisch wieder normal.
+- **Android-App 2.0** (gleicher Download-Link).
+
+### Einmalig einrichten
+
+1. **Supabase → SQL Editor:** den kompletten Inhalt von `supabase/schema.sql` noch einmal ausführen (ist wiederholbar, bestehende Daten bleiben; alte Beiträge bleiben „nur Freunde“). Bis dahin läuft alles wie in 4.7 weiter.
+2. **Für Web-Push** (Browser/iPhone-Home-Bildschirm; die Android-App braucht das nicht): im GitHub-Repo unter *Settings → Secrets and variables → Actions* zwei Secrets anlegen:
+   - `SUPABASE_SERVICE_KEY` – der *secret*/service_role-Schlüssel aus Supabase (*Project Settings → API Keys*). Gehört nur in die Secrets, nie in den Code.
+   - `VAPID_PRIVATE_KEY` – der private Push-Schlüssel (separat übergeben; der öffentliche steht in `js/notify.js`).
+   Der Workflow `.github/workflows/push.yml` verschickt dann täglich die Erinnerungen und bei jeder neuen `version.json` den Update-Hinweis. Ohne Secrets passiert einfach nichts.
+
 ## Neu in 4.7: Android-App
 
 Down gibt es jetzt auch als **echte Android-App** (APK):

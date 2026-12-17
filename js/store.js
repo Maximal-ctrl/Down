@@ -17,6 +17,8 @@ function defaults() {
     goals: [],
     friends: [],
     posts: [],
+    activities: [],
+    circuit: null,
   };
 }
 
@@ -29,6 +31,7 @@ function hydrate(d) {
   if (!o.settings.uid) o.settings.uid = Math.random().toString(36).slice(2, 10);
   if (!Array.isArray(o.friends)) o.friends = [];
   if (!Array.isArray(o.posts)) o.posts = [];
+  if (!Array.isArray(o.activities)) o.activities = [];
   return o;
 }
 

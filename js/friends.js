@@ -6,7 +6,6 @@ import { esc, icon, fmt, fmtVol, relDay, dayDiff, toast, openSheet, confirmDialo
 import { go, refresh } from './nav.js';
 import { cloudReady, isLoggedIn, rpc } from './cloud.js';
 import { cloud, syncNow, statusText } from './sync.js';
-import { postCard, showPhotos } from './posts.js';
 
 const LIFTS = [['bench-bb', 'Bankdrücken'], ['squat', 'Kniebeuge'], ['deadlift', 'Kreuzheben'], ['ohp', 'Schulterdrücken']];
 const LB = 2.20462;
@@ -111,14 +110,8 @@ function feed() {
   return items.filter((x) => dayDiff(x.ts) <= 21).sort((a, b) => b.ts - a.ts).slice(0, 12);
 }
 
-function cloudPosts() {
-  if (!isLoggedIn()) return '';
-  const ps = (cloud.feed || []).slice(0, 30);
-  if (!ps.length) return '';
-  return `<h2 class="sec">Posts</h2>${ps.map((p) => postCard({ id: p.id, photo: !!p.photo, text: p.text, stats: p.stats }, { name: p.name, ava: (cloud.friends || []).find((f) => f.id === p.user_id)?.snapshot?.a, key: 'f:' + p.id, own: false, ts: Date.parse(p.created_at) })).join('')}`;
-}
 
-export const friendsView = {
+export const friendsPane = {
   render() {
     const lb = rows();
     const fd = feed();
@@ -137,8 +130,7 @@ export const friendsView = {
           <button class="btn ${cloudReady() ? 'btn-soft' : 'btn-primary'}" data-act="share">${icon('share')} Teilen</button>
           <button class="btn btn-soft" data-act="paste">${icon('plus')} Code einfügen</button>
         </div>`;
-    return `<h1 class="title">Freunde</h1>
-    ${head}
+    return `${head}
     <h2 class="sec">Rangliste · Woche</h2>
     <div class="list">${lb.map((r, i) => `<button class="lb-row ${r.me ? 'me' : ''}" ${r.me ? '' : `data-act="friend" data-id="${esc(r.id)}"`}>
       <i class="rk">${i + 1}</i>${ava(r)}
@@ -146,21 +138,10 @@ export const friendsView = {
       <b>${r.wk}<small>/${r.d.g || 3}</small></b></button>`).join('')}</div>
     ${n ? '' : `<div class="empty small">${icon('user')}<p>Noch keine Freunde. ${acc ? 'Gib den Code eines Freundes ein oder teile deinen.' : 'Teile deinen Code – wer seinen zurückschickt, landet hier.'}</p></div>`}
 
-    ${cloudPosts()}
-
     ${fd.length ? `<h2 class="sec">Rekorde</h2><div class="list">${fd.map((x) => `<button class="feed-item" data-act="friend" data-id="${esc(x.f.id)}">${ava(x.f)}<div>${x.html}<small>${relDay(x.ts)}</small></div></button>`).join('')}</div>` : ''}
 
     <p class="fine center" style="margin-top:22px">${acc ? 'Offline? Kein Problem – Down zeigt den letzten Stand und lädt nach, sobald du online bist.' : 'Ohne Konto: Stände kommen nur über geteilte Links.'}</p>`;
   },
-  mount(root, code) {
-    showPhotos(root);
-    this._h = () => refresh();
-    window.addEventListener('down:cloud', this._h);
-    // Freunde-Tab geöffnet → Stand & Feed auffrischen, wenn älter als 5 s
-    if (isLoggedIn() && navigator.onLine && Date.now() - (cloud.at || 0) > 5e3) syncNow({ friends: true });
-    if (code) setTimeout(() => { addFriend(code); go('/friends', true); }, 0);
-  },
-  unmount() { window.removeEventListener('down:cloud', this._h); },
   actions: {
     share: () => shareMine(),
     login: async () => { const { authSheet } = await import('./views.js'); authSheet(); },
@@ -208,7 +189,7 @@ function friendSheet(id) {
       <div class="fr-cmp">${bars(me.w, 'me')}${bars(d.w, 'them')}</div></div>
     <div class="row2 tight">
       <button class="btn btn-primary" data-act="nudge">${icon('bolt')} Anstupsen</button>
-      ${f.cloud ? '' : `<button class="btn btn-soft" data-act="ask">${icon('repeat')} Update</button>`}
+      ${f.cloud ? `<button class="btn btn-soft" data-act="profile">${icon('user')} Profil</button>` : `<button class="btn btn-soft" data-act="ask">${icon('repeat')} Update</button>`}
     </div>
     <button class="btn btn-ghost wide danger-txt" data-act="remove" style="margin-top:8px">Entfernen</button>`;
   openSheet(html, {
@@ -217,6 +198,7 @@ function friendSheet(id) {
         const t = thisWeek(me) > thisWeek(d) ? `${f.name}, ich führe diese Woche ${thisWeek(me)} zu ${thisWeek(d)}. Beweg dich ins Gym.` : `${f.name}, du liegst vorne. Noch. Ich hol dich diese Woche.`;
         shareMine(t);
       }
+      if (a === 'profile') { close(); go('/u/' + id); }
       if (a === 'ask') shareMine(`${f.name}, schick mir deinen aktuellen Down-Stand. Hier ist meiner:`);
       if (a === 'remove' && await confirmDialog(`${f.name} entfernen?`, 'Mit einem neuen Code ist die Person jederzeit wieder dabei.', 'Entfernen', true)) {
         if (f.cloud) {

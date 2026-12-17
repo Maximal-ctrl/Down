@@ -2,6 +2,11 @@ import { state, save, uid } from './store.js';
 import { allExercises, getExercise, MUSCLES, EQUIPMENT, TYPES } from './exercises.js';
 import { recentExercises, usageCount } from './stats.js';
 import { esc, icon, normalize, openSheet, toast } from './util.js';
+import { bodyMap, exerciseLevels, fineName } from './anatomy.js';
+
+/* Muskel-Zuordnung je Übung (für die Auswahl am Körper) – einmal berechnen */
+const LV = new Map();
+const levelOf = (e, k) => { let l = LV.get(e.id); if (!l) { l = exerciseLevels(e); LV.set(e.id, l); } return l[k] || 0; };
 
 export function exerciseRow(ex, { selIndex = -1, count = 0, act = 'toggle' } = {}) {
   return `<button class="pk-item ${selIndex >= 0 ? 'sel' : ''}" data-act="${act}" data-id="${esc(ex.id)}">
@@ -40,21 +45,22 @@ export function lazyFill(container, items, row, { head = '', empty = '' } = {}) 
   more();
 }
 
-export function muscleChips(active) {
-  return `<button class="chip ${!active ? 'on' : ''}" data-act="muscle" data-m="">Alle</button>` +
+export function muscleChips(active, body = false) {
+  return `<button class="chip body-chip ${body ? 'on' : ''}" data-act="body">${icon('user')} Körper</button><button class="chip ${!active && !body ? 'on' : ''}" data-act="muscle" data-m="">Alle</button>` +
     Object.entries(MUSCLES).map(([k, v]) => `<button class="chip ${active === k ? 'on' : ''}" data-act="muscle" data-m="${k}">${v}</button>`).join('');
 }
 
-export function openPicker({ multi = true, title = 'Übungen hinzufügen' } = {}) {
+export function openPicker({ multi = true, title = 'Übungen hinzufügen', muscle: m0 = '' } = {}) {
   return new Promise((resolve) => {
-    let q = '', muscle = '';
+    let q = '', muscle = m0, fine = '', body = false;
     const sel = [];
     const counts = usageCount();
 
     const html = `<div class="picker">
       <div class="sheet-head"><button class="link" data-close>Abbrechen</button><h3>${esc(title)}</h3><button class="link" data-act="new">Neu</button></div>
       <label class="search">${icon('search')}<input id="pk-q" type="search" placeholder="Übung suchen …" autocomplete="off" enterkeyhint="search"></label>
-      <div class="chips" id="pk-chips">${muscleChips('')}</div>
+      <div class="chips" id="pk-chips">${muscleChips(m0)}</div>
+      <div class="pk-body" id="pk-body" hidden></div>
       <div class="pk-list" id="pk-list"></div>
       ${multi ? `<div class="pk-foot"><button class="btn btn-primary wide" data-act="done" id="pk-done" disabled>Übung wählen</button></div>` : ''}
     </div>`;
@@ -70,8 +76,14 @@ export function openPicker({ multi = true, title = 'Übungen hinzufügen' } = {}
           if (k >= 0) sel.splice(k, 1); else sel.push(id);
           renderList();
         } else if (act === 'muscle') {
-          muscle = el.dataset.m;
+          muscle = el.dataset.m; fine = ''; body = false;
           s.el.querySelector('#pk-chips').innerHTML = muscleChips(muscle);
+          renderBody();
+          renderList();
+        } else if (act === 'body') {
+          body = !body; muscle = ''; if (!body) fine = '';
+          s.el.querySelector('#pk-chips').innerHTML = muscleChips('', body);
+          renderBody();
           renderList();
         } else if (act === 'done') {
           close([...sel]);
@@ -87,11 +99,31 @@ export function openPicker({ multi = true, title = 'Übungen hinzufügen' } = {}
     });
 
     const list = s.el.querySelector('#pk-list');
+    const bodyEl = s.el.querySelector('#pk-body');
+    /* Männchen: Muskel antippen → passende Übungen */
+    function renderBody() {
+      bodyEl.hidden = !body;
+      if (!body) return;
+      bodyEl.classList.toggle('has-sel', !!fine);
+      bodyEl.innerHTML = `<div class="pk-body-map">${bodyMap(fine ? { [fine]: 1 } : {})}</div>
+        <p class="pk-body-hint">${fine ? `<b>${esc(fineName(fine))}</b> · <button class="link sm" data-act="body-clear">anderen Muskel wählen</button>` : 'Tippe auf den Muskel, den du trainieren willst.'}</p>`;
+    }
+    bodyEl.addEventListener('click', (e) => {
+      if (e.target.closest('[data-act="body-clear"]')) { fine = ''; renderBody(); renderList(); return; }
+      const g = e.target.closest('[data-m]');
+      if (!g) return;
+      fine = g.dataset.m;
+      renderBody();
+      renderList();
+      list.scrollTop = 0;
+    });
     function renderList() {
-      const items = filterExercises(q, muscle);
+      let items = filterExercises(q, muscle);
+      if (fine) items = items.filter((e) => levelOf(e, fine) >= 0.9).sort((a, b) => (counts[b.id] || 0) - (counts[a.id] || 0) || levelOf(b, fine) - levelOf(a, fine));
       let head = '';
+      if (fine) head = `<div class="pk-sec">${items.length} Übungen für ${esc(fineName(fine))}</div>`;
       const row = (e) => exerciseRow(e, { selIndex: sel.indexOf(e.id), count: counts[e.id] });
-      if (!q && !muscle) {
+      if (fine || body) { /* schon gesetzt */ } else if (!q && !muscle) {
         const recent = recentExercises(6).map(getExercise).filter((e) => !e.missing);
         if (recent.length) head += `<div class="pk-sec">Zuletzt</div>` + recent.map(row).join('') + `<div class="pk-sec">Alle ${items.length} Übungen</div>`;
       } else if (items.length) head = `<div class="pk-sec">${items.length} Treffer</div>`;

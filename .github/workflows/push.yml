@@ -1,0 +1,31 @@
+name: Benachrichtigungen
+on:
+  schedule:
+    - cron: '23 16 * * *'   # täglich ~17–18 Uhr deutscher Zeit: Erinnerungen
+  push:
+    branches: [main]
+    paths: [version.json]   # neue Version → Update-Hinweis
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'daily oder update'
+        default: daily
+permissions:
+  contents: read
+jobs:
+  push:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - run: npm install --no-save --no-audit --no-fund web-push@3
+      - name: Warten, bis GitHub Pages die neue Version ausliefert
+        if: github.event_name == 'push'
+        run: sleep 120
+      - run: node tools/push.mjs
+        env:
+          MODE: ${{ github.event_name == 'push' && 'update' || inputs.mode || 'daily' }}
+          SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
+          VAPID_PRIVATE_KEY: ${{ secrets.VAPID_PRIVATE_KEY }}

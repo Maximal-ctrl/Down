@@ -20,7 +20,11 @@ import { howTo, mountMove } from './moves.js';
 import { GOAL_TYPES, goalTitle, goalProgress, paceText, addGoal, activeGoals, currentValue } from './goals.js';
 import { ACCENTS, accentHex, applyAccent } from './theme.js';
 import { openPicker } from './picker.js';
-import { friendsView } from './friends.js';
+import { communityView, userView, groupView } from './community.js';
+import { circuitView } from './circuit.js';
+import { activitySheet, activityCard, activityMenu, sortedActivities } from './activity.js';
+import { notifySupported, notifyOn, enableNotify, disableNotify, testNotify, APP_VERSION } from './notify.js';
+import { winterOn, WINTER_QUOTES, applyWinter } from './winter.js';
 import { postSection, postSheet, postOf, showPhotos } from './posts.js';
 import { cloudReady, isLoggedIn, currentUser, signIn, signUp, signOut, resetPassword } from './cloud.js';
 import { syncNow, statusText, status as syncStatus, clearCloudCache } from './sync.js';
@@ -28,26 +32,33 @@ import { syncNow, statusText, status as syncStatus, clearCloudCache } from './sy
 /* ====================================================================== */
 const QUOTES = [
   'Niemand kommt, um dich zu retten. Steh auf und mach es selbst.',
-  'Dein Kopf sagt Stopp, lange bevor dein Körper es muss.',
-  'Motivation ist Wetter. Disziplin ist Klima.',
-  'Bequem macht schwach. Such dir heute das Unbequeme.',
-  'Keine Ausreden. Nur Wiederholungen.',
-  'Du bist nicht müde. Du bist es nur nicht gewohnt.',
-  'Der Satz, den du auslassen willst, ist der, der zählt.',
-  'Wer du morgen bist, entscheidest du in diesem Satz.',
-  'Schmerz vergeht. Aufgeben bleibt.',
-  'Hart zu dir selbst sein heißt: dir treu sein.',
+  'Dein Kopf gibt bei 40 Prozent auf. Der Rest gehört dir – hol ihn dir.',
+  'Du bist nicht müde. Du bist bequem geworden. Das ist heilbar.',
+  'Motivation ist ein Gast. Disziplin wohnt hier.',
+  'Such dir heute das, was dir am meisten stinkt. Und dann mach genau das.',
+  'Die Stimme, die „morgen“ sagt, hat noch nie etwas aufgebaut.',
+  'Keiner wird dich je so hart rannehmen wie das Leben. Also trainier härter.',
+  'Schweiß heute oder Ausreden morgen. Beides fühlt sich nicht gut an – nur eins macht stärker.',
+  'Merk dir jeden Satz, den du durchgezogen hast, obwohl du nicht wolltest. Das ist dein Vorrat für harte Tage.',
+  'Du verhandelst mit dir selbst? Dann verlier wenigstens nicht.',
+  'Bequemlichkeit ist ein leiser Dieb. Sie nimmt dir jeden Tag ein bisschen.',
+  'Schmerz ist eine Nachricht, kein Befehl.',
+  'Es geht nicht darum, ob du Lust hast. Es geht darum, wer du sein willst.',
+  'Wenn es leicht wäre, würden es alle machen. Machen sie aber nicht.',
+  'Werde der Mensch, mit dem dein altes Ich nicht mithalten kann.',
   'Unten ist kein Ort zum Bleiben. Nur zum Abstoßen.',
-  'Du hast schon Schwereres überlebt als diese Hantel.',
-  'Gewinn den Kampf gegen den Wecker. Der Rest folgt.',
-  'Wenn es weh tut, wirst du gerade besser.',
-  'Jeder Rekord war mal unmöglich – bis du ihn gebrochen hast.',
-  'Nicht verhandeln. Anziehen. Losgehen.',
-  'Die Stimme, die „morgen“ sagt, lügt.',
-  'Halbe Sachen bringen halbe Ergebnisse.',
-  'Du bist erst bei 40 Prozent. Da geht noch was.',
-  'Leiden ist freiwillig. Wachsen auch.',
+  'Jeder Wecker, den du schlägst, ist ein Rekord, den keiner sieht. Du schon.',
+  'Halbe Sachen bringen halbe Ergebnisse. Und du bist kein halber Mensch.',
+  'Hart zu dir sein heißt nicht, dich zu hassen. Es heißt, an dich zu glauben.',
+  'Leiden ist freiwillig. Wachsen auch. Such dir beides aus.',
+  'Du wirst nicht stärker, wenn es leicht ist. Du wirst stärker, wenn du weitermachst, obwohl es schwer ist.',
+  'Die anderen schlafen. Gut. Dann hast du die Hantelbank für dich.',
 ];
+const quoteOfDay = (n = 0) => {
+  const list = winterOn() ? [...WINTER_QUOTES, ...QUOTES] : QUOTES;
+  return list[(Math.floor(Date.now() / 864e5) + n) % list.length];
+};
+let quoteShift = 0;
 
 const greeting = () => {
   const h = new Date().getHours();
@@ -395,7 +406,7 @@ const home = {
   render() {
     const s = state.settings;
     const wk = thisWeekCount(), goal = s.weeklyGoal, st = streak();
-    const q = QUOTES[Math.floor(Date.now() / 864e5) % QUOTES.length];
+    const q = quoteOfDay(quoteShift);
     const routines = state.routines.slice(0, 4);
     return `
     <div class="home-top">
@@ -404,11 +415,19 @@ const home = {
       <button class="ava-btn" data-go="/profile" aria-label="Profil">${avatarHTML(s.name, myAvatar(), '', icon('user'))}</button>
     </div>
 
-    <div class="mindset"><p>${esc(q)}</p></div>
+    <button class="mindset" data-act="next-quote" aria-label="Nächster Spruch">
+      ${winterOn() ? `<span class="winter-tag">${icon('snow')} Winter-Edition</span>` : ''}
+      <p>„${esc(q)}“</p><small>Antippen für den nächsten · Heute zählt.</small></button>
 
     ${state.active ? `<button class="card resume" data-go="/active">
       <span class="pulse"></span><div><b>Training läuft</b><small>${esc(state.active.name)} · <span data-elapsed></span></small></div>${icon('chev')}</button>`
+      : state.circuit?.phase === 'run' ? `<button class="card resume" data-go="/circuit"><span class="pulse"></span><div><b>Zirkel läuft</b><small>${esc(state.circuit.name)} · Runde ${state.circuit.rounds + 1}</small></div>${icon('chev')}</button>`
       : `<button class="btn btn-primary wide lg start" data-act="quick">${icon('play')} Training starten</button>`}
+    <div class="quick-row">
+      <button class="qk" data-act="activity-new">${icon('run')}<span>Cardio</span></button>
+      <button class="qk" data-go="/circuit">${icon('circuit')}<span>Zirkel</span></button>
+      <button class="qk" data-go="/friends">${icon('globe')}<span>Community</span></button>
+    </div>
 
     <section class="card hero">
       <div class="hero-row">
@@ -438,6 +457,8 @@ const home = {
   },
   actions: {
     quick: () => startWorkout(),
+    'next-quote': () => { quoteShift++; const p = document.querySelector('.mindset p'); if (p) { p.classList.remove('in'); void p.offsetWidth; p.textContent = `„${quoteOfDay(quoteShift)}“`; p.classList.add('in'); } },
+    'activity-new': () => activitySheet(),
     'start-rt': (el) => startRoutine(el.dataset.id),
     install: () => showInstallGuide(),
     backup: () => exportBackup(),
@@ -463,6 +484,8 @@ const training = {
     <div class="row2">
       <button class="card tile" data-act="new-rt">${icon('plus')}<b>Neuer Plan</b></button>
       <button class="card tile" data-go="/exercises">${icon('dumbbell')}<b>Übungen</b></button>
+      <button class="card tile" data-go="/circuit">${icon('circuit')}<b>Zirkel</b><small>Stationen · Zeit · Runden</small></button>
+      <button class="card tile" data-act="activity-new">${icon('run')}<b>Cardio & Sport</b><small>Laufen, Schwimmen …</small></button>
     </div>
 
     <h2 class="sec">Meine Pläne <span class="count">${state.routines.length}</span></h2>
@@ -481,6 +504,7 @@ const training = {
   actions: {
     quick: () => startWorkout(),
     'new-rt': () => { routineDraft = null; go('/routine/new'); },
+    'activity-new': () => activitySheet(),
     'start-rt': (el) => startRoutine(el.dataset.id),
     tpl: async (el) => {
       const t = TEMPLATES[+el.dataset.i];
@@ -641,7 +665,7 @@ const summary = {
       </div>
       <div class="stats">
         <div class="stat"><span>Dauer</span><b>${fmtDur(st.duration)}</b></div>
-        <div class="stat"><span>Volumen</span><b>${fmtVol(st.vol)}</b></div>
+        ${w.circuit ? `<div class="stat"><span>Runden</span><b>${w.circuit.rounds}</b></div>` : `<div class="stat"><span>Volumen</span><b>${fmtVol(st.vol)}</b></div>`}
         <div class="stat"><span>Sätze</span><b>${st.sets}</b></div>
       </div>
       ${postSection(w)}
@@ -728,6 +752,8 @@ const historyView = {
     const daysIn = new Date(m.getFullYear(), m.getMonth() + 1, 0).getDate();
     const trained = new Map();
     for (const w of ws) { const k = new Date(w.start).toDateString(); trained.set(k, (trained.get(k) || 0) + 1); }
+    const acts = sortedActivities();
+    const actDays = new Set(acts.map((a) => new Date(a.ts).toDateString()));
     const monthCount = ws.filter((w) => { const d = new Date(w.start); return d.getMonth() === m.getMonth() && d.getFullYear() === m.getFullYear(); }).length;
     let cells = '';
     for (let i = 0; i < first; i++) cells += '<span></span>';
@@ -737,14 +763,16 @@ const historyView = {
       const gl = (state.goals || []).filter((g) => !g.achievedAt && new Date(g.deadline).toDateString() === dt.toDateString());
       const dw = on ? ws.find((w) => new Date(w.start).toDateString() === dt.toDateString()) : null;
       const ph = dw && state.posts.find((p) => p.photo && new Date(p.ts).toDateString() === dt.toDateString());
-      cells += `<${dw ? 'button' : 'span'} class="d ${on ? 'on' : ''} ${ph ? 'ph-d' : ''} ${gl.length ? 'goal-d' : ''} ${dt.toDateString() === now.toDateString() ? 'today' : ''}" ${dw ? `data-go="/workout/${dw.id}"` : ''} ${gl.length ? `title="Ziel: ${esc(gl.map(goalTitle).join(', '))}"` : ''}>${ph ? `<img data-photo="p:${esc(ph.id)}" alt="">` : ''}<em>${d}</em></${dw ? 'button' : 'span'}>`;
+      const ad = actDays.has(dt.toDateString());
+      cells += `<${dw ? 'button' : 'span'} class="d ${on ? 'on' : ''} ${ad ? 'act-d' : ''} ${ph ? 'ph-d' : ''} ${gl.length ? 'goal-d' : ''} ${dt.toDateString() === now.toDateString() ? 'today' : ''}" ${dw ? `data-go="/workout/${dw.id}"` : ''} ${gl.length ? `title="Ziel: ${esc(gl.map(goalTitle).join(', '))}"` : ''}>${ph ? `<img data-photo="p:${esc(ph.id)}" alt="">` : ''}<em>${d}</em></${dw ? 'button' : 'span'}>`;
     }
     // Gruppiert nach Monat
     let groups = '', cur = '';
-    for (const w of ws) {
-      const label = fmtDate(w.start, { month: 'long', year: 'numeric' });
+    const items = [...ws.map((w) => ({ ts: w.start, w })), ...acts.map((a) => ({ ts: a.ts, a }))].sort((x, y) => y.ts - x.ts);
+    for (const it of items) {
+      const label = fmtDate(it.ts, { month: 'long', year: 'numeric' });
       if (label !== cur) { cur = label; groups += `<h2 class="sec">${label}</h2>`; }
-      groups += workoutCard(w);
+      groups += it.w ? workoutCard(it.w) : activityCard(it.a);
     }
     return `<div class="title-row"><h1 class="title">Verlauf</h1><button class="btn btn-soft sm" data-act="log">${icon('plus')} Nachtragen</button></div>
       <section class="card cal-card">
@@ -752,15 +780,20 @@ const historyView = {
           <div><b>${m.toLocaleDateString('de-DE', { month: 'long', year: 'numeric' })}</b><small>${monthCount} ${monthCount === 1 ? 'Training' : 'Trainings'}</small></div>
           <button class="icon-btn" data-act="m-next">${icon('chev')}</button></div>
         <div class="cal">${['M', 'D', 'M', 'D', 'F', 'S', 'S'].map((d) => `<span class="dh">${d}</span>`).join('')}${cells}</div>
-        ${(() => { const gm = (state.goals || []).filter((g) => !g.achievedAt && new Date(g.deadline).getMonth() === m.getMonth() && new Date(g.deadline).getFullYear() === m.getFullYear()); return gm.length ? `<div class="cal-goals">${gm.map((g) => `<button class="cal-goal" data-go="/goals"><i></i>${fmtDate(g.deadline, { day: 'numeric', month: 'short' })} · ${esc(goalTitle(g))}</button>`).join('')}</div>` : `<div class="cal-legend"><span><i class="lg-on"></i>Training</span><span><i class="lg-goal"></i>Ziel-Frist</span><span>Tag antippen = Tagebuch</span></div>`; })()}
+        ${(() => { const gm = (state.goals || []).filter((g) => !g.achievedAt && new Date(g.deadline).getMonth() === m.getMonth() && new Date(g.deadline).getFullYear() === m.getFullYear()); return gm.length ? `<div class="cal-goals">${gm.map((g) => `<button class="cal-goal" data-go="/goals"><i></i>${fmtDate(g.deadline, { day: 'numeric', month: 'short' })} · ${esc(goalTitle(g))}</button>`).join('')}</div>` : `<div class="cal-legend"><span><i class="lg-on"></i>Training</span><span><i class="lg-act"></i>Cardio</span><span><i class="lg-goal"></i>Ziel-Frist</span><span>Tag antippen = Tagebuch</span></div>`; })()}
       </section>
-      ${ws.length ? groups : `<div class="empty">${icon('calendar')}<p>Hier erscheinen deine Trainings.<br>Starte dein erstes – du wirst es nicht bereuen.</p><button class="btn btn-primary" data-act="quick">${icon('play')} Training starten</button></div>`}`;
+      ${items.length ? groups : `<div class="empty">${icon('calendar')}<p>Hier erscheinen deine Trainings.<br>Starte dein erstes – du wirst es nicht bereuen.</p><button class="btn btn-primary" data-act="quick">${icon('play')} Training starten</button></div>`}`;
   },
   actions: {
     'm-prev': () => { calMonth = new Date(calMonth.getFullYear(), calMonth.getMonth() - 1, 1); refresh(); },
     'm-next': () => { calMonth = new Date(calMonth.getFullYear(), calMonth.getMonth() + 1, 1); refresh(); },
     quick: () => startWorkout(),
-    log: () => { editDraft = null; go('/workout/new/edit'); },
+    log: async () => {
+      const v = await actionSheet('Nachtragen', [{ label: 'Krafttraining nachtragen', value: 'w', icon: 'dumbbell' }, { label: 'Cardio & Sport eintragen', value: 'a', icon: 'run' }]);
+      if (v === 'w') { editDraft = null; go('/workout/new/edit'); }
+      if (v === 'a') activitySheet();
+    },
+    activity: (el) => activityMenu(el.dataset.id),
   },
 };
 
@@ -1239,10 +1272,22 @@ const profile = {
         <div class="row"><span class="row-ic">${icon('eye')}</span><span class="row-txt"><b>Bildschirm anlassen</b></span>${sw(s.keepAwake, 'tg-awake')}</div>
       </div>
 
+      <h2 class="sec">Benachrichtigungen</h2>
+      <div class="list">
+        <div class="row"><span class="row-ic">${icon('bell')}</span><span class="row-txt"><b>Erinnern & Updates</b><small>${notifySupported() ? 'Nach 7, 14, 30 Tagen ohne Training – mit klarer Ansage. Und bei neuen Updates.' : isIOS() ? 'Auf dem iPhone: erst „Zum Home-Bildschirm“, dann hier einschalten' : 'Dieser Browser kann keine Benachrichtigungen'}</small></span>${notifySupported() ? sw(notifyOn(), 'tg-notify') : ''}</div>
+        ${notifyOn() ? `<button class="row" data-act="test-notify"><span class="row-ic">${icon('bolt')}</span><span class="row-txt"><b>Test-Benachrichtigung</b></span>${icon('chev', 'faint')}</button>` : ''}
+      </div>
+      ${isLoggedIn() ? `<h2 class="sec">Community</h2>
+      <div class="list">
+        <div class="row"><span class="row-ic">${icon('globe')}</span><span class="row-txt"><b>Öffentliches Profil</b><small>${s.publicProfile !== false ? 'Jeder kann dein Profil sehen und dich adden' : 'Nur Freunde und Gruppen sehen dein Profil'}</small></span>${sw(s.publicProfile !== false, 'tg-public')}</div>
+        <button class="row" data-go="/u/${esc(currentUser()?.id || '')}"><span class="row-ic">${icon('user')}</span><span class="row-txt"><b>Mein öffentliches Profil ansehen</b></span>${icon('chev', 'faint')}</button>
+      </div>` : ''}
+
       <h2 class="sec">Aussehen</h2>
       <div class="list">
         ${row('sun', 'Licht', theme, 'theme')}
         <button class="row" data-act="accent"><span class="row-ic">${icon('drop')}</span><span class="row-txt"><b>Akzentfarbe</b></span><span class="row-val"><i class="swatch-dot" style="background:${acc}"></i></span>${icon('chev', 'faint')}</button>
+        ${winterOn() ? `<div class="row"><span class="row-ic">${icon('snow')}</span><span class="row-txt"><b>Schneefall</b><small>Winter-Edition – bis Silvester</small></span>${sw(s.snow !== false, 'tg-snow')}</div>` : ''}
       </div>
 
       <h2 class="sec">Daten</h2>
@@ -1253,7 +1298,7 @@ const profile = {
         <button class="row danger" data-act="reset"><span class="row-ic">${icon('trash')}</span><span class="row-txt"><b>Alle Daten löschen</b></span></button>
       </div>
       <input type="file" id="imp-file" accept="application/json,.json" hidden>
-      <p class="fine center brand-foot">${logoMark(22)} Down 4.7</p>`;
+      <p class="fine center brand-foot">${logoMark(22)} Down ${APP_VERSION.replace(/\.0$/, '')}</p>`;
   },
   actions: {
     avatar: () => avatarSheet(),
@@ -1286,6 +1331,10 @@ const profile = {
     'acc-info': () => openSheet(`<div class="dlg"><h3>Konto & Sync</h3><p>Für Konten braucht Down einen Server. Der Betreiber dieser Seite trägt dazu einmalig die Supabase-Zugangsdaten in <b>js/config.js</b> ein (Anleitung in der README). Bis dahin speichert Down alles sicher auf diesem Gerät.</p><button class="btn btn-soft wide" data-close>Alles klar</button></div>`),
     'tg-sound': () => { state.settings.sound = !state.settings.sound; save(); refresh(); },
     'tg-awake': () => { state.settings.keepAwake = !state.settings.keepAwake; save(); refresh(); },
+    'tg-snow': () => { state.settings.snow = state.settings.snow === false; save(); applyWinter(); refresh(); },
+    'tg-public': () => { state.settings.publicProfile = state.settings.publicProfile === false; save(); refresh(); syncNow(); },
+    'tg-notify': async () => { if (notifyOn()) await disableNotify(); else if (await enableNotify()) toast('Benachrichtigungen an. Wir melden uns, wenn du nachlässt.'); refresh(); },
+    'test-notify': () => testNotify(),
     install: () => showInstallGuide(),
     export: () => exportBackup(),
     import: () => document.getElementById('imp-file').click(),
@@ -1337,5 +1386,5 @@ export const globalActions = {
 
 export const views = {
   home, training, routine: routineView, active, summary, history: historyView,
-  workout: workoutView, workoutEdit, stats: statsView, exercises: exercisesView, exercise: exerciseView, profile, goals: goalsView, friends: friendsView,
+  workout: workoutView, workoutEdit, stats: statsView, exercises: exercisesView, exercise: exerciseView, profile, goals: goalsView, friends: communityView, user: userView, group: groupView, circuit: circuitView,
 };

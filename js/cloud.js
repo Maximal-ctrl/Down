@@ -127,6 +127,8 @@ export function takeAuthRedirect() {
 /* ---------- Datenbank ---------- */
 export const rest = (table, query = '', opts = {}) => api(`/rest/v1/${table}${query ? '?' + query : ''}`, opts);
 export const rpc = (fn, args = {}) => api(`/rest/v1/rpc/${fn}`, { method: 'POST', body: args });
+/** RPC, die auch ohne Konto geht (z. B. Push-Abo speichern) */
+export const rpcAny = (fn, args = {}) => (session ? api : raw)(`/rest/v1/rpc/${fn}`, { method: 'POST', body: args, ...(session ? {} : { auth: false }) });
 
 /* ---------- Fotos ---------- */
 export async function uploadPhoto(path, blob) {

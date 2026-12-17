@@ -197,6 +197,82 @@ Schlingentrainer-Beincurls|beinbeuger|gesaess|legcurl|b|SC|einbeinig
 Schlingentrainer-Pike|bauch|schultern|plank|b|SC|Knie anziehen
 `;
 
+// Ausdauer, Sportarten & Freizeit (Down 5.0)
+const CARDIO = `
+Joggen|cardio|quadrizeps,waden|cardio|c|SO|locker;im Wald;am Strand;im Schnee;mit Hund;mit Kinderwagen;Nüchternlauf;Regenerationslauf
+Dauerlauf|cardio|quadrizeps,waden|cardio|c|SO|lang;Grundlagenausdauer (Zone 2);Fahrtspiel;progressiv;Halbmarathon-Training;Marathon-Training
+Sprinttraining|cardio|quadrizeps,beinbeuger,gesaess|cardio|c|SO|100 m;200 m;400 m;Bergsprint;Pyramide;fliegende Sprints;Treppensprints
+Laufband-Training|cardio|quadrizeps,waden|cardio|c|MA|12-3-30;Intervalle 1:1;Rückwärts gehen;seitliches Gehen;Hill Climb;Zone 2
+Gehen|cardio|quadrizeps,waden|cardio|c|SO|zügig;Spaziergang;Nordic Walking;Walking mit Gewichtsweste;Treppen;Bergauf
+Trailrunning|cardio|quadrizeps,waden,gesaess|cardio|c|SO|bergauf;bergab;Ultra
+Crosslauf|cardio|quadrizeps,waden|cardio|c|SO|Gelände;Wiese
+Orientierungslauf|cardio|quadrizeps|cardio|c|SO|Sprint;Langdistanz
+Schwimmtraining|cardio|ruecken,schultern,brust|cardio|c|SO|Kraul Technik;Brust Technik;Rücken Technik;Delfin Technik;Lagen;Intervalle 100 m;Sprints 50 m;Ausdauer 1500 m;mit Pullbuoy;mit Flossen;mit Paddles;Beinschlag mit Brett;Freiwasser;im Meer
+Aquajogging|cardio|quadrizeps,beinbeuger|cardio|c|SO|Intervalle;Tiefwasser
+Aquafitness|cardio|ganzkoerper|cardio|c|SO|Aqua-Zumba;Aqua-Cycling
+Wassergymnastik|cardio|ganzkoerper|cardio|c|SO|sanft
+Radtour|cardio|quadrizeps,waden|cardio|c|SO|Stadt;Gravel;E-Bike;Bergauf;Pendeln zur Arbeit;Langstrecke
+Ergometer|cardio|quadrizeps|cardio|c|MA|Intervalle;Zone 2;Sprint;Bergprofil;Liegerad
+Indoor Cycling|cardio|quadrizeps,waden|cardio|c|MA|Kurs;Intervalle;Ausdauer;Tabata
+Rudern|cardio|ruecken,quadrizeps,bizeps|cardio|c|MA,SO|Intervalle 250 m@MA;2000 m Test@MA;Ausdauer@MA;Ruderboot@SO;Kajak@SO;Kanu@SO;Stand-up-Paddling@SO;Drachenboot@SO
+Ellipsentrainer|cardio|quadrizeps,gesaess|cardio|c|MA|rückwärts;Intervalle;ohne Hände
+Stepper|cardio|gesaess,waden|cardio|c|MA|Intervalle;seitlich
+Treppenlauf|cardio|gesaess,quadrizeps,waden|cardio|c|SO|Stadion;Hochhaus;zwei Stufen auf einmal
+Hampelmann|cardio|waden,schultern|cardio|c|KG|Intervalle;Seal Jacks;Power Jacks
+High Knees|cardio|quadrizeps,bauch|cardio|c|KG|Intervalle;auf der Stelle
+Butt Kicks|cardio|beinbeuger|cardio|c|KG|Intervalle
+Skater Jumps|cardio|gesaess,quadrizeps|cardio|c|KG|Intervalle
+Shuttle Runs|cardio|quadrizeps|cardio|c|SO|5-10-5;Beep-Test;Yo-Yo-Test
+Schlitten schieben|cardio|quadrizeps,gesaess|cardio|c|SO|schwer;Sprint;Rückwärts ziehen
+HIIT|cardio|ganzkoerper|cardio|c|KG|Tabata;EMOM;20/10;40/20;Pyramide;Partner-HIIT
+Zirkeltraining|cardio|ganzkoerper|cardio|c|KG,SO|Stationen@SO;Bodyweight@KG;Bootcamp@SO
+Bootcamp|cardio|ganzkoerper|cardio|c|SO|draußen;Kurs
+CrossFit-WOD|cardio|ganzkoerper|cardio|c|SO|AMRAP;For Time;EMOM;Hero WOD;Chipper
+Hyrox-Training|cardio|ganzkoerper|cardio|c|SO|Simulation;Stationen;Lauf-Intervalle
+Boxen|cardio|schultern,bauch|cardio|c|SO|Sandsack;Pratzen;Schattenboxen;Sparring;Seil & Sack;Technik
+Kickboxen|cardio|ganzkoerper|cardio|c|SO|Sandsack;Pratzen;Sparring;Technik
+Muay Thai|cardio|ganzkoerper|cardio|c|SO|Sandsack;Pratzen;Clinch;Technik
+Kampfsport|cardio|ganzkoerper|cardio|c|SO|Judo;Karate;Taekwondo;Brazilian Jiu-Jitsu;Ringen;MMA;Krav Maga;Kung Fu;Aikido;Capoeira
+Tanzen|cardio|ganzkoerper|cardio|c|SO|Zumba;Hip-Hop;Salsa;Standard;Latein;Ballett;Breakdance;Jazz Dance;Dance Fitness;Line Dance
+Aerobic|cardio|ganzkoerper|cardio|c|SO|Step-Aerobic;Low Impact;High Impact;Kurs
+Fußball|cardio|quadrizeps,beinbeuger|cardio|c|SO|Spiel;Training;Futsal;Bolzen
+Basketball|cardio|quadrizeps,schultern|cardio|c|SO|Spiel;Training;Streetball 3x3;Würfe üben
+Handball|cardio|schultern,quadrizeps|cardio|c|SO|Spiel;Training
+Volleyball|cardio|schultern,quadrizeps|cardio|c|SO|Halle;Beachvolleyball
+Tennis|cardio|schultern,unterarme|cardio|c|SO|Einzel;Doppel;Training
+Badminton|cardio|schultern|cardio|c|SO|Einzel;Doppel
+Squash|cardio|schultern,quadrizeps|cardio|c|SO|Spiel
+Padel|cardio|schultern|cardio|c|SO|Spiel
+Tischtennis|cardio|unterarme|cardio|c|SO|Spiel;Training
+Hockey|cardio|quadrizeps|cardio|c|SO|Feldhockey;Eishockey;Inlinehockey
+American Football|cardio|ganzkoerper|cardio|c|SO|Training;Spiel
+Rugby|cardio|ganzkoerper|cardio|c|SO|Training;Spiel
+Golf|cardio|bauch,unterarme|cardio|c|SO|18 Loch zu Fuß;Driving Range
+Klettern|cardio|ruecken,unterarme,bizeps|cardio|c|SO|Bouldern;Seilklettern;Speed;Outdoor;Klettersteig
+Skifahren|cardio|quadrizeps,gesaess|cardio|c|SO|Piste;Tiefschnee;Skitour;Langlauf klassisch;Langlauf Skating
+Snowboarden|cardio|quadrizeps,bauch|cardio|c|SO|Piste;Freestyle;Splitboard-Tour
+Schneeschuhwandern|cardio|quadrizeps,waden|cardio|c|SO|Tour
+Eislaufen|cardio|quadrizeps,gesaess|cardio|c|SO|Schlittschuh;Eisschnelllauf
+Inlineskaten|cardio|quadrizeps,gesaess|cardio|c|SO|Fitness;Speed;Rollschuh
+Skateboarden|cardio|quadrizeps|cardio|c|SO|Cruisen;Park;Longboard
+Surfen|cardio|schultern,ruecken|cardio|c|SO|Wellenreiten;Kitesurfen;Windsurfen;Wakeboarden
+Segeln|cardio|ruecken,unterarme|cardio|c|SO|Jolle
+Reiten|cardio|beinbeuger,bauch|cardio|c|SO|Ausritt;Dressur;Springen
+Bergsteigen|cardio|quadrizeps,waden|cardio|c|SO|Hochtour;Gipfeltour
+Wanderung|cardio|quadrizeps,waden|cardio|c|SO|Tagestour;Mehrtagestour;Bergwanderung;Fernwanderweg
+Spinning-Kurs|cardio|quadrizeps|cardio|c|MA|45 min;60 min
+Trampolin|cardio|waden,bauch|cardio|c|SO|Jumping Fitness;Freestyle
+Hula-Hoop|cardio|bauch|cardio|c|SO|mit Gewicht
+Yoga|ganzkoerper|bauch|cardio|t|SO|Vinyasa;Power Yoga;Hatha;Yin;Ashtanga;Hot Yoga;Morgenroutine
+Pilates|bauch|ganzkoerper|cardio|t|SO|Matte;Reformer
+Mobility|ganzkoerper||cardio|t|SO|Ganzkörper;Hüfte;Schultern;Wirbelsäule;Faszienrolle
+Dehnen|ganzkoerper||cardio|t|SO|Ganzkörper;nach dem Training;Spagat-Training;Beine;Oberkörper
+Gartenarbeit|cardio|ruecken,unterarme|cardio|c|SO|Umgraben;Holz hacken;Rasen mähen
+Schneeschaufeln|cardio|ruecken,schultern|cardio|c|SO|schwer
+Spielplatz-Workout|cardio|ganzkoerper|cardio|c|KG|Calisthenics-Park;Parkour
+Calisthenics-Session|ganzkoerper|ruecken,brust|cardio|c|KG|Skills;Ausdauer;Freestyle
+`;
+
 const slug = (s) => s.toLowerCase().replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss')
   .replace(/[¼]/g, '14').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 
@@ -213,7 +289,7 @@ const SKIP = new Set([
 
 export function generate() {
   const out = [];
-  for (const line of F.trim().split('\n')) {
+  for (const line of (F.trim() + '\n' + CARDIO.trim()).split('\n')) {
     const [base, muscle, sec, pattern, type, eqs, mods] = line.split('|');
     const equips = eqs.split(',');
     const variants = [['', equips]];

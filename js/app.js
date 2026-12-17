@@ -8,6 +8,9 @@ import { initBackground, applySky, onThemeChange } from './bg.js';
 import { applyAccent } from './theme.js';
 import { initSync } from './sync.js';
 import { takeAuthRedirect, updatePassword } from './cloud.js';
+import { circuitMini, tickMini } from './circuit.js';
+import { initNotify } from './notify.js';
+import { applyWinter } from './winter.js';
 
 const viewEl = document.getElementById('view');
 let current = null, currentName = '';
@@ -28,8 +31,11 @@ const ROUTES = [
   [/^\/goals$/, 'goals'],
   [/^\/friends$/, 'friends'],
   [/^\/friends\/add\/([\w-]+)$/, 'friends'],
+  [/^\/u\/([\w-]+)$/, 'user'],
+  [/^\/g\/([\w-]+)$/, 'group'],
+  [/^\/circuit$/, 'circuit'],
 ];
-const TAB_OF = { home: 'home', training: 'training', exercises: 'training', exercise: 'training', history: 'history', workout: 'history', stats: 'stats', profile: 'home', goals: 'home', friends: 'friends' };
+const TAB_OF = { home: 'home', training: 'training', exercises: 'training', exercise: 'training', history: 'history', workout: 'history', stats: 'stats', profile: 'home', goals: 'home', friends: 'friends', user: 'friends', group: 'friends', circuit: 'training' };
 
 function parse() {
   const h = location.hash.replace(/^#/, '') || '/';
@@ -87,6 +93,7 @@ viewEl.addEventListener('focusin', (e) => { if (e.target.matches('.set-in')) set
 
 /* ---------- Laufende Uhr & Mini-Leiste ---------- */
 function tickElapsed() {
+  tickMini();
   if (!state.active) return;
   const s = (Date.now() - state.active.start) / 1000;
   document.querySelectorAll('[data-elapsed]').forEach((el) => { el.textContent = fmtClock(s); });
@@ -95,9 +102,10 @@ setInterval(tickElapsed, 1000);
 
 function renderMini() {
   const el = document.getElementById('mini');
-  const show = !!state.active && !current?.focus;
+  const circ = state.circuit?.phase === 'run' && !current?.focus;
+  const show = (!!state.active || circ) && !current?.focus;
   document.body.classList.toggle('has-mini', show);
-  el.innerHTML = show ? `<button class="mini" data-go="/active"><span class="pulse"></span>
+  el.innerHTML = circ ? circuitMini() : show ? `<button class="mini" data-go="/active"><span class="pulse"></span>
     <span class="mini-t"><b>${esc(state.active.name)}</b><small>Training läuft · <span data-elapsed></span></small></span>
     <span class="mini-go">Weiter ${icon('chev')}</span></button>` : '';
 }
@@ -106,6 +114,7 @@ function renderMini() {
 function applyTheme() {
   applySky();
   applyAccent();
+  applyWinter();
 }
 onThemeChange(() => applyAccent());
 window.addEventListener('down:theme', applyTheme);
@@ -128,6 +137,7 @@ if (state.active) keepAwake(true);
 if (!state.settings.onboarded) showOnboarding();
 else import('./cover.js').then((m) => m.splash());
 initSync();
+initNotify();
 authBack?.then(async (r) => {
   if (r.error) return confirmDialog('Link funktioniert nicht', r.error, 'OK');
   if (r.type === 'recovery') return newPasswordDialog();
@@ -150,6 +160,6 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
   let had = !!navigator.serviceWorker.controller;
   navigator.serviceWorker.addEventListener('controllerchange', () => {
     if (!had) { had = true; return; }
-    toast('Down wurde aktualisiert', { action: 'Neu laden', onAction: () => location.reload() });
+    toast('Es gibt ein neues Update – check\'s direkt aus 🔥', { action: 'Neu laden', onAction: () => location.reload(), duration: 12000 });
   });
 }

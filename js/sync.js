@@ -6,7 +6,7 @@ import { getPhoto, putPhoto } from './photos.js';
 import { mySnapshot } from './friends.js';
 import { myAvatar } from './util.js';
 
-const LISTS = ['workouts', 'routines', 'goals', 'body', 'customExercises', 'posts', 'friends'];
+const LISTS = ['workouts', 'routines', 'goals', 'body', 'customExercises', 'posts', 'friends', 'activities'];
 const MAPS = ['settings', 'exPrefs'];
 const LOCAL_ONLY = new Set(['onboarded']);
 const SYNC_KEY = 'down:sync', CACHE_KEY = 'down:cloud';
@@ -143,7 +143,11 @@ async function syncData(me) {
   throw new CloudError('Sync-Konflikt – versuche es gleich nochmal.');
 }
 
-const postRow = (p, uid) => ({ id: p.id, user_id: uid, workout_id: p.workoutId || null, text: p.text || '', photo: p.photo ? `${uid}/${p.id}.jpg` : null, stats: p.stats || null, created_at: new Date(p.ts).toISOString() });
+const postRow = (p, uid, v5 = true) => ({ id: p.id, user_id: uid, workout_id: p.workoutId || p.activityId || null, text: p.text || '', photo: p.photo ? `${uid}/${p.id}.jpg` : null, stats: p.stats || null, created_at: new Date(p.ts).toISOString(),
+  ...(v5 ? { visibility: p.vis === 'friends' ? 'friends' : 'public', kind: p.kind || 'workout', detail: p.detail || null } : {}) });
+/** Server noch ohne 5.0-Spalten (schema.sql nicht neu ausgeführt)? Dann im alten Format weiter – nichts bricht. */
+const oldSchema = (e) => e instanceof CloudError && (e.status === 400 || e.status === 404) && /column|schema cache|PGRST204|could not find/i.test(e.message);
+const v5 = () => cloud.v5 !== false;
 
 const PROFILE_EVERY = 6 * 60 * 60 * 1000; // Stand für Freunde spätestens alle 6 h auffrischen
 
@@ -151,12 +155,15 @@ async function syncProfileAndPosts(me) {
   // Profil + Stand für Freunde – nur hochladen, wenn sich etwas geändert hat
   const snap = { ...mySnapshot(), a: myAvatar() || null };
   const name = state.settings.name || me.email.split('@')[0];
-  const ph = hash([name, { ...snap, t: 0 }]);
+  const ph = hash([name, { ...snap, t: 0 }, state.settings.publicProfile !== false]);
   if (ph !== meta.ph || !cloud.me?.code || Date.now() - (meta.pt || 0) > PROFILE_EVERY) {
-    const prof = await rest('profiles', 'on_conflict=id&select=code,name', {
-      method: 'POST', headers: { Prefer: 'resolution=merge-duplicates,return=representation' },
-      body: { id: me.id, name, snapshot: snap, updated_at: new Date().toISOString() },
-    });
+    const body = { id: me.id, name, snapshot: snap, updated_at: new Date().toISOString() };
+    const up = (b) => rest('profiles', 'on_conflict=id&select=code,name', { method: 'POST', headers: { Prefer: 'resolution=merge-duplicates,return=representation' }, body: b });
+    let prof;
+    if (v5()) {
+      try { prof = await up({ ...body, is_public: state.settings.publicProfile !== false }); } catch (e) { if (!oldSchema(e)) throw e; cloud.v5 = false; }
+    }
+    if (!prof) prof = await up(body);
     cloud.me = { code: prof?.[0]?.code || cloud.me?.code || '', name: prof?.[0]?.name || name };
     localStorage.setItem(CACHE_KEY, JSON.stringify(cloud));
     meta.ph = ph; meta.pt = Date.now();
@@ -172,8 +179,11 @@ async function syncProfileAndPosts(me) {
   }
   if (uploaded) { applying = true; save(true); applying = false; again = true; } // „hochgeladen“-Markierung gleich mitsyncen
   const posts = state.posts.filter((p) => !p.photo || p.up);
-  const psh = hash(posts.map((p) => postRow(p, me.id)));
-  if (posts.length && psh !== meta.psh) await rest('posts', 'on_conflict=id', { method: 'POST', headers: { Prefer: 'resolution=merge-duplicates,return=minimal' }, body: posts.map((p) => postRow(p, me.id)) });
+  const psh = hash([v5(), posts.map((p) => postRow(p, me.id))]);
+  if (posts.length && psh !== meta.psh) {
+    const send = (n) => rest('posts', 'on_conflict=id', { method: 'POST', headers: { Prefer: 'resolution=merge-duplicates,return=minimal' }, body: posts.map((p) => postRow(p, me.id, n)) });
+    if (v5()) { try { await send(true); } catch (e) { if (!oldSchema(e)) throw e; cloud.v5 = false; await send(false); } } else await send(false);
+  }
   const gone = (meta.posts || []).filter((id) => !state.posts.some((p) => p.id === id));
   if (gone.length) await rest('posts', `id=in.(${gone.map(encodeURIComponent).join(',')})&user_id=eq.${me.id}`, { method: 'DELETE' });
   meta.posts = posts.map((p) => p.id);
@@ -183,16 +193,24 @@ async function syncProfileAndPosts(me) {
 async function pullFriends() {
   const friends = await rpc('get_friends');
   const feed = await rpc('friend_feed', { since: new Date(Date.now() - 45 * 864e5).toISOString() });
-  cloud = { me: cloud.me, friends: friends || [], feed: feed || [], at: Date.now() };
+  let groups = cloud.groups || [];
+  try { groups = (await rpc('my_groups')) || []; cloud.v5 = true; } catch (e) { if (e.status === 404) { cloud.v5 = false; groups = []; } else if (!(e instanceof CloudError)) throw e; }
+  cloud = { ...cloud, friends: friends || [], feed: feed || [], groups, at: Date.now() };
   localStorage.setItem(CACHE_KEY, JSON.stringify(cloud));
   window.dispatchEvent(new Event('down:cloud'));
 }
 
+/** Pfade der Fotos aus Feed, Profilen und Gruppen (Schlüssel 'c:<postId>') */
+const photoPaths = new Map();
+export function registerPhotos(posts = []) { for (const p of posts) if (p?.photo) photoPaths.set('c:' + p.id, p.photo); }
+export const saveCloud = () => { try { localStorage.setItem(CACHE_KEY, JSON.stringify(cloud)); } catch { /* voll */ } };
+registerPhotos(cloud.pub?.posts); registerPhotos(cloud.frs?.posts);
+
 /** Foto nachladen, das nicht auf diesem Gerät liegt (Freunde oder eigenes von anderem Gerät) – danach offline verfügbar */
 export async function remotePhoto(key) {
   if (!navigator.onLine || !isLoggedIn()) return null;
-  let path = null;
-  if (key.startsWith('f:')) path = cloud.feed.find((p) => 'f:' + p.id === key)?.photo;
+  let path = photoPaths.get(key) || null;
+  if (path) { /* Community-Beitrag */ } else if (key.startsWith('f:')) path = cloud.feed.find((p) => 'f:' + p.id === key)?.photo;
   else if (key.startsWith('p:')) { const p = state.posts.find((x) => 'p:' + x.id === key); if (p?.photo && p.up) path = `${currentUser().id}/${p.id}.jpg`; }
   if (!path) return null;
   const blob = await downloadPhoto(path);
@@ -202,6 +220,7 @@ export async function remotePhoto(key) {
 
 export function clearCloudCache() {
   cloud = { me: null, friends: [], feed: [] };
+  photoPaths.clear();
   localStorage.removeItem(CACHE_KEY);
   setStatus('local');
 }
