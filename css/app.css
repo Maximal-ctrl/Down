@@ -1168,3 +1168,6 @@ html.winter [data-view="home"] .home-top h1.title::before { content: ''; positio
 #garland .gl-b.b { fill: #6FB8FF; filter: drop-shadow(0 0 3px #6FB8FF); }
 @keyframes glw { 50% { opacity: .45; } }
 @media (prefers-reduced-motion: reduce) { #garland .gl-b { animation: none; } }
+.warn-row .row-ic { color: var(--warn); }
+.app-upd { border: 1.5px solid color-mix(in srgb, var(--accent) 50%, transparent); }
+a.row { text-decoration: none; color: inherit; }

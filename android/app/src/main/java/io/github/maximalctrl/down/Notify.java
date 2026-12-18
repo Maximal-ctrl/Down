@@ -37,6 +37,12 @@ final class Notify {
         {"90 Tage. Der beste Zeitpunkt war vor drei Monaten. Der zweitbeste ist jetzt."},
     };
 
+    static boolean allowed(Context c) {
+        if (Build.VERSION.SDK_INT >= 33 && c.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) return false;
+        NotificationManager nm = c.getSystemService(NotificationManager.class);
+        return nm == null || nm.areNotificationsEnabled();
+    }
+
     static SharedPreferences prefs(Context c) { return c.getSharedPreferences("down", Context.MODE_PRIVATE); }
 
     static void channels(Context c) {

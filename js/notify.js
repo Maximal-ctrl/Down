@@ -4,13 +4,25 @@ import { state, save } from './store.js';
 import { cloudReady, rpcAny } from './cloud.js';
 import { toast } from './util.js';
 
-export const APP_VERSION = '5.1.0';
+export const APP_VERSION = '5.1.1';
+/** Neueste Android-App-Version (download/Down.apk) */
+export const APK_LATEST = 2.1;
+/** Direkter Download über GitHub – öffnet sich auch aus alten App-Versionen im Browser */
+export const APK_DIRECT = 'https://raw.githubusercontent.com/Maximal-ctrl/Down/main/download/Down.apk';
 export const VAPID_PUBLIC = 'BOIHql-w27elKQIvG01XFfYPzgh1KhOEabzM59N_00_sR9HmpbH7ta-s48qpi_-6_8BxfJ86bKQZNavk4ADsOLc';
 
 const A = () => window.DownAndroid;
 const nativeOK = () => !!A()?.setNotify;
+export const inApp = () => !!A();
+export const appVersion = () => { try { return parseFloat(A()?.version?.() || '0') || 0; } catch { return 0; } };
+/** Android-App zu alt (ohne Benachrichtigungen) */
+export const appOutdated = () => inApp() && appVersion() < APK_LATEST;
+export const needsAppUpdate = () => inApp() && !nativeOK();
+/** Android: Erlaubnis da? (null = unbekannt / nicht Android) */
+export const nativeAllowed = () => { try { return A()?.notifyAllowed ? !!A().notifyAllowed() : null; } catch { return null; } };
+export const openNotifySettings = () => A()?.openNotifySettings?.();
 export const webPushOK = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
-export const notifySupported = () => nativeOK() || (webPushOK() && cloudReady());
+export const notifySupported = () => nativeOK() || (!inApp() && webPushOK() && cloudReady());
 export const notifyOn = () => !!state.settings.notify;
 
 const lastWorkout = () => state.workouts.reduce((m, w) => Math.max(m, w.start || 0), 0);
@@ -39,6 +51,7 @@ export async function enableNotify() {
     if (ok === false) { toast('Erlaube Benachrichtigungen in den Android-Einstellungen'); return false; }
     A().setLastWorkout?.(lastWorkout());
     state.settings.notify = true; save(true);
+    if (nativeAllowed() === false) toast('Tippe im Android-Dialog auf „Zulassen“');
     return true;
   }
   if (!webPushOK()) { toast(/iphone|ipad/i.test(navigator.userAgent) ? 'Auf dem iPhone: Down erst zum Home-Bildschirm hinzufügen' : 'Dieser Browser kann keine Benachrichtigungen'); return false; }
@@ -66,7 +79,11 @@ export async function disableNotify() {
 
 export async function testNotify() {
   const title = 'Down', body = 'So sieht eine Erinnerung aus. Und jetzt: ab ins Gym.';
-  if (nativeOK() && A().testNotify) return A().testNotify(title, body);
+  if (nativeOK() && A().testNotify) {
+    const ok = A().testNotify(title, body);
+    if (ok === false) toast('Benachrichtigungen sind für Down blockiert – erlaube sie in den Einstellungen', { action: 'Öffnen', onAction: openNotifySettings });
+    return;
+  }
   try { const reg = await navigator.serviceWorker.ready; await reg.showNotification(title, { body, icon: 'icons/icon-192.png', tag: 'test' }); }
   catch { toast('Test fehlgeschlagen'); }
 }
