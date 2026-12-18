@@ -23,7 +23,7 @@ import { openPicker } from './picker.js';
 import { communityView, userView, groupView } from './community.js';
 import { circuitView } from './circuit.js';
 import { activitySheet, activityCard, activityMenu, sortedActivities } from './activity.js';
-import { notifySupported, notifyOn, enableNotify, disableNotify, testNotify, APP_VERSION } from './notify.js';
+import { notifySupported, notifyOn, enableNotify, disableNotify, testNotify, APP_VERSION, appOutdated, needsAppUpdate, nativeAllowed, openNotifySettings, APK_DIRECT } from './notify.js';
 import { winterOn, WINTER_QUOTES, applyWinter } from './winter.js';
 import { postSection, postSheet, postOf, showPhotos, moodTag } from './posts.js';
 import { cloudReady, isLoggedIn, currentUser, signIn, signUp, signOut, resetPassword } from './cloud.js';
@@ -440,6 +440,7 @@ const home = {
       ${weekStrip()}
     </section>
 
+    ${appOutdated() ? `<a class="card empty-cta app-upd" href="${APK_DIRECT}" rel="noopener">${icon('download')}<div><b>Neue App-Version</b><small>Mit Benachrichtigungen und Zirkel-Widget. Tippen zum Laden – Daten bleiben.</small></div>${icon('chev')}</a>` : ''}
     ${prCard()}
 
     ${goalsSection()}
@@ -1235,10 +1236,12 @@ export function authSheet({ mode = 'login' } = {}) {
 
 const profile = {
   mount() {
+    this._p = () => refresh();
+    window.addEventListener('down:notify-perm', this._p);
     this._h = () => { const el = document.getElementById('sync-txt'); if (el) { el.textContent = statusText(); el.className = 'sync-' + syncStatus.mode; } };
     window.addEventListener('down:sync', this._h);
   },
-  unmount() { window.removeEventListener('down:sync', this._h); },
+  unmount() { window.removeEventListener('down:sync', this._h); window.removeEventListener('down:notify-perm', this._p); },
   render() {
     const s = state.settings;
     const total = state.workouts.length;
@@ -1273,7 +1276,9 @@ const profile = {
 
       <h2 class="sec">Benachrichtigungen</h2>
       <div class="list">
-        <div class="row"><span class="row-ic">${icon('bell')}</span><span class="row-txt"><b>Erinnern & Updates</b><small>${notifySupported() ? 'Nach 7, 14, 30 Tagen ohne Training – mit klarer Ansage. Und bei neuen Updates.' : isIOS() ? 'Auf dem iPhone: erst „Zum Home-Bildschirm“, dann hier einschalten' : 'Dieser Browser kann keine Benachrichtigungen'}</small></span>${notifySupported() ? sw(notifyOn(), 'tg-notify') : ''}</div>
+        ${needsAppUpdate() ? `<a class="row" href="${APK_DIRECT}" rel="noopener"><span class="row-ic">${icon('bell')}</span><span class="row-txt"><b>App-Update nötig</b><small>Benachrichtigungen gibt es ab App-Version ${'2.1'}. Tippen, neue APK laden und installieren – deine Daten bleiben.</small></span>${icon('download', 'faint')}</a>`
+          : `<div class="row"><span class="row-ic">${icon('bell')}</span><span class="row-txt"><b>Erinnern & Updates</b><small>${notifySupported() ? 'Nach 7, 14, 30 Tagen ohne Training – mit klarer Ansage. Und bei neuen Updates.' : isIOS() ? 'Auf dem iPhone: erst „Zum Home-Bildschirm“, dann hier einschalten' : 'Dieser Browser kann keine Benachrichtigungen'}</small></span>${notifySupported() ? sw(notifyOn(), 'tg-notify') : ''}</div>`}
+        ${notifyOn() && nativeAllowed() === false ? `<button class="row warn-row" data-act="notify-settings"><span class="row-ic">${icon('info')}</span><span class="row-txt"><b>Von Android blockiert</b><small>Tippen und Benachrichtigungen für Down erlauben</small></span>${icon('chev', 'faint')}</button>` : ''}
         ${notifyOn() ? `<button class="row" data-act="test-notify"><span class="row-ic">${icon('bolt')}</span><span class="row-txt"><b>Test-Benachrichtigung</b></span>${icon('chev', 'faint')}</button>` : ''}
       </div>
       ${isLoggedIn() ? `<h2 class="sec">Community</h2>
@@ -1334,6 +1339,7 @@ const profile = {
     'tg-public': () => { state.settings.publicProfile = state.settings.publicProfile === false; save(); refresh(); syncNow(); },
     'tg-notify': async () => { if (notifyOn()) await disableNotify(); else if (await enableNotify()) toast('Benachrichtigungen an. Wir melden uns, wenn du nachlässt.'); refresh(); },
     'test-notify': () => testNotify(),
+    'notify-settings': () => openNotifySettings(),
     install: () => showInstallGuide(),
     export: () => exportBackup(),
     import: () => document.getElementById('imp-file').click(),

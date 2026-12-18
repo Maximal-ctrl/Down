@@ -12,6 +12,11 @@
 
 Oldschool-Eisen mit Natur: Berge, Tannenwald, Sonne und Mond in Gold- und Eisentönen. Der Himmel folgt der Uhrzeit (Morgen, Tag, Abend, Nacht), tagsüber hell wie Gym-Plakat-Papier, abends dunkel. Messing ist der Standard-Akzent, Ochsenblut-Rot das Signal. Überschriften in Anton und Oswald (SIL Open Font License, in `fonts/`).
 
+## Hotfix 5.1.1
+
+- **Android-App 2.1:** Benachrichtigungen funktionieren jetzt zuverlässig. Ist Android-Erlaubnis blockiert, zeigt das Profil „Von Android blockiert“ mit direktem Sprung in die Einstellungen. Downloads (z. B. die APK) öffnen sich im Browser.
+- Wer noch eine ältere App hat, sieht auf der Startseite „Neue App-Version“ zum Laden – Daten bleiben beim Drüber-Installieren erhalten.
+
 ## Neu in 5.1
 
 - **Training übernehmen:** Bei Beiträgen anderer „Übernehmen“ tippen → als Plan speichern, sofort genau so trainieren oder einen Zirkel übernehmen (Gewichte werden in deine Einheit umgerechnet).

@@ -78,7 +78,7 @@ public class MainActivity extends Activity {
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest req) {
                 Uri u = req.getUrl();
-                if (isOurs(u)) return false;
+                if (isOurs(u) && !u.getPath().endsWith(".apk")) return false;
                 // Alles andere (Mail, fremde Seiten) im passenden System-App öffnen
                 try { startActivity(new Intent(Intent.ACTION_VIEW, u)); } catch (Exception ignored) { }
                 return true;
@@ -101,6 +101,10 @@ public class MainActivity extends Activity {
 
         Notify.channels(this);
         if (Notify.prefs(this).getBoolean("notify", false)) Notify.schedule(this, true);
+
+        web.setDownloadListener((url, ua, cd, mime, len) -> {
+            try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url))); } catch (Exception ignored) { }
+        });
 
         if (saved != null) web.restoreState(saved);
         else web.loadUrl(startUrl(getIntent()));
@@ -148,6 +152,26 @@ public class MainActivity extends Activity {
     protected void onPause() {
         super.onPause();
         web.evaluateJavascript("window.dispatchEvent(new Event('pagehide'))", null);
+    }
+
+    private void askPermission() {
+        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            runOnUiThread(() -> requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS}, 7));
+        }
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int req, String[] perms, int[] res) {
+        super.onRequestPermissionsResult(req, perms, res);
+        boolean ok = res.length > 0 && res[0] == android.content.pm.PackageManager.PERMISSION_GRANTED;
+        web.evaluateJavascript("window.dispatchEvent(new CustomEvent('down:notify-perm',{detail:" + ok + "}))", null);
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        // Zurück aus den Einstellungen: Ansicht aktualisieren
+        if (web != null) web.evaluateJavascript("window.dispatchEvent(new CustomEvent('down:notify-perm',{detail:" + Notify.allowed(this) + "}))", null);
     }
 
     /** Funktionen, die die Web-App im Browser hat, in der Hülle aber nachgerüstet werden müssen */
@@ -205,17 +229,39 @@ public class MainActivity extends Activity {
         }
 
         @JavascriptInterface
-        public String version() { return "2.0"; }
+        public String version() { return "2.1"; }
 
-        /** Erinnerungen an/aus. Fragt auf Android 13+ nach der Erlaubnis. */
+        /** Erinnerungen an/aus. Fragt auf Android 13+ nach der Erlaubnis; Ergebnis kommt als Event 'down:notify-perm'. */
         @JavascriptInterface
         public boolean setNotify(boolean on) {
             Notify.prefs(MainActivity.this).edit().putBoolean("notify", on).apply();
             Notify.schedule(MainActivity.this, on);
-            if (on && Build.VERSION.SDK_INT >= 33 && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
-                runOnUiThread(() -> requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS}, 7));
+            if (on) {
+                askPermission();
+                new Thread(() -> Notify.check(getApplicationContext())).start(); // lange Pause? Gleich erinnern
             }
             return true;
+        }
+
+        /** Dürfen wir Benachrichtigungen zeigen? (Erlaubnis + nicht in den Einstellungen abgeschaltet) */
+        @JavascriptInterface
+        public boolean notifyAllowed() { return Notify.allowed(MainActivity.this); }
+
+        @JavascriptInterface
+        public void requestNotify() { askPermission(); }
+
+        /** Android-Einstellungen für Down-Benachrichtigungen öffnen */
+        @JavascriptInterface
+        public void openNotifySettings() {
+            runOnUiThread(() -> {
+                try {
+                    Intent i = new Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS);
+                    i.putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, getPackageName());
+                    startActivity(i);
+                } catch (Exception e) {
+                    startActivity(new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + getPackageName())));
+                }
+            });
         }
 
         @JavascriptInterface
@@ -227,8 +273,10 @@ public class MainActivity extends Activity {
         }
 
         @JavascriptInterface
-        public void testNotify(String title, String body) {
+        public boolean testNotify(String title, String body) {
+            if (!Notify.allowed(MainActivity.this)) { askPermission(); return false; }
             Notify.show(MainActivity.this, Notify.ID_REMIND, title, body, "#/home");
+            return true;
         }
 
         @JavascriptInterface
