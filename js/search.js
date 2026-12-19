@@ -79,6 +79,20 @@ const SYN = [
   ['schwimmen', 'swimming swim'],
   ['seilspringen', 'jump rope springseil'],
   ['hampelmann', 'jumping jacks'],
+  ['weitsprung', 'broad jump'],
+  ['herabschauender hund', 'downward dog yoga'],
+  ['kindhaltung', 'child pose yoga'],
+  ['taube', 'pigeon yoga hufte'],
+  ['krieger', 'warrior yoga'],
+  ['sonnengruss', 'sun salutation yoga'],
+  ['schwimmer pilates', 'swimmer'],
+  ['katze kuh', 'cat cow yoga mobility'],
+  ['dehnung', 'stretch stretching dehnen'],
+  ['muscle up', 'muscleup'],
+  ['planche', 'calisthenics'],
+  ['front lever', 'calisthenics frontlever'],
+  ['rumpfrotation', 'torso rotation'],
+  ['ruckenstrecker', 'back extension'],
 ];
 
 /* Geräte & Muskeln (umgangssprachlich / englisch) */

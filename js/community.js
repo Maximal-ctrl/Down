@@ -1,7 +1,7 @@
 // Community: öffentlicher Feed, Profile, Freunde und Gruppen.
 // Alles läuft über das Konto (Supabase); ohne Konto bleibt das Freunde-per-Link-System.
 import { state, save, uid } from './store.js';
-import { getExercise } from './exercises.js';
+import { getExercise, MUSCLES } from './exercises.js';
 import { weekStart } from './stats.js';
 import { esc, icon, fmt, fmtVol, fmtDur, toast, openSheet, confirmDialog, promptDialog, avatarHTML, myAvatar, eqChip, exThumb, relDay, actionSheet, exUnit, convW, roundW, num } from './util.js';
 import { go, refresh, back } from './nav.js';
@@ -526,6 +526,16 @@ function profileHTML(pr, id) {
       <div><b>${pr?.friends ?? '–'}</b><small>Freunde</small></div>
     </div>
     <section class="card"><div class="cc-head"><b>Die letzten 8 Wochen</b><small>Trainings pro Woche · Ziel ${snap.g || 3}</small></div>${bars(snap.w || [])}</section>
+    ${(() => {
+      const w = {};
+      for (const q of posts) for (const [k, v] of Object.entries(muscleWeights(q.detail))) w[k] = (w[k] || 0) + v;
+      const top = Object.entries(w).filter(([k]) => MUSCLES[k]).sort((a, b) => b[1] - a[1]).slice(0, 3);
+      if (!top.length) return '';
+      const max = top[0][1];
+      for (const k in w) w[k] /= max;
+      return `<section class="card u-focus"><div class="u-focus-map">${miniBodies(w)}</div><div><div class="cc-head"><b>Trainings-Fokus</b><small>aus den letzten Beiträgen</small></div>
+        <ol class="u-focus-l">${top.map(([k], i) => `<li><i>${i + 1}</i>${esc(MUSCLES[k])}</li>`).join('')}</ol></div></section>`;
+    })()}
     ${lifts.length ? `<section class="card"><div class="cc-head"><b>Stärke</b><small>Geschätztes 1RM</small></div>
       <div class="u-lifts">${lifts.map(([n, v]) => `<div><small>${n}</small><b>${fmt(fromKg(v), 0)}<em>${u}</em></b></div>`).join('')}</div></section>` : ''}
     ${(snap.p || []).length ? `<section class="card"><div class="cc-head"><b>Letzte Rekorde</b></div>

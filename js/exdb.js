@@ -268,6 +268,26 @@ Beinbeuger-Dehnung|beinbeuger||hinge|t|KG,BA|stehend@KG;liegend@BA
 Brustdehnung|brust|schultern|fly|t|KG|an der Wand;im Türrahmen
 Schulterkreisen|schultern||rotation|t|KG,BA|Dislocates mit Band@BA
 Deep Squat Hold|quadrizeps|adduktoren|squat|t|KG|mit Gewicht
+Rumpfrotation-Maschine|bauch||twist|w|MA|
+Rückenstrecker-Maschine|unterer_ruecken|gesaess|hyper|w|MA|
+Glute-Kickback-Maschine|gesaess|beinbeuger|kickleg|w|MA|einbeinig
+Dip-Maschine unterstützt|trizeps|brust,schultern|dip|w|MA|
+Beinpresse 45°|quadrizeps|gesaess,beinbeuger|legpress|w|MA|enger Stand;breiter Stand;einbeinig
+Ruderzug sitzend|ruecken|bizeps,trapez|row|w|KB|breiter Griff;V-Griff
+Herabschauender Hund|beinbeuger|schultern,waden|plank|t|KG|
+Kindhaltung|unterer_ruecken||plank|t|KG|
+Taube (Hüftöffner)|gesaess|adduktoren|lunge|t|KG|
+Krieger-Position|quadrizeps|gesaess,schultern|lunge|t|KG|Krieger 1;Krieger 2;Krieger 3
+Sonnengruß|ganzkoerper||plank|t|KG|A;B
+Pilates Hundred|bauch||crunch|t|KG|
+Pilates Roll-up|bauch||crunch|b|KG|
+Pilates Teaser|bauch|quadrizeps|crunch|b|KG|
+Schwimmer (Pilates)|unterer_ruecken|gesaess,schultern|hyper|t|KG|
+Sprint-Intervalle|cardio|quadrizeps,beinbeuger|cardio|c|SO|Berg;Laufband;Fahrrad
+Sprungausfallschritte|quadrizeps|gesaess|lunge|b|KG|
+Skater Jumps|gesaess|quadrizeps,adduktoren|jump|b|KG|
+Tuck Jumps|quadrizeps|bauch|jump|b|KG|
+Medizinball-Rotationswurf|bauch|schultern|twist|w|MB|kniend
 `;
 
 // Ausdauer, Sportarten & Freizeit (Down 5.0)

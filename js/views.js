@@ -18,6 +18,14 @@ import { go, refresh, back } from './nav.js';
 import { bodyMap, exerciseLevels, fineSets, fineName, recovery, recoveryLabel, balance, rateWorkout, rateWeek, heatLegend, bindMap, FINE_KEYS } from './anatomy.js';
 import { howTo, mountMove } from './moves.js';
 import { toggleFav } from './exinfo.js';
+import { miniBodies } from './minibody.js';
+/** Muskelverteilung einer Übungsliste (für den Mini-Körper) */
+function planWeights(ids) {
+  const w = {};
+  for (const id of ids) { const ex = getExercise(id); if (ex.missing) continue; w[ex.muscle] = (w[ex.muscle] || 0) + 1; for (const m of ex.secondary || []) w[m] = (w[m] || 0) + 0.35; }
+  const max = Math.max(0, ...Object.values(w)); if (max) for (const k in w) w[k] /= max;
+  return w;
+}
 import { GOAL_TYPES, goalTitle, goalProgress, paceText, addGoal, activeGoals, currentValue } from './goals.js';
 import { ACCENTS, accentHex, applyAccent } from './theme.js';
 import { openPicker } from './picker.js';
@@ -448,7 +456,7 @@ const home = {
 
     <h2 class="sec">Pläne <button class="link" data-go="/training">Alle</button></h2>
     ${routines.length ? `<div class="rt-scroll">${routines.map((r) => `<div class="card rt-mini">
-        <b>${esc(r.name)}</b><small>${r.exercises.length} Übungen</small>
+        <b>${esc(r.name)}</b><small>${r.exercises.length} ${r.exercises.length === 1 ? "Übung" : "Übungen"}</small>
         <button class="btn btn-soft sm" data-act="start-rt" data-id="${r.id}">${icon('play')} Start</button></div>`).join('')}
         <button class="card rt-mini add" data-go="/training">${icon('plus')}<small>Neu</small></button></div>`
       : `<button class="card empty-cta" data-go="/training">${icon('list')}<div><b>Ersten Plan anlegen</b><small>Oder eine Vorlage nehmen – Push, Pull, Beine.</small></div>${icon('chev')}</button>`}
@@ -491,7 +499,7 @@ const training = {
 
     <h2 class="sec">Meine Pläne <span class="count">${state.routines.length}</span></h2>
     ${state.routines.length ? state.routines.map((r) => `<div class="card rt">
-        <div class="rt-head"><div><b>${esc(r.name)}</b><small>${r.exercises.length} Übungen${r.lastUsed ? ' · zuletzt ' + relDay(r.lastUsed).toLowerCase() : ''}</small></div>
+        <div class="rt-head"><span class="rt-mus">${miniBodies(planWeights(r.exercises.map((e) => e.exId)))}</span><div><b>${esc(r.name)}</b><small>${r.exercises.length} ${r.exercises.length === 1 ? "Übung" : "Übungen"}${r.lastUsed ? ' · zuletzt ' + relDay(r.lastUsed).toLowerCase() : ''}</small></div>
         <button class="icon-btn" data-act="rt-menu" data-id="${r.id}" aria-label="Optionen">${icon('more')}</button></div>
         <p class="rt-sum">${esc(routineSummary(r))}</p>
         <button class="btn btn-primary wide" data-act="start-rt" data-id="${r.id}">${icon('play')} Plan starten</button>
@@ -500,7 +508,7 @@ const training = {
 
     <h2 class="sec">Vorlagen</h2>
     <div class="list">${TEMPLATES.map((t, i) => `<button class="row" data-act="tpl" data-i="${i}">
-      <span class="row-ic">${icon('layers')}</span><span class="row-txt"><b>${esc(t.name)}</b><small>${esc(t.desc)} · ${t.items.length} Übungen</small></span>${icon('plus', 'faint')}</button>`).join('')}</div>`;
+      <span class="row-ic tpl-ic">${miniBodies(planWeights(t.items.map(([id]) => id)))}</span><span class="row-txt"><b>${esc(t.name)}</b><small>${esc(t.desc)} · ${t.items.length} Übungen</small></span>${icon('plus', 'faint')}</button>`).join('')}</div>`;
   },
   actions: {
     quick: () => startWorkout(),

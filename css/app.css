@@ -1398,3 +1398,11 @@ a.row { text-decoration: none; color: inherit; }
 .fpost > .fp-burst { z-index: 3; }
 .fp-circ2 { display: flex; align-items: center; gap: 6px; margin: 0 0 8px; font: 600 13px var(--font); color: var(--muted); }
 .fp-circ2 svg { width: 16px; height: 16px; color: var(--red); }
+.u-focus { display: flex; gap: 16px; align-items: center; }
+.u-focus-map { width: 96px; flex: none; }
+.u-focus-map .minibody2 { width: 96px; height: auto; }
+.u-focus-l { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 6px; }
+.u-focus-l li { display: flex; align-items: center; gap: 8px; font-weight: 600; }
+.u-focus-l i { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; font: 700 11px var(--font); font-style: normal; background: color-mix(in srgb, var(--target) 18%, transparent); color: var(--target); }
+.row-ic.tpl-ic { width: 52px; background: none; } .tpl-ic .minibody2 { width: 52px; height: auto; } .rt-mus { width: 64px; flex: none; } .rt-mus .minibody2 { width: 64px; height: auto; }
+.rt-head { gap: 12px; align-items: center; } .rt-head > div { flex: 1; min-width: 0; } .rt-mus { width: 54px; } .rt-mus .minibody2 { width: 54px; }
