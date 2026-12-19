@@ -1426,3 +1426,7 @@ span.avatar { display: grid !important; place-items: center !important; flex-dir
 .wp-exs { display: flex; align-items: center; gap: 10px; }
 .wp-exs .wp-ex { flex: 1; min-width: 0; }
 .wp-mus { flex: none; width: 70px; } .wp-mus .minibody2 { width: 70px; height: auto; display: block; }
+.f-fire { display: flex; align-items: center; gap: 10px; width: 100%; padding: 11px 14px; margin: 0 0 12px; border-radius: 16px; background: linear-gradient(90deg, color-mix(in srgb, #E0362C 18%, var(--surface)), var(--surface)); border: 1px solid color-mix(in srgb, #E0362C 30%, transparent); text-align: left; font-size: 14px; animation: fIn .4s ease both; }
+.f-fire > svg:first-child { width: 22px; height: 22px; color: #E0362C; flex: none; }
+.f-fire span { flex: 1; } .f-fire > svg:last-child { width: 18px; height: 18px; color: var(--faint); }
+@keyframes fIn { from { opacity: 0; transform: translateY(-6px); } }

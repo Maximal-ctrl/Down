@@ -333,6 +333,24 @@ function openStories(startId) {
   paint();
 }
 
+/** Neues Feuer für eigene Beiträge seit dem letzten Blick – kurz zeigen, dann als gesehen merken */
+let fireMsg = null;
+function fireNews() {
+  const me = meId();
+  const now = {};
+  for (const p of [...(cloud.frs?.posts || []), ...(cloud.pub?.posts || []), ...(profileCache[me]?.posts || [])]) {
+    if (p && p.user_id === me) now[p.id] = Math.max(now[p.id] || 0, p.likes || 0);
+  }
+  if (!Object.keys(now).length) return fireMsg;
+  const prev = LS('down:myFire', null);
+  if (prev) {
+    const d = Object.entries(now).reduce((a, [id, n]) => a + Math.max(0, n - (prev[id] ?? n)), 0);
+    if (d > 0) fireMsg = d;
+  }
+  setLS('down:myFire', { ...(prev || {}), ...now });
+  return fireMsg;
+}
+
 function feedPane() {
   if (!isLoggedIn()) return hero();
   if (oldServer) return `<div class="empty small">${icon('info')}<p>Der öffentliche Feed braucht das Server-Update (schema.sql neu ausführen). Bis dahin siehst du die Posts deiner Freunde.</p></div>`;
@@ -349,7 +367,8 @@ function feedPane() {
   }).join('')
     : loading || (!data && online()) ? `<div class="sk-post"></div><div class="sk-post"></div>`
       : `<div class="empty small">${icon(scope === 'friends' ? 'users' : 'globe')}<p>${!navigator.onLine ? 'Offline – sobald du online bist, lädt der Feed.' : scope === 'friends' ? 'Deine Freunde haben noch nichts gepostet. Zeit, vorzulegen.' : 'Noch keine Beiträge. Sei der Erste – nach dem Training auf „Posten“.'}</p></div>`;
-  return `${storiesRow()}
+  const fire = fireNews();
+  return `${fire ? `<button class="f-fire" data-go="/u/${esc(meId())}">${icon('flame')}<span><b>${fire}× neues Feuer</b> für deine Beiträge</span>${icon('chev')}</button>` : ''}${storiesRow()}
     ${feedErr ? `<p class="fine center">${esc(feedErr)}</p>` : ''}
     ${list}
     ${posts.length && !data.end ? `<button class="btn btn-soft wide" data-act="c-more">Ältere Beiträge laden</button>` : posts.length ? `<div class="f-end">${icon('check')}<b>Du bist auf dem neuesten Stand.</b><small>Genug gescrollt – jetzt bist du dran.</small><button class="btn btn-primary" data-go="/training">${icon('dumbbell')} Training starten</button></div>` : ''}`;
@@ -464,7 +483,7 @@ export const communityView = {
     // Stories brauchen auch Freunde-Beiträge
     if (!cloud.frs && Date.now() - (tried.friends || 0) > 15e3) loadFeed('friends').then((ok) => ok && refresh());
   },
-  unmount() { window.removeEventListener('down:cloud', this._h); if (seenNow > seenAt && (tab === 'all' || tab === 'fr')) { setLS('down:feedSeen', seenNow); } },
+  unmount() { fireMsg = null; window.removeEventListener('down:cloud', this._h); if (seenNow > seenAt && (tab === 'all' || tab === 'fr')) { setLS('down:feedSeen', seenNow); } },
   actions: {
     ...friendsPane.actions,
     ...sharedActions,
