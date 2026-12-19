@@ -39,12 +39,17 @@ function hydrate(d) {
   return o;
 }
 
+const BAK = KEY + ':bak';
 function load() {
+  let raw = null;
   try {
-    const raw = localStorage.getItem(KEY);
+    raw = localStorage.getItem(KEY);
     if (raw) return hydrate(JSON.parse(raw));
   } catch (e) {
     console.error('Daten konnten nicht geladen werden', e);
+    // Kaputte Daten nicht überschreiben: beiseitelegen und die Tages-Sicherung nehmen
+    try { if (raw) localStorage.setItem(KEY + ':corrupt', raw); } catch { /* voll */ }
+    try { const b = localStorage.getItem(BAK); if (b) return hydrate(JSON.parse(b)); } catch { /* auch kaputt */ }
   }
   return defaults();
 }
@@ -56,7 +61,9 @@ export function save(immediate = false) {
   clearTimeout(timer);
   const write = () => {
     try {
-      localStorage.setItem(KEY, JSON.stringify(state));
+      const json = JSON.stringify(state);
+      localStorage.setItem(KEY, json);
+      backupDaily(json);
       window.dispatchEvent(new Event('down:saved'));
     } catch (e) {
       console.error(e);
@@ -64,6 +71,17 @@ export function save(immediate = false) {
     }
   };
   if (immediate) write(); else timer = setTimeout(write, 200);
+}
+
+/** Einmal am Tag eine zweite Kopie – Rettungsanker, falls der Hauptstand je beschädigt wird */
+let bakDay = null;
+function backupDaily(json) {
+  const d = new Date().toDateString();
+  if (bakDay === d) return;
+  try {
+    if (localStorage.getItem(BAK + ':day') !== d) { localStorage.setItem(BAK, json); localStorage.setItem(BAK + ':day', d); }
+    bakDay = d;
+  } catch { bakDay = d; try { localStorage.removeItem(BAK); } catch { /* egal */ } }
 }
 
 export function uid() {
@@ -85,7 +103,7 @@ export function importData(text) {
 }
 
 export function resetAll() {
-  localStorage.removeItem(KEY);
+  [KEY, BAK, BAK + ':day', KEY + ':corrupt'].forEach((k) => localStorage.removeItem(k));
 }
 
 // Nichts verlieren: beim Verlassen/Minimieren sofort speichern
