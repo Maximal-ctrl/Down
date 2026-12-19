@@ -79,7 +79,7 @@ function block(ctx, e, i, letters) {
   const rows = e.sets.map((s, j) => {
     const p = pm[j];
     return `<div class="set-row ${rowCls} t-${s.type} ${s.done ? 'done' : ''}" data-s="${j}">
-      <button class="set-label" data-act="ed-set-menu" aria-label="Satztyp ändern">${labels[j]}</button>
+      <button class="set-label" data-act="ed-set-menu" aria-label="Satztyp ändern">${labels[j]}${s.rpe ? `<sup class="rpe">@${String(s.rpe).replace('.', ',')}</sup>` : ''}</button>
       ${routine ? '' : `<button class="set-prev" data-act="ed-fill" aria-label="Vorherige Werte übernehmen">${esc(prevText(p, ex))}</button>`}
       ${fields.map((f) => `<input class="set-in" data-f="${f}" value="${esc(s[f])}" placeholder="${esc(routine ? '–' : placeholder(s, p, f))}" inputmode="${f === 'reps' || f === 'time' ? 'numeric' : 'decimal'}" enterkeyhint="next" autocomplete="off" aria-label="${f}">`).join('')}
       ${routine
@@ -283,6 +283,7 @@ export function editorActions(getCtx) {
       if (e.unilateral) opts.push({ label: 'Seite: Links', value: 'L', on: s.side === 'L' }, { label: 'Seite: Rechts', value: 'R', on: s.side === 'R' });
       const ex = getExercise(e.exId);
       if (ex.type === 'w' && ['Langhantel', 'SZ-Stange', 'Smith-Maschine'].includes(ex.equipment)) opts.push({ label: 'Scheiben-Rechner', value: 'plates', icon: 'calc' });
+      if (ctx.mode !== 'routine') opts.push({ label: s.rpe ? `Anstrengung: RPE ${String(s.rpe).replace('.', ',')}` : 'Anstrengung (RPE) …', value: 'rpe', icon: 'flame' });
       opts.push({ label: 'Satz duplizieren', value: 'dup', icon: 'copy' }, { label: 'Satz löschen', value: 'del', icon: 'trash', danger: true });
       const v = await actionSheet('Satz', opts);
       if (!v) return;
@@ -290,6 +291,16 @@ export function editorActions(getCtx) {
         const row = el.closest('.set-row');
         const ph = row.querySelector('[data-f="weight"]')?.placeholder;
         return plateCalc(num(s.weight) || num(ph) || 60, ex.equipment === 'SZ-Stange', entryUnit(e));
+      }
+      if (v === 'rpe') {
+        const r = await actionSheet('Wie schwer war der Satz?', [
+          ...[[10, 'Nichts mehr drin'], [9.5, 'Vielleicht noch 1'], [9, 'Noch 1 Wdh.'], [8, 'Noch 2 Wdh.'], [7, 'Noch 3 Wdh.'], [6, 'Locker – 4+ übrig']]
+            .map(([n, t]) => ({ label: `RPE ${String(n).replace('.', ',')} · ${t}`, value: String(n), on: +s.rpe === n })),
+          s.rpe && { label: 'RPE entfernen', value: 'x', icon: 'x' },
+        ].filter(Boolean));
+        if (!r) return;
+        s.rpe = r === 'x' ? undefined : String(r);
+        return commit(ctx);
       }
       const undo = v === 'del' ? undoable(ctx, 'Satz gelöscht') : null;
       if ('NWDF'.includes(v)) s.type = v;
