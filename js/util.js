@@ -1,5 +1,6 @@
 import { logoSVG } from './logo.js';
 import { state } from './store.js';
+import { miniBody } from './minibody.js';
 
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -29,7 +30,7 @@ const EQ_TONE = {
 /** Kleiner farbiger Chip für das Gerät (wie ein Etikett) */
 export const eqChip = (eq) => (eq ? `<span class="eq eq-${EQ_TONE[eq] || 'n'}">${esc(eq)}</span>` : '');
 /** Rundes Vorschaubild einer Übung: Anfangsbuchstabe in Muskelfarbe */
-export const exThumb = (ex, cls = '') => `<span class="pk-av m-${esc(ex.muscle)} ${cls}">${esc(ex.name.slice(0, 1))}</span>`;
+export const exThumb = (ex, cls = '') => `<span class="pk-av mb m-${esc(ex.muscle)} ${cls}">${miniBody(ex.muscle, ex.secondary || [])}</span>`;
 export const myAvatar = () => (validAvatar(state.settings.avatar) ? state.settings.avatar : '');
 
 /* ---------- Einheiten pro Übung (kg / lbs) ---------- */
@@ -102,6 +103,10 @@ export function normalize(s) {
 /* ---------- Icons ---------- */
 const P = {
   home: '<path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/>',
+  history: '<path d="M3.5 12a8.5 8.5 0 1 0 2.5-6M3.5 4v4h4M12 7.5V12l3 2"/>',
+  'chev-down': '<path d="m6 9 6 6 6-6"/>',
+  star: '<path d="M12 3.5l2.6 5.3 5.8.8-4.2 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.2-4.1 5.8-.8z"/>',
+  filter: '<path d="M4 6h16M7 12h10M10 18h4"/>',
   dumbbell: '<path d="M6.5 6.5v11M17.5 6.5v11M3.5 9.5v5M20.5 9.5v5M6.5 12h11"/>',
   clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
   chart: '<path d="M4 20V13M10 20V5M16 20v-9M21 20H3"/>',

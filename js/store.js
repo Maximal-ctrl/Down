@@ -19,6 +19,8 @@ function defaults() {
     posts: [],
     activities: [],
     circuit: null,
+    favEx: [],
+    gear: [],
   };
 }
 
@@ -32,6 +34,8 @@ function hydrate(d) {
   if (!Array.isArray(o.friends)) o.friends = [];
   if (!Array.isArray(o.posts)) o.posts = [];
   if (!Array.isArray(o.activities)) o.activities = [];
+  if (!Array.isArray(o.favEx)) o.favEx = [];
+  if (!Array.isArray(o.gear)) o.gear = [];
   return o;
 }
 

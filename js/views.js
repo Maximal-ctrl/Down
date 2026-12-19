@@ -10,13 +10,14 @@ import {
 } from './util.js';
 import { lineChart, barChart, ring } from './charts.js';
 import { editorHTML, editorActions, editorInput, REST_OPTIONS } from './editor.js';
-import { exerciseRow, filterExercises, muscleChips, createExercise, lazyFill } from './picker.js';
+import { exerciseRow, filterExercises, createExercise, lazyFill, filterBar, filterPanel, filterAction, filterSummary, lastTopSets } from './picker.js';
 import { startWorkout, finalizeActive, discardActive, routineFromWorkout, routineSummary, newSet, entriesFrom, setComplete, FIELDS } from './workout.js';
 import { shareWorkout } from './share.js';
 import { stopRest, adjustRest, keepAwake } from './timer.js';
 import { go, refresh, back } from './nav.js';
 import { bodyMap, exerciseLevels, fineSets, fineName, recovery, recoveryLabel, balance, rateWorkout, rateWeek, heatLegend, bindMap, FINE_KEYS } from './anatomy.js';
 import { howTo, mountMove } from './moves.js';
+import { toggleFav } from './exinfo.js';
 import { GOAL_TYPES, goalTitle, goalProgress, paceText, addGoal, activeGoals, currentValue } from './goals.js';
 import { ACCENTS, accentHex, applyAccent } from './theme.js';
 import { openPicker } from './picker.js';
@@ -1040,24 +1041,32 @@ const statsView = {
 /* ====================================================================== */
 /* ÜBUNGEN                                                                 */
 /* ====================================================================== */
-let exQ = '', exM = '';
+let exQ = '';
+const exF = { muscle: '', fine: '', gear: [], panel: '', saveGear: false };
+const exFilter = (act) => (el) => { if (filterAction(act, el, exF)) { exercisesView.bar(); exercisesView.fill(); } };
 const exercisesView = {
   render() {
     return `${head('Übungen', { back: '/training', right: `<button class="icon-btn" data-act="new-ex" aria-label="Neue Übung">${icon('plus')}</button>` })}
-      <label class="search">${icon('search')}<input id="ex-q" type="search" value="${esc(exQ)}" placeholder="Suchen …" autocomplete="off"></label>
-      <div class="chips" id="ex-chips">${muscleChips(exM)}</div>
+      <label class="search">${icon('search')}<input id="ex-q" type="search" value="${esc(exQ)}" placeholder="Suchen – z. B. Seitheben, Squat, Po …" autocomplete="off"></label>
+      <div id="ex-fbar"></div><div class="pk-panel" id="ex-panel"></div>
       <div class="list ex-list" id="ex-list"></div>`;
   },
-  mount() { exercisesView.fill();
+  mount() { exercisesView.bar(); exercisesView.fill(); },
+  bar() {
+    document.getElementById('ex-fbar').innerHTML = filterBar(exF);
+    const p = document.getElementById('ex-panel');
+    p.innerHTML = filterPanel(exF);
+    p.hidden = !exF.panel;
   },
   fill() {
     const counts = usageCount();
-    const items = filterExercises(exQ, exM);
-    lazyFill(document.getElementById('ex-list'), items, (e) => exerciseRow(e, { act: 'open', count: counts[e.id] }), { head: `<div class="pk-sec">${items.length} Übungen</div>`, empty: '<div class="empty small"><p>Keine Übung gefunden.</p></div>' });
+    const last = lastTopSets();
+    const items = filterExercises(exQ, exF.muscle, exF.gear, counts);
+    lazyFill(document.getElementById('ex-list'), items, (e) => exerciseRow(e, { act: 'open', count: counts[e.id], last: last.get(e.id) }), { head: filterSummary(exF, items.length, exQ), empty: '<div class="empty small"><p>Keine Übung gefunden.</p></div>' });
   },
   actions: {
     open: (el) => go('/exercise/' + el.dataset.id),
-    muscle: (el) => { exM = el.dataset.m; document.getElementById('ex-chips').innerHTML = muscleChips(exM); exercisesView.fill(); },
+    ...Object.fromEntries(['pf-mus', 'pf-eq', 'pf-close', 'pf-m', 'pf-eq-all', 'pf-g', 'pf-reset'].map((k) => [k, exFilter(k)])),
     'new-ex': async () => { const ex = await createExercise(exQ); if (ex) refresh(); },
   },
   onInput(e) {
@@ -1109,7 +1118,7 @@ const exerciseView = {
       ['Zuletzt', hist.length ? relDay(hist[0].w.start) : '–'],
     ];
     const valRow = ([l, v]) => `<div class="row kv"><span class="row-txt"><b>${l}</b></span><span class="row-val">${esc(String(v))}</span></div>`;
-    return `${head('', { back: '/exercises', right: ex.custom ? `<button class="icon-btn" data-act="ex-menu" aria-label="Optionen">${icon('more')}</button>` : '' })}
+    return `${head('', { back: '/exercises', right: `<button class="icon-btn exi-fav ${state.favEx.includes(id) ? 'on' : ''}" data-act="ex-fav" aria-label="Favorit">${icon('star')}</button>${ex.custom ? `<button class="icon-btn" data-act="ex-menu" aria-label="Optionen">${icon('more')}</button>` : ''}` })}
       <div class="eyebrow">${esc(MUSCLES[ex.muscle] || '')}${ex.secondary.length ? ' · ' + ex.secondary.map((s) => MUSCLES[s]).join(', ') : ''}</div>
       <h1 class="title">${esc(ex.name)}</h1>
       <p class="ex-tags">${eqChip(ex.equipment)}${ex.custom ? '<span class="muted">Eigene Übung</span>' : ''}</p>
@@ -1117,7 +1126,7 @@ const exerciseView = {
       ${(() => { const h = howTo(ex); return `<section class="card ex-visual">
         <div class="exv-move"><div class="move-box" id="move-box"></div>
           <button class="btn btn-soft sm" data-act="anim" id="anim-btn">${icon('play')} Bewegung abspielen</button></div>
-        <div class="exv-map"><div class="bm-wrap">${bodyMap(exerciseLevels(ex))}<div class="bm-tip"></div></div><div class="exv-legend"><span><i class="lg-p"></i>Hauptmuskel</span><span><i class="lg-s"></i>Mitbeteiligt</span></div></div>
+        <div class="exv-map"><div class="bm-wrap">${bodyMap(exerciseLevels(ex), { mode: 'target' })}<div class="bm-tip"></div></div><div class="exv-legend"><span><i class="lg-p"></i>Hauptmuskel</span><span><i class="lg-s"></i>Mitbeteiligt</span></div></div>
         <h3 class="exv-h">Ausführung</h3>
         <ol class="howto">${h.steps.map((t) => `<li>${esc(t)}</li>`).join('')}</ol>
         ${h.tempo ? `<p class="howto-tip">${icon('timer')} ${esc(h.tempo)}</p>` : ''}
@@ -1138,6 +1147,7 @@ const exerciseView = {
         : `<div class="empty small"><p>Du hast diese Übung noch nicht gemacht.</p></div>`}`;
   },
   actions: {
+    'ex-fav': (el) => { const on = toggleFav(location.hash.split('/')[2]); el.classList.toggle('on', on); toast(on ? 'Zu Favoriten hinzugefügt' : 'Aus Favoriten entfernt'); },
     'ex-unit': (el) => {
       const id = location.hash.split('/')[2];
       const v = el.dataset.v;

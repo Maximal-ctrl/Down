@@ -352,7 +352,7 @@ export function editorActions(getCtx) {
           e.sets = e.sets.filter((s) => s.side !== 'R' || s.done).map((s) => ({ ...s, side: null }));
         }
       } else if (v === 'swap') {
-        const ids = await openPicker({ multi: false, title: 'Übung ersetzen' });
+        const ids = await openPicker({ multi: false, title: 'Übung ersetzen', similarTo: e.exId });
         if (!ids.length) return;
         e.exId = ids[0];
       } else if (v === 'upx') {

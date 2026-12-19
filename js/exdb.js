@@ -195,6 +195,79 @@ Rudern am Schlingentrainer|ruecken|bizeps|row|b|SC|einarmig;Y-Fly
 Liegestütze am Schlingentrainer|brust|trizeps|pushup|b|SC|Fliegende
 Schlingentrainer-Beincurls|beinbeuger|gesaess|legcurl|b|SC|einbeinig
 Schlingentrainer-Pike|bauch|schultern|plank|b|SC|Knie anziehen
+Muscle-ups|ruecken|brust,trizeps|vpull|b|KG|an Ringen;an der Stange;Kipping;negativ;mit Band
+Front Lever|ruecken|bauch|plank|t|KG|Tuck;Advanced Tuck;Straddle;einbeinig;Rudern
+Back Lever|ruecken|brust,bizeps|plank|t|KG|Tuck;Straddle
+Planche|schultern|brust,bauch|plank|t|KG|Tuck;Advanced Tuck;Straddle;Lean
+Skin the Cat|ruecken|schultern,bauch|hangleg|b|KG|an Ringen
+Scapula-Klimmzüge|ruecken|trapez|vpull|b|KG|aktives Hängen
+Scapula-Liegestütze|brust|schultern|pushup|b|KG|auf Knien
+Band Pull-aparts|schultern|trapez,ruecken|reardelt|w|BA|Untergriff;diagonal;über Kopf
+Kelso Shrugs|trapez|ruecken|shrug|w|KH,LH,MA|brustgestützt@KH+MA
+Helms Row|ruecken|bizeps,trapez|row|w|KH|
+High Row|ruecken|bizeps,trapez|row|w|MA,KB|einarmig;Untergriff
+Jefferson Curl|unterer_ruecken|beinbeuger|hinge|w|KH,LH,KE|
+Einbeiniges Kreuzheben|beinbeuger|gesaess,unterer_ruecken|hinge|w|KH,KE,KG,LM|mit Stütze@KH+KE
+Kickstand-Kreuzheben|beinbeuger|gesaess|hinge|w|KH,LH,KE|
+Hip Airplane|gesaess|adduktoren|hinge|b|KG|mit Stütze
+45°-Rückenstrecker|unterer_ruecken|gesaess,beinbeuger|hyper|b|MA|Gesäßfokus;mit Gewicht;einbeinig
+Cossack Squats|adduktoren|quadrizeps,gesaess|lunge|w|KG,KH,KE|Goblet@KH+KE
+Hindu Squats|quadrizeps|waden|squat|b|KG|
+Cyclist Squats|quadrizeps|gesaess|squat|w|KH,LH,SM|Goblet@KH
+Spanish Squats|quadrizeps||squat|w|BA|mit Gewicht
+Reverse Nordic|quadrizeps||nordic|b|KG|mit Band;Teilwiederholungen
+Poliquin Step-ups|quadrizeps||lunge|w|KH,KG|
+Skater Squats|quadrizeps|gesaess|lunge|b|KG,KH|
+Lateral Lunges|adduktoren|quadrizeps,gesaess|lunge|w|KG,KH,KE|
+Glute Ham Bridge|gesaess|beinbeuger|hipthrust|b|KG|einbeinig
+Kniende Hüftstreckung|gesaess|beinbeuger|hipthrust|w|KB,BA|
+Fire Hydrants|gesaess||abduct|b|KG,BA|
+Monster Walk|gesaess||abduct|t|BA|seitlich;vorwärts;rückwärts
+Banded Side Steps|gesaess||abduct|t|BA|tief;über den Knien
+Wadenheben einbeinig|waden||calf|w|KG,KH,SM|auf der Treppe@KG
+Wadenheben an der Smith-Maschine|waden||calf|w|SM|sitzend;einbeinig
+Hüftbeuger-Heben|bauch|quadrizeps|legraise|b|KG,BA|Psoas-March;hängend@KG
+Heel Taps|bauch||crunch|b|KG|
+Toe Touches|bauch||crunch|b|KG,KH|
+Stir the Pot|bauch|schultern|plank|t|SO|
+Plank Jacks|bauch|schultern|plank|t|KG|
+Bear Plank|bauch|schultern,quadrizeps|plank|t|KG|Shoulder Taps;Beinheben
+Bear Crawl|ganzkoerper|schultern,bauch,quadrizeps|plank|t|KG|rückwärts;seitlich
+Crab Walk|trizeps|schultern,gesaess|plank|t|KG|
+Inchworm|ganzkoerper|beinbeuger,schultern|pushup|b|KG|mit Liegestütz
+Kettlebell Halo|schultern|bauch,trapez|raise|w|KE,KH,SO|halbkniend@KE
+Kettlebell Windmill|bauch|schultern,beinbeuger|sidebend|w|KE|Low Windmill
+Kettlebell Goblet Carry|bauch|bizeps,quadrizeps|carry|c|KE|
+Kettlebell Rack Carry|bauch|schultern|carry|c|KE|einarmig;Doppel-Kettlebell
+Waiter Walk|schultern|bauch,trapez|carry|c|KH,KE|
+Yoke Walk|ganzkoerper|trapez,quadrizeps,bauch|carry|c|SO|
+Atlas Stones|ganzkoerper|ruecken,gesaess,bizeps|olympic|w|SO|über die Schulter;auf den Sockel
+Log Press|schultern|trizeps,bauch|vpress|w|SO|Clean & Press;Push Press
+Axle Deadlift|unterer_ruecken|unterarme,gesaess|hinge|w|SO|
+Viking Press|schultern|trizeps|vpress|w|LM,MA|
+Handtrainer|unterarme||wrist|w|SO|
+Finger-Streckung|unterarme||wrist|w|BA|
+Scheiben-Pinch|unterarme||carry|t|SO|
+Fat Grip Hold|unterarme|trapez|carry|t|SO|
+Prowler Push|quadrizeps|gesaess,waden,ganzkoerper|sled|c|SO|hohe Griffe;tiefe Griffe
+Kabel-Seitheben hinter dem Körper|schultern||raise|w|KB|
+Seitheben am Schlingentrainer|schultern||raise|b|SC|
+Brustpresse schräg|brust|schultern,trizeps|hpress|w|MA|einarmig;konvergierend
+Guillotine Press|brust|schultern|hpress|w|LH,SM|
+Plate Press|brust|schultern|hpress|w|SO|stehend;liegend
+Kurzhantel-Curls auf der Schrägbank|bizeps||curl|w|KH|einarmig
+Preacher Hammer Curls|bizeps|unterarme|curl|w|KH,KB|
+Kabel-Curls hinter dem Körper|bizeps||curl|w|KB|einarmig
+Trizeps-Dips an der Maschine|trizeps|brust|dip|w|MA|
+Overhead-Kabel-Trizeps|trizeps||ohext|w|KB|Seil;einarmig;Stange
+Rolling Trizeps Extensions|trizeps||skull|w|KH|
+World's Greatest Stretch|ganzkoerper|beinbeuger,gesaess|lunge|t|KG|
+Katze-Kuh|unterer_ruecken|bauch|plank|t|KG|
+Hüftbeuger-Dehnung|quadrizeps|gesaess|lunge|t|KG|Couch Stretch;kniend
+Beinbeuger-Dehnung|beinbeuger||hinge|t|KG,BA|stehend@KG;liegend@BA
+Brustdehnung|brust|schultern|fly|t|KG|an der Wand;im Türrahmen
+Schulterkreisen|schultern||rotation|t|KG,BA|Dislocates mit Band@BA
+Deep Squat Hold|quadrizeps|adduktoren|squat|t|KG|mit Gewicht
 `;
 
 // Ausdauer, Sportarten & Freizeit (Down 5.0)
