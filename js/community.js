@@ -426,6 +426,18 @@ function bindPull(root) {
   root._ptrOff?.(); root._ptrOff = off;
 }
 
+/** Für „Heute“: neue Beiträge von Freunden seit dem letzten Besuch (aus dem Cache) */
+export function friendNews() {
+  if (!isLoggedIn()) return 0;
+  const seen = LS('down:feedSeen', 0);
+  return seen ? (cloud.frs?.posts || []).filter((p) => ts(p) > seen && p.user_id !== meId()).length : 0;
+}
+/** Freundes-Feed im Hintergrund auffrischen – höchstens alle 10 Minuten */
+export function warmFriendFeed() {
+  if (!isLoggedIn() || Date.now() - (cloud.frs?.at || 0) < 10 * 60e3) return Promise.resolve(false);
+  return loadFeed('friends').catch(() => false);
+}
+
 export const communityView = {
   render(code) {
     if (code) tab = 'people';

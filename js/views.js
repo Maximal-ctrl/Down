@@ -29,7 +29,7 @@ function planWeights(ids) {
 import { GOAL_TYPES, goalTitle, goalProgress, paceText, addGoal, activeGoals, currentValue } from './goals.js';
 import { ACCENTS, accentHex, applyAccent } from './theme.js';
 import { openPicker } from './picker.js';
-import { communityView, userView, groupView } from './community.js';
+import { communityView, userView, groupView, friendNews, warmFriendFeed } from './community.js';
 import { circuitView } from './circuit.js';
 import { activitySheet, activityCard, activityMenu, sortedActivities } from './activity.js';
 import { notifySupported, notifyOn, enableNotify, disableNotify, testNotify, APP_VERSION, appOutdated, needsAppUpdate, nativeAllowed, openNotifySettings, APK_DIRECT } from './notify.js';
@@ -411,6 +411,8 @@ export async function showOnboarding() {
 /* ====================================================================== */
 /* HEUTE                                                                   */
 /* ====================================================================== */
+const newsDot = () => { const n = friendNews(); return n ? `<i class="qk-dot" aria-label="${n} neue Beiträge von Freunden">${n > 9 ? '9+' : n}</i>` : ''; };
+
 const home = {
   render() {
     const s = state.settings;
@@ -434,7 +436,7 @@ const home = {
     <div class="quick-row">
       <button class="qk" data-act="activity-new">${icon('run')}<span>Cardio</span></button>
       <button class="qk" data-go="/circuit">${icon('circuit')}<span>Zirkel</span></button>
-      <button class="qk" data-go="/friends">${icon('globe')}<span>Community</span></button>
+      <button class="qk" data-go="/friends">${icon('globe')}<span>Community</span>${newsDot()}</button>
     </div>
 
     <section class="card hero">
@@ -463,6 +465,12 @@ const home = {
 
     ${backupDue() ? `<button class="card empty-cta" data-act="backup" style="margin-top:12px">${icon('download')}<div><b>Zeit für eine Sicherung</b><small>${state.workouts.length} Trainings – mit einem Tipp sichern.</small></div>${icon('chev')}</button>` : ''}
     `;
+  },
+  mount() {
+    warmFriendFeed().then((ok) => {
+      const b = ok && document.querySelector('.quick-row [data-go="/friends"]');
+      if (b) { b.querySelector('.qk-dot')?.remove(); b.insertAdjacentHTML('beforeend', newsDot()); }
+    });
   },
   actions: {
     quick: () => startWorkout(),

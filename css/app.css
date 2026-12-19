@@ -1420,3 +1420,6 @@ span.avatar { display: grid !important; place-items: center !important; flex-dir
 .rest-card.soon .rest-bar i { background: var(--accent-text); }
 @keyframes soonPulse { 50% { transform: scale(1.06); } }
 @media (prefers-reduced-motion: reduce) { .rest-card.soon .rest-time { animation: none; } }
+.qk { position: relative; }
+.qk-dot { position: absolute; top: 6px; right: calc(50% - 26px); min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: var(--target, #E0362C); color: #fff; font: 700 11px/18px var(--font); font-style: normal; text-align: center; box-shadow: 0 0 0 2px var(--bg); animation: dotIn .35s cubic-bezier(.2, 1.4, .4, 1); }
+@keyframes dotIn { from { transform: scale(0); } }
