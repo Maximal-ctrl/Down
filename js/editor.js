@@ -321,6 +321,7 @@ export function editorActions(getCtx) {
         ctx.mode === 'active' && { label: 'Pausenzeit ändern', value: 'rest', icon: 'timer' },
         { label: e.unilateral ? 'Einseitig (L/R) ausschalten' : 'Einseitig trainieren (L/R)', value: 'uni', icon: 'layers' },
         (ex.type === 'w' || ex.type === 'b') && { label: `Einheit: ${entryUnit(e)} → ${entryUnit(e) === 'lbs' ? 'kg' : 'lbs'}`, value: 'unit', icon: 'swap' },
+        ex.type === 'w' && { label: 'Aufwärmsätze berechnen', value: 'warm', icon: 'up' },
         { label: 'Übung ersetzen', value: 'swap', icon: 'swap' },
         i < n - 1 && !(e.ss && ctx.w.exercises[i + 1].ss === e.ss) && { label: 'Superset mit nächster Übung', value: 'ss', icon: 'link' },
         e.ss && { label: 'Aus Superset lösen', value: 'unss', icon: 'link' },
@@ -351,6 +352,33 @@ export function editorActions(getCtx) {
         } else {
           e.sets = e.sets.filter((s) => s.side !== 'R' || s.done).map((s) => ({ ...s, side: null }));
         }
+      } else if (v === 'warm') {
+        const u = entryUnit(e);
+        const firstWork = e.sets.findIndex((x) => x.type !== 'W');
+        const row = document.querySelector(`.ex-block[data-e="${i}"] .set-row[data-s="${Math.max(0, firstWork)}"] [data-f="weight"]`);
+        const guess = num(e.sets[firstWork]?.weight) || num(e.sets[firstWork]?.tw) || num(row?.placeholder);
+        const t = await promptDialog('Arbeitsgewicht', { value: guess ? String(guess).replace('.', ',') : '', placeholder: `z. B. 80 (${u})`, inputmode: 'decimal', ok: 'Aufwärmen berechnen' });
+        if (t == null) return;
+        const w = num(t.replace(',', '.'));
+        if (!w || w <= 0) return toast('Bitte ein Gewicht eingeben');
+        const ramp = warmups(w, u, ex.equipment);
+        if (!ramp.length) return toast('Gewicht zu leicht für Aufwärmsätze');
+        const undo = undoable(ctx, `${ramp.length} Aufwärmsätze hinzugefügt`);
+        const keep = e.sets.filter((x) => x.type !== 'W' || x.done);
+        const mk = (r) => {
+          const o = { type: 'W' };
+          if (ctx.mode === 'routine') Object.assign(o, { weight: String(r.w), reps: String(r.r) }); else Object.assign(o, { tw: String(r.w), tr: String(r.r) });
+          return o;
+        };
+        const add = [];
+        for (const r of ramp) {
+          if (e.unilateral) add.push(newSet({ ...mk(r), side: 'L' }), newSet({ ...mk(r), side: 'R' }));
+          else add.push(newSet(mk(r)));
+        }
+        e.sets = [...add, ...keep];
+        keep.filter((x) => x.type !== 'W').forEach((x) => { if (!x.weight && ctx.mode !== 'routine' && !x.tw) x.tw = String(w); });
+        commit(ctx);
+        return undo();
       } else if (v === 'swap') {
         const ids = await openPicker({ multi: false, title: 'Übung ersetzen', similarTo: e.exId });
         if (!ids.length) return;
@@ -398,6 +426,25 @@ export function editorInput(getCtx, ev) {
   ctx.persist();
   ctx.onChange?.();
   return true;
+}
+
+/* ---------- Aufwärmsätze ---------- */
+/** Rampe zum Arbeitsgewicht: ~40/60/80 % mit fallenden Wdh., gerundet auf greifbare Scheiben */
+export function warmups(work, u = unit(), equipment = '') {
+  const bar = /Langhantel|Smith/.test(equipment) ? (u === 'lbs' ? 45 : 20) : 0;
+  const step = u === 'lbs' ? 5 : (/Kurzhantel/.test(equipment) ? 2 : 2.5);
+  const rd = (v) => Math.max(bar, Math.round(v / step) * step);
+  const out = [];
+  const plan = work >= (u === 'lbs' ? 225 : 100) ? [[0, 10], [0.4, 8], [0.6, 5], [0.8, 3], [0.9, 1]]
+    : work >= (u === 'lbs' ? 95 : 40) ? [[0, 10], [0.5, 8], [0.7, 5], [0.85, 2]]
+      : [[0.5, 10], [0.75, 5]];
+  for (const [f, r] of plan) {
+    const w = f === 0 ? (bar || rd(work * 0.3)) : rd(work * f);
+    if (w <= 0 || w >= work) continue;
+    if (out.length && w <= out[out.length - 1].w) continue;
+    out.push({ w, r });
+  }
+  return out;
 }
 
 /* ---------- Scheiben-Rechner ---------- */
