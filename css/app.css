@@ -1430,3 +1430,5 @@ span.avatar { display: grid !important; place-items: center !important; flex-dir
 .f-fire > svg:first-child { width: 22px; height: 22px; color: #E0362C; flex: none; }
 .f-fire span { flex: 1; } .f-fire > svg:last-child { width: 18px; height: 18px; color: var(--faint); }
 @keyframes fIn { from { opacity: 0; transform: translateY(-6px); } }
+.card-alts { background: var(--surface); border-radius: var(--r, 18px); padding: 6px 8px; }
+.exi-alt b { font-weight: 600; font-size: 14.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .exi-alt small { color: var(--muted); font-size: 12.5px; }

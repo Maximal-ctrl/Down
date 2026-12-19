@@ -17,7 +17,7 @@ import { stopRest, adjustRest, keepAwake } from './timer.js';
 import { go, refresh, back } from './nav.js';
 import { bodyMap, exerciseLevels, fineSets, fineName, recovery, recoveryLabel, balance, rateWorkout, rateWeek, heatLegend, bindMap, FINE_KEYS } from './anatomy.js';
 import { howTo, mountMove } from './moves.js';
-import { toggleFav } from './exinfo.js';
+import { toggleFav, alternatives } from './exinfo.js';
 import { miniBodies } from './minibody.js';
 /** Muskelverteilung einer Übungsliste (für den Mini-Körper) */
 function planWeights(ids) {
@@ -1138,7 +1138,6 @@ const exerciseView = {
       <div class="eyebrow">${esc(MUSCLES[ex.muscle] || '')}${ex.secondary.length ? ' · ' + ex.secondary.map((s) => MUSCLES[s]).join(', ') : ''}</div>
       <h1 class="title">${esc(ex.name)}</h1>
       <p class="ex-tags">${eqChip(ex.equipment)}${ex.custom ? '<span class="muted">Eigene Übung</span>' : ''}</p>
-      ${ex.type === 'w' || ex.type === 'b' ? `<div class="field unit-seg"><span>Gewicht bei dieser Übung</span><div class="seg" id="ex-unit"><button data-act="ex-unit" data-v="kg" class="${u === 'kg' ? 'on' : ''}">kg</button><button data-act="ex-unit" data-v="lbs" class="${u === 'lbs' ? 'on' : ''}">lbs</button></div></div>` : ''}
       ${(() => { const h = howTo(ex); return `<section class="card ex-visual">
         <div class="exv-move"><div class="move-box" id="move-box"></div>
           <button class="btn btn-soft sm" data-act="anim" id="anim-btn">${icon('play')} Bewegung abspielen</button></div>
@@ -1152,10 +1151,13 @@ const exerciseView = {
         ${lineChart(points, { fmtY: (v) => fmt(v, 1), fmtX: (x) => fmtDate(x, { day: 'numeric', month: 'short' }) })}</section>
       ${ex.type === 'w' && r.maxE ? `<section class="card"><div class="cc-head"><b>Wiederholungs-Rechner</b><small>Basierend auf deinem 1RM von ${fmt(r.maxE, 1)} ${u}</small></div>
         <div class="rm-grid">${[1, 3, 5, 8, 10, 12].map((n) => `<div><small>${n} Wdh.</small><b>${fmt(Math.round((r.maxE / (n === 1 ? 1 : 1 + n / 30)) * 2) / 2, 1)}</b></div>`).join('')}</div></section>` : ''}
+      ${ex.type === 'w' || ex.type === 'b' ? `<div class="field unit-seg"><span>Gewicht bei dieser Übung</span><div class="seg" id="ex-unit"><button data-act="ex-unit" data-v="kg" class="${u === 'kg' ? 'on' : ''}">kg</button><button data-act="ex-unit" data-v="lbs" class="${u === 'lbs' ? 'on' : ''}">lbs</button></div></div>` : ''}
       <h2 class="sec">Deine Statistik</h2>
       <div class="list">${mine.map(valRow).join('')}</div>
       <h2 class="sec">Rekorde</h2>
       <div class="list">${recs.map(([l, v]) => `<div class="row kv"><span class="row-ic ${v ? 'pr' : ''}">${icon('trophy')}</span><span class="row-txt"><b>${l}</b></span><span class="row-val ${v ? 'accent' : ''}">${v ? esc(v) : '–'}</span></div>`).join('')}</div>
+      ${(() => { const al = alternatives(ex, 6); return al.length ? `<h2 class="sec">Alternativen <span class="count">gleicher Muskel</span></h2>
+        <div class="exi-alts card-alts">${al.map((e) => `<button class="exi-alt" data-go="/exercise/${esc(e.id)}">${exThumb(e)}<span><b>${esc(e.name)}</b><small>${esc(e.equipment)}</small></span>${icon('chev', 'faint')}</button>`).join('')}</div>` : ''; })()}
       <h2 class="sec">Verlauf <span class="count">${hist.length}</span></h2>
       ${hist.length ? hist.slice(0, 30).map((h) => `<button class="card exs" data-go="/workout/${h.w.id}">
           <div class="exs-title">${relDay(h.w.start)} <small>${esc(h.w.name)}</small></div>
@@ -1178,7 +1180,7 @@ const exerciseView = {
     anim: (el) => {
       if (!mover) return;
       const on = el.classList.toggle('on');
-      if (on) { mover.play(); el.innerHTML = `${icon('pause')} Stopp`; } else { mover.stop(); el.innerHTML = `${icon('play')} Animation`; }
+      if (on) { mover.play(); el.innerHTML = `${icon('pause')} Stopp`; } else { mover.stop(); el.innerHTML = `${icon('play')} Bewegung abspielen`; }
     },
     'ex-menu': async () => {
       const id = location.hash.split('/')[2];
