@@ -1423,3 +1423,6 @@ span.avatar { display: grid !important; place-items: center !important; flex-dir
 .qk { position: relative; }
 .qk-dot { position: absolute; top: 6px; right: calc(50% - 26px); min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: var(--target, #E0362C); color: #fff; font: 700 11px/18px var(--font); font-style: normal; text-align: center; box-shadow: 0 0 0 2px var(--bg); animation: dotIn .35s cubic-bezier(.2, 1.4, .4, 1); }
 @keyframes dotIn { from { transform: scale(0); } }
+.wp-exs { display: flex; align-items: center; gap: 10px; }
+.wp-exs .wp-ex { flex: 1; min-width: 0; }
+.wp-mus { flex: none; width: 70px; } .wp-mus .minibody2 { width: 70px; height: auto; display: block; }

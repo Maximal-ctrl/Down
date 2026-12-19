@@ -243,8 +243,8 @@ function workoutCard(w) {
   const more = w.exercises.length > 3 ? `<li class="more">+ ${w.exercises.length - 3} weitere ${w.exercises.length - 3 === 1 ? 'Übung' : 'Übungen'}</li>` : '';
   const slides = [];
   if (post?.photo) slides.push(`<div class="wp-slide wp-photo"><div class="ph"><img data-photo="p:${esc(post.id)}" alt=""></div></div>`);
-  slides.push(`<div class="wp-slide"><ul class="wp-ex">${exRows}${more}</ul></div>`);
-  if (Object.values(fineSets([w])).some((v) => v >= 0.5)) slides.push(`<div class="wp-slide wp-map" data-map="${esc(w.id)}"></div>`);
+  const pw = planWeights(w.exercises.flatMap((e) => Array(Math.max(1, e.sets.filter((x) => x.type !== 'W').length)).fill(e.exId)));
+  slides.push(`<div class="wp-slide wp-exs"><ul class="wp-ex">${exRows}${more}</ul>${Object.keys(pw).length ? `<span class="wp-mus">${miniBodies(pw)}</span>` : ''}</div>`);
   if (prs.length) {
     const p = prs[0];
     slides.push(`<div class="wp-slide wp-hl">${icon('trophy')}<b>${prs.length === 1 ? 'Neuer Rekord' : `${prs.length} neue Rekorde`}</b><span>${esc(p.label)} bei ${esc(getExercise(p.exId).name)}: ${esc(p.value)}</span></div>`);
