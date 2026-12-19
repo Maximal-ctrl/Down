@@ -64,6 +64,7 @@ export function fmtVol(v, u = unit()) {
 export function fmtDur(ms) {
   const m = Math.max(0, Math.round(ms / 60000));
   const h = Math.floor(m / 60);
+  if (!h && m === 0 && ms > 0) return "< 1 min";
   return h ? (m % 60 ? `${h} h ${m % 60} min` : `${h} h`) : `${m} min`;
 }
 
