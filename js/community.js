@@ -10,6 +10,7 @@ import { cloud, syncNow, registerPhotos, saveCloud } from './sync.js';
 import { statsLine, funFact, showPhotos, moodOf } from './posts.js';
 import { newSet, startWorkout } from './workout.js';
 import { friendsPane, addFriend, mySnapshot } from './friends.js';
+import { miniBodies } from './minibody.js';
 
 const KIND = { workout: ['Krafttraining', 'dumbbell'], activity: ['Cardio & Sport', 'run'], circuit: ['Zirkel', 'circuit'] };
 const LIFTS = ['Bankdrücken', 'Kniebeuge', 'Kreuzheben', 'Schulterdrücken'];
@@ -33,62 +34,78 @@ const users = {}; // id → {name, a, code}
 function remember(u = {}) { Object.assign(users, u); }
 const avaOf = (id, name) => avatarHTML(name || users[id]?.name || '?', id === meId() ? myAvatar() : users[id]?.a);
 
-function trainingSlide(p) {
-  const d = p.detail || {};
-  if (p.kind === 'activity') {
-    const st = p.stats || {};
-    const tiles = [
-      st.dist ? ['Distanz', `${fmt(st.dist, 2)} km`] : null, st.dur ? ['Dauer', fmtDur(st.dur)] : null,
-      d.pace ? ['Tempo', d.pace] : null, d.kcal ? ['Energie', `≈ ${d.kcal} kcal`] : null,
-    ].filter(Boolean);
-    return `<div class="wp-slide fp-tiles">${tiles.map(([k, v]) => `<div><small>${k}</small><b>${esc(v)}</b></div>`).join('')}
-      ${d.note ? `<p class="fine">${esc(d.note)}</p>` : ''}<p class="fp-note">${icon('info')} Cardio & Sport – zählt nicht als Krafttraining.</p></div>`;
-  }
-  const rows = (d.ex || []).slice(0, 6).map(([id, name, eq, n, best]) => {
+/** Muskelverteilung eines Trainings (für den Mini-Körper) */
+function muscleWeights(d) {
+  const w = {};
+  for (const [id, , , n] of d?.ex || []) {
     const ex = getExercise(id);
-    const nm = ex.missing ? name : ex.name;
-    return `<li>${exThumb(ex.missing ? { name: nm, muscle: 'ganzkoerper' } : ex)}<span><b>${n ? `${n}× ` : ''}${esc(nm)}</b><small>${eqChip(eq)}${best ? ` <em>${esc(best)}</em>` : ''}</small></span></li>`;
-  }).join('');
-  const more = (d.ex?.length || 0) > 6 || d.more ? `<li class="more">+ ${(d.ex.length - 6 > 0 ? d.ex.length - 6 : 0) + (d.more || 0)} weitere</li>` : '';
-  const circ = d.circ ? `<div class="fp-circ">${icon('circuit')}<b>${d.circ.rounds} Runden</b><span>in ${d.circ.min} Minuten · ${d.circ.st.length} Stationen</span></div>` : '';
-  return `<div class="wp-slide fp-train">${circ}<ul class="wp-ex fp-ex">${rows}${more}</ul></div>`;
+    if (ex.missing) continue;
+    const k = Math.max(1, n || 1);
+    w[ex.muscle] = (w[ex.muscle] || 0) + k;
+    for (const m of ex.secondary || []) w[m] = (w[m] || 0) + k * 0.35;
+  }
+  const max = Math.max(0, ...Object.values(w));
+  if (max) for (const k in w) w[k] /= max;
+  return w;
 }
 
-function coverSlide(p) {
-  const [label, ic] = KIND[p.kind] || KIND.workout;
-  const st = p.stats || {};
-  const big = p.kind === 'activity' ? (st.dist ? `${fmt(st.dist, 1)} km` : fmtDur(st.dur || 0))
-    : p.kind === 'circuit' ? `${st.rounds || 0} Runden` : st.vol ? fmtVol(st.vol, st.u || 'kg') : fmtDur(st.dur || 0);
-  return `<div class="wp-slide"><div class="fp-cover k-${esc(p.kind || 'workout')}">${icon(ic)}<small>${esc(label)}</small><b>${esc(big)}</b><span>${esc(st.name || '')}</span></div></div>`;
+function statTiles(p) {
+  const st = p.stats || {}, d = p.detail || {};
+  let t;
+  if (p.kind === 'activity') t = [st.dist ? [fmt(st.dist, st.dist < 10 ? 2 : 1), 'km'] : null, st.dur ? [fmtDur(st.dur), 'Dauer'] : null, d.pace ? [d.pace, 'Tempo'] : null, d.kcal ? [`${d.kcal}`, 'kcal'] : null];
+  else t = [st.dur >= 6e4 ? [fmtDur(st.dur), 'Dauer'] : null, st.vol ? [fmtVol(st.vol, st.u || 'kg'), 'Volumen'] : null, st.rounds ? [String(st.rounds), 'Runden'] : st.sets ? [String(st.sets), 'Sätze'] : null, st.prs ? [String(st.prs), st.prs === 1 ? 'Rekord' : 'Rekorde'] : null];
+  t = t.filter(Boolean).slice(0, 4);
+  return t.length ? `<div class="fp-stats">${t.map(([v, l]) => `<div><b>${esc(v)}</b><small>${esc(l)}</small></div>`).join('')}</div>` : '';
+}
+
+function exPreview(p) {
+  const d = p.detail || {};
+  const list = (d.ex || []).slice(0, 4);
+  if (!list.length) return '';
+  const rest = (d.ex.length - list.length) + (d.more || 0);
+  const rows = list.map(([id, name, eq, n, best]) => {
+    const ex = getExercise(id);
+    const nm = ex.missing ? name : ex.name;
+    return `<li>${exThumb(ex.missing ? { name: nm, muscle: 'ganzkoerper' } : ex)}<span><b>${esc(nm)}</b><small>${n ? `${n} ${n === 1 ? 'Satz' : 'Sätze'}` : esc(eq || '')}${best ? ` · <em>${esc(best)}</em>` : ''}</small></span></li>`;
+  }).join('');
+  return `<div class="fp-body"><ul class="fp-exl">${rows}${rest > 0 ? `<li class="more">+ ${rest} weitere</li>` : ''}</ul><div class="fp-mus">${miniBodies(muscleWeights(d))}</div></div>`;
 }
 
 /**
  * Beitrag aus dem Feed (Server-Format)
  * @param p {id,user_id,name,text,photo,stats,detail,kind,visibility,created_at,likes,liked,friend}
  */
-export function feedCard(p, { head = true, add = true } = {}) {
+export function feedCard(p, { head = true, add = true, fresh = false } = {}) {
   const mine = p.user_id === meId();
   const key = mine ? 'p:' + p.id : 'c:' + p.id;
   const ff = funFact(p.stats, p.detail);
-  const slides = [p.photo ? `<div class="wp-slide wp-photo"><div class="ph"><img data-photo="${esc(key)}" alt="Foto von ${esc(p.name || '')}" loading="lazy"></div></div>` : coverSlide(p)];
-  if ((p.detail && (p.detail.ex?.length || p.kind === 'activity')) || p.kind === 'activity') slides.push(trainingSlide(p));
-  if (ff) slides.push(`<div class="wp-slide wp-hl fp-fun">${icon(ff.icon)}<b>${esc(ff.big)}</b><span>${esc(ff.text)}</span></div>`);
-  const [label] = KIND[p.kind] || KIND.workout;
+  const [label, kic] = KIND[p.kind] || KIND.workout;
   const name = p.name || users[p.user_id]?.name || 'Athlet';
   const canAdd = !mine && !p.friend && head && add;
   const mood = moodOf(p.stats?.mood);
   const canImport = !mine && p.kind !== 'activity' && (p.detail?.ex?.length || p.detail?.circ);
-  return `<article class="card fpost" data-pid="${esc(p.id)}">
-    ${head ? `<header class="fp-h"><button class="fp-who" data-go="/u/${esc(p.user_id)}">${avaOf(p.user_id, name)}<span><b>${esc(name)}</b><small>${ago(Date.parse(p.created_at))} · ${mood ? `${mood[1]} ${esc(mood[2])}` : label}${p.visibility === 'friends' ? ` · ${icon('lock', 'xs')}` : ''}</small></span></button>
+  const d = p.detail || {};
+  const circ = d.circ ? `<p class="fp-circ2">${icon('circuit')} ${d.circ.rounds} Runden in ${d.circ.min} Minuten · ${d.circ.st.length} Stationen</p>` : '';
+  let media = '';
+  if (p.photo) {
+    const slides = [`<div class="wp-slide wp-photo"><div class="ph"><img data-photo="${esc(key)}" alt="Foto von ${esc(name)}" loading="lazy" decoding="async"></div></div>`];
+    if (d.ex?.length) slides.push(`<div class="wp-slide fp-train">${exPreview(p)}</div>`);
+    media = `<div class="fp-media"><div class="wp-car">${slides.join('')}</div>${slides.length > 1 ? `<div class="wp-dots">${slides.map((_, i) => `<i class="${i ? '' : 'on'}"></i>`).join('')}</div>` : ''}</div>`;
+  } else {
+    media = `<div class="fp-media plain">${circ}${exPreview(p) || (p.kind === 'activity' && d.note ? `<p class="fine">${esc(d.note)}</p>` : '')}<span class="fp-burst">${icon('flame')}</span></div>`;
+  }
+  return `<article class="card fpost k-${esc(p.kind || 'workout')} ${fresh ? 'fresh' : ''}" data-pid="${esc(p.id)}" data-dbl="${esc(p.id)}"><span class="fp-burst">${icon('flame')}</span>
+    ${head ? `<header class="fp-h"><button class="fp-who" data-go="/u/${esc(p.user_id)}">${avaOf(p.user_id, name)}<span><b>${esc(name)}${fresh ? '<i class="fp-new">Neu</i>' : ''}</b><small>${ago(Date.parse(p.created_at))}${p.visibility === 'friends' ? ` · ${icon('lock', 'xs')} Freunde` : ''}</small></span></button>
       ${canAdd ? `<button class="chip fp-add" data-act="c-add" data-id="${esc(p.user_id)}">${icon('user-plus')} Adden</button>` : ''}</header>` : ''}
-    <div class="wp-car">${slides.join('')}</div>
-    ${slides.length > 1 ? `<div class="wp-dots">${slides.map((_, i) => `<i class="${i ? '' : 'on'}"></i>`).join('')}</div>` : ''}
+    <div class="fp-title"><span class="fp-kind">${icon(kic)}</span><b>${esc(p.stats?.name || label)}</b>${mood ? `<span class="fp-mood">${mood[1]} ${esc(mood[2])}</span>` : ''}</div>
+    ${statTiles(p)}
+    ${media}
+    ${ff ? `<p class="fp-fact">${icon(ff.icon)}<span>${esc(ff.text)}</span></p>` : ''}
+    ${p.text ? `<p class="fp-text"><b>${esc(name)}</b> ${esc(p.text)}</p>` : ''}
     <div class="fp-foot">
-      <button class="fp-like ${p.liked ? 'on' : ''}" data-act="c-like" data-id="${esc(p.id)}" aria-label="Feuer geben">${icon('flame')}<b>${p.likes || ''}</b></button>
-      <small>${esc(statsLine(p.stats))}</small>
+      <button class="fp-like ${p.liked ? 'on' : ''}" data-act="c-like" data-id="${esc(p.id)}" aria-label="Feuer geben" aria-pressed="${p.liked ? 'true' : 'false'}">${icon('flame')}<b>${p.likes || ''}</b><span>${p.liked ? 'Feuer gegeben' : 'Feuer'}</span></button>
       ${canImport ? `<button class="fp-imp" data-act="c-import" data-id="${esc(p.id)}" aria-label="Training übernehmen">${icon('download')}<span>Übernehmen</span></button>` : ''}
     </div>
-    ${p.text ? `<p class="fp-text"><b>${esc(name)}</b> ${esc(p.text)}</p>` : ''}
   </article>`;
 }
 
@@ -137,14 +154,15 @@ async function like(el) {
   const ps = findPost(id);
   const was = el.classList.contains('on');
   const n = (+el.querySelector('b').textContent || 0) + (was ? -1 : 1);
-  el.classList.toggle('on', !was); el.querySelector('b').textContent = n || '';
+  const lab = (on) => { el.classList.toggle('on', on); el.setAttribute('aria-pressed', on); const sp = el.querySelector('span'); if (sp) sp.textContent = on ? 'Feuer gegeben' : 'Feuer'; };
+  lab(!was); el.querySelector('b').textContent = n || '';
   if (!was) { el.classList.add('pop'); setTimeout(() => el.classList.remove('pop'), 500); }
   try {
     const r = await rpc('toggle_like', { pid: id });
     ps.forEach((p) => { p.liked = r.liked; p.likes = r.likes; });
-    el.classList.toggle('on', r.liked); el.querySelector('b').textContent = r.likes || '';
+    lab(r.liked); el.querySelector('b').textContent = r.likes || '';
     saveCloud();
-  } catch (e) { el.classList.toggle('on', was); toast(e.message); }
+  } catch (e) { lab(was); toast(e.message); }
 }
 
 async function addById(id, name = '') {
@@ -210,7 +228,7 @@ const sharedActions = {
 };
 
 /* ---------- Community-Ansicht ---------- */
-let tab = 'feed', scope = 'all';
+let tab = 'all', scope = 'all';
 
 function hero() {
   return `<section class="card c-hero">
@@ -221,21 +239,120 @@ function hero() {
   </section>`;
 }
 
+/* ---------- „Neu seit dem letzten Besuch“ & Stories ---------- */
+const LS = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
+const setLS = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
+let seenAt = LS('down:feedSeen', 0);       // Zeitpunkt des letzten Feed-Besuchs (vor diesem)
+let seenNow = seenAt;
+const storySeen = new Set(LS('down:storySeen', []));
+const markStory = (id) => { if (storySeen.has(id)) return; storySeen.add(id); setLS('down:storySeen', [...storySeen].slice(-400)); };
+const ts = (p) => Date.parse(p.created_at) || 0;
+
+function allLoaded() {
+  const m = new Map();
+  for (const p of [...(cloud.frs?.posts || []), ...(cloud.pub?.posts || [])]) if (p && !m.has(p.id)) m.set(p.id, p);
+  return [...m.values()].sort((a, b) => ts(b) - ts(a));
+}
+/** Leute, die in den letzten 3 Tagen gepostet haben – neueste zuerst */
+function storyPeople() {
+  const cut = Date.now() - 3 * 864e5, out = new Map();
+  for (const p of allLoaded()) {
+    if (ts(p) < cut || p.user_id === meId()) continue;
+    if (!out.has(p.user_id)) out.set(p.user_id, []);
+    out.get(p.user_id).push(p);
+  }
+  return [...out.entries()].map(([id, posts]) => ({ id, posts: posts.reverse(), unseen: posts.some((q) => !storySeen.has(q.id)) }))
+    .sort((a, b) => (b.unseen - a.unseen) || ts(b.posts[b.posts.length - 1]) - ts(a.posts[a.posts.length - 1])).slice(0, 20);
+}
+function storiesRow() {
+  const ppl = storyPeople();
+  const me = `<button class="st-b me" data-act="st-me">${avatarHTML(state.settings.name || 'Ich', myAvatar())}<i class="st-plus">${icon('plus')}</i><small>Du</small></button>`;
+  if (!ppl.length) return `<div class="stories">${me}<p class="st-empty">Hier erscheint, wer in den letzten 3 Tagen trainiert hat.</p></div>`;
+  return `<div class="stories" role="list">${me}${ppl.map((u) => {
+    const p0 = u.posts[0];
+    return `<button class="st-b ${u.unseen ? 'unseen' : ''}" data-act="st-open" data-id="${esc(u.id)}" role="listitem">${avaOf(u.id, p0.name)}<small>${esc((p0.name || users[u.id]?.name || 'Athlet').split(' ')[0])}</small></button>`;
+  }).join('')}</div>`;
+}
+
+/** Stories ansehen: ein Beitrag nach dem anderen, endet nach dem Letzten */
+function openStories(startId) {
+  const ppl = storyPeople();
+  let ui = Math.max(0, ppl.findIndex((u) => u.id === startId)), pi = 0, timer = 0, t0 = 0, paused = false, left = 0;
+  const DUR = 7000;
+  if (!ppl.length) return;
+  const first = ppl[ui].posts.findIndex((q) => !storySeen.has(q.id));
+  pi = first < 0 ? 0 : first;
+  const s = openSheet('<div class="story"></div>', {
+    full: true, cls: 'story-modal',
+    onClose: () => { clearTimeout(timer); refresh(); },
+    onAction: (act, el, close) => {
+      if (act === 'c-like') like(el);
+      else if (act === 'c-import') { close(); importPost(el.dataset.id); }
+      else if (act === 'c-add') addById(el.dataset.id);
+    },
+  });
+  const host = s.el.querySelector('.story');
+  const step = (d) => {
+    clearTimeout(timer);
+    pi += d;
+    if (pi >= ppl[ui].posts.length) { ui++; pi = 0; }
+    if (pi < 0) { ui--; pi = ui >= 0 ? ppl[ui].posts.length - 1 : 0; }
+    if (ui < 0) { ui = 0; pi = 0; }
+    if (ui >= ppl.length) { s.close(); toast('Alles gesehen 💪 Jetzt du.'); return; }
+    paint();
+  };
+  const run = (ms) => { t0 = Date.now(); left = ms; timer = setTimeout(() => step(1), ms); };
+  function paint() {
+    const u = ppl[ui], p = u.posts[pi];
+    markStory(p.id);
+    host.innerHTML = `<div class="st-bars">${u.posts.map((_, i) => `<i class="${i < pi ? 'done' : i === pi ? 'now' : ''}"><b style="animation-duration:${DUR}ms"></b></i>`).join('')}</div>
+      <div class="st-top"><button class="fp-who" data-go="/u/${esc(u.id)}">${avaOf(u.id, p.name)}<span><b>${esc(p.name || 'Athlet')}</b><small>${ago(ts(p))}</small></span></button>
+        <button class="icon-btn" data-close aria-label="Schließen">${icon('x')}</button></div>
+      <div class="st-card">${feedCard(p, { head: false })}</div>
+      <div class="st-nav"><button class="btn btn-soft sm" data-st="-1">${icon('back')} Zurück</button><button class="btn btn-soft sm" data-st="1">Weiter ${icon('chev')}</button></div>
+      <p class="st-hint">${ui + 1} / ${ppl.length} · Tippen: weiter · Halten: Pause</p>`;
+    showPhotos(host); bindCars(host);
+    run(DUR);
+  }
+  host.addEventListener('click', (e) => {
+    const g = e.target.closest('[data-go]');
+    if (g) { s.close(); go(g.dataset.go); return; }
+    const b = e.target.closest('[data-st]');
+    if (b) { step(+b.dataset.st); return; }
+    if (moved || e.target.closest('button,a,input,.wp-car')) return;
+    const r = host.getBoundingClientRect();
+    step(e.clientX < r.left + r.width * 0.3 ? -1 : 1);
+  });
+  const pause = () => { if (paused) return; paused = true; clearTimeout(timer); left -= Date.now() - t0; host.classList.add('paused'); };
+  const resume = () => { if (!paused) return; paused = false; host.classList.remove('paused'); run(Math.max(400, left)); };
+  let moved = false, hold = 0;
+  host.addEventListener('pointerdown', (e) => { moved = false; if (e.target.closest('button')) return; hold = setTimeout(() => { pause(); moved = true; }, 220); });
+  const up = () => { clearTimeout(hold); resume(); };
+  host.addEventListener('pointerup', up); host.addEventListener('pointercancel', up);
+  host.addEventListener('scroll', () => { moved = true; }, true);
+  paint();
+}
+
 function feedPane() {
   if (!isLoggedIn()) return hero();
   if (oldServer) return `<div class="empty small">${icon('info')}<p>Der öffentliche Feed braucht das Server-Update (schema.sql neu ausführen). Bis dahin siehst du die Posts deiner Freunde.</p></div>`;
   const data = cloud[scope === 'friends' ? 'frs' : 'pub'];
   remember(data?.users);
   const posts = data?.posts || [];
-  const list = posts.length ? posts.map((p) => feedCard(p)).join('')
+  let divided = false;
+  const list = posts.length ? posts.map((p) => {
+    const fresh = seenAt > 0 && ts(p) > seenAt && p.user_id !== meId();
+    let pre = '';
+    if (!fresh && !divided && seenAt > 0 && posts.some((q) => ts(q) > seenAt && q.user_id !== meId())) { divided = true; pre = `<div class="f-div"><span>${icon('check')} Ab hier hast du schon alles gesehen</span></div>`; }
+    if (!fresh) divided = true;
+    return pre + feedCard(p, { fresh });
+  }).join('')
     : loading || (!data && online()) ? `<div class="sk-post"></div><div class="sk-post"></div>`
       : `<div class="empty small">${icon(scope === 'friends' ? 'users' : 'globe')}<p>${!navigator.onLine ? 'Offline – sobald du online bist, lädt der Feed.' : scope === 'friends' ? 'Deine Freunde haben noch nichts gepostet. Zeit, vorzulegen.' : 'Noch keine Beiträge. Sei der Erste – nach dem Training auf „Posten“.'}</p></div>`;
-  return `<div class="seg c-scope">
-      <button data-act="c-scope" data-v="all" class="${scope === 'all' ? 'on' : ''}">${icon('globe')} Alle</button>
-      <button data-act="c-scope" data-v="friends" class="${scope === 'friends' ? 'on' : ''}">${icon('users')} Freunde</button></div>
+  return `${storiesRow()}
     ${feedErr ? `<p class="fine center">${esc(feedErr)}</p>` : ''}
     ${list}
-    ${posts.length && !data.end ? `<button class="btn btn-soft wide" data-act="c-more">Mehr laden</button>` : posts.length ? '<p class="fine center">Du bist auf dem neuesten Stand. Jetzt du.</p>' : ''}`;
+    ${posts.length && !data.end ? `<button class="btn btn-soft wide" data-act="c-more">Ältere Beiträge laden</button>` : posts.length ? `<div class="f-end">${icon('check')}<b>Du bist auf dem neuesten Stand.</b><small>Genug gescrollt – jetzt bist du dran.</small><button class="btn btn-primary" data-go="/training">${icon('dumbbell')} Training starten</button></div>` : ''}`;
 }
 
 function groupsPane() {
@@ -258,31 +375,98 @@ function groupsPane() {
 
 function thisWeek(snap) { if (!snap?.w) return 0; return weekStart(snap.t || 0) === weekStart(Date.now()) ? snap.w[7] || 0 : 0; }
 
+/** Doppeltippen auf einen Beitrag = Feuer geben */
+function bindDouble(root) {
+  if (root._dbl) return; root._dbl = 1;
+  let last = 0, lastEl = null;
+  root.addEventListener('click', (e) => {
+    const m = e.target.closest('[data-dbl]');
+    if (!m || e.target.closest('button,a')) return;
+    const now = Date.now();
+    if (lastEl === m && now - last < 320) {
+      last = 0;
+      const b = m.querySelector('.fp-burst');
+      b?.classList.remove('go'); void b?.offsetWidth; b?.classList.add('go');
+      const btn = m.querySelector('[data-act="c-like"]');
+      if (btn && !btn.classList.contains('on')) like(btn);
+      navigator.vibrate?.(12);
+    } else { last = now; lastEl = m; }
+  });
+}
+/** Ziehen zum Aktualisieren (oben im Feed) */
+function bindPull(root) {
+  const ind = document.createElement('div');
+  ind.className = 'ptr'; ind.innerHTML = icon('refresh');
+  root.prepend(ind);
+  let y0 = -1, dy = 0;
+  const onStart = (e) => { y0 = window.scrollY <= 0 && !document.querySelector('.modal') ? e.touches[0].clientY : -1; dy = 0; };
+  const onMove = (e) => {
+    if (y0 < 0) return;
+    dy = Math.max(0, e.touches[0].clientY - y0);
+    const k = Math.min(1, dy / 90);
+    ind.style.transform = `translate(-50%, ${Math.min(70, dy * 0.6) - 40}px) rotate(${dy * 3}deg)`;
+    ind.style.opacity = k;
+    ind.classList.toggle('ready', dy > 90);
+  };
+  const onEnd = async () => {
+    if (y0 < 0) return;
+    y0 = -1;
+    if (dy > 90 && online()) {
+      ind.classList.add('spin');
+      if (tab === 'groups' || tab === 'people') await syncNow({ friends: true }); else await loadFeed(scope);
+      refresh();
+      return;
+    }
+    ind.style.transform = ''; ind.style.opacity = 0;
+  };
+  root.addEventListener('touchstart', onStart, { passive: true });
+  root.addEventListener('touchmove', onMove, { passive: true });
+  root.addEventListener('touchend', onEnd);
+  const off = () => { root.removeEventListener('touchstart', onStart); root.removeEventListener('touchmove', onMove); root.removeEventListener('touchend', onEnd); };
+  root._ptrOff?.(); root._ptrOff = off;
+}
+
 export const communityView = {
   render(code) {
-    if (code) tab = 'friends';
-    const body = tab === 'feed' ? feedPane() : tab === 'groups' ? groupsPane() : friendsPane.render();
+    if (code) tab = 'people';
+    if (tab === 'friends') tab = 'people';
+    if (tab === 'feed') tab = scope === 'friends' ? 'fr' : 'all';
+    scope = tab === 'fr' ? 'friends' : 'all';
+    const body = tab === 'all' || tab === 'fr' ? feedPane() : tab === 'groups' ? groupsPane() : friendsPane.render();
+    const nFr = (cloud.frs?.posts || []).filter((p) => seenAt && ts(p) > seenAt && p.user_id !== meId()).length;
     return `<div class="c-top"><h1 class="title">Community</h1>
-      ${isLoggedIn() ? `<button class="icon-btn" data-go="/u/${esc(meId())}" aria-label="Mein Profil">${avatarHTML(state.settings.name || 'Ich', myAvatar())}</button>` : ''}</div>
-      <nav class="c-tabs">${[['feed', 'Feed', 'globe'], ['friends', 'Freunde', 'users'], ['groups', 'Gruppen', 'grid']].map(([k, l, ic]) => `<button data-act="c-tab" data-v="${k}" class="${tab === k ? 'on' : ''}">${icon(ic)}<span>${l}</span></button>`).join('')}</nav>
+      ${isLoggedIn() ? `<button class="icon-btn c-me" data-go="/u/${esc(meId())}" aria-label="Mein Profil">${avatarHTML(state.settings.name || 'Ich', myAvatar())}</button>` : ''}</div>
+      <nav class="c-tabs four" role="tablist">${[['all', 'Entdecken', 'globe'], ['fr', 'Freunde', 'users'], ['groups', 'Gruppen', 'grid'], ['people', 'Leute', 'user-plus']].map(([k, l, ic]) => `<button role="tab" aria-selected="${tab === k}" data-act="c-tab" data-v="${k}" class="${tab === k ? 'on' : ''}">${icon(ic)}<span>${l}</span>${k === 'fr' && nFr && tab !== 'fr' ? `<i class="c-dot">${nFr > 9 ? '9+' : nFr}</i>` : ''}</button>`).join('')}</nav>
       <div class="c-body">${body}</div>`;
   },
   mount(root, code) {
-    showPhotos(root); bindCars(root);
+    showPhotos(root); bindCars(root); bindDouble(root); bindPull(root);
     this._h = () => { if (!document.querySelector('.modal')) refresh(); };
     window.addEventListener('down:cloud', this._h);
     if (code) setTimeout(() => { addFriend(code); go('/friends', true); }, 0);
+    seenNow = Date.now();
     if (!online()) return;
     if (Date.now() - (cloud.at || 0) > 5e3) syncNow({ friends: true });
     const k = scope === 'friends' ? 'frs' : 'pub';
-    if (tab === 'feed' && Date.now() - (cloud[k]?.at || 0) > 60e3 && Date.now() - (tried[scope] || 0) > 15e3) loadFeed(scope).then((ok) => ok && refresh());
+    if ((tab === 'all' || tab === 'fr') && Date.now() - (cloud[k]?.at || 0) > 60e3 && Date.now() - (tried[scope] || 0) > 15e3) loadFeed(scope).then((ok) => ok && refresh());
+    // Stories brauchen auch Freunde-Beiträge
+    if (!cloud.frs && Date.now() - (tried.friends || 0) > 15e3) loadFeed('friends').then((ok) => ok && refresh());
   },
-  unmount() { window.removeEventListener('down:cloud', this._h); },
+  unmount() { window.removeEventListener('down:cloud', this._h); if (seenNow > seenAt && (tab === 'all' || tab === 'fr')) { setLS('down:feedSeen', seenNow); } },
   actions: {
     ...friendsPane.actions,
     ...sharedActions,
-    'c-tab': (el) => { tab = el.dataset.v; refresh(); window.scrollTo(0, 0); },
-    'c-scope': (el) => { scope = el.dataset.v; refresh(); loadFeed(scope).then((ok) => ok && refresh()); },
+    'c-tab': (el) => {
+      const was = tab; tab = el.dataset.v;
+      if (tab === 'feed') tab = 'all';
+      if (tab === 'friends') tab = 'people';
+      if ((was === 'all' || was === 'fr') && seenNow > seenAt) setLS('down:feedSeen', seenNow);
+      refresh(); window.scrollTo(0, 0);
+      if (tab === 'all' || tab === 'fr') loadFeed(tab === 'fr' ? 'friends' : 'all').then((ok) => ok && refresh());
+    },
+    'c-scope': (el) => { tab = el.dataset.v === 'friends' ? 'fr' : 'all'; refresh(); loadFeed(scope).then((ok) => ok && refresh()); },
+    'st-open': (el) => openStories(el.dataset.id),
+    'st-me': () => { go('/history'); toast('Tippe auf ein Training → „Posten“'); },
     'c-more': async (el) => { el.disabled = true; el.textContent = 'Lädt …'; await loadFeed(scope, true); refresh(); },
     'g-new': async () => {
       if (!online()) return toast('Gruppen gehen nur online');
@@ -365,7 +549,7 @@ export const userView = {
     return head + profileHTML(pr, id);
   },
   mount(root, id) {
-    showPhotos(root); bindCars(root);
+    showPhotos(root); bindCars(root); bindDouble(root);
     if (online() && (!profileCache[id] || Date.now() - (profileCache[id]._t || 0) > 30e3)) {
       rpc('profile_of', { uid: id }).then((r) => {
         if (!r) { toast('Profil nicht gefunden'); return; }
@@ -414,7 +598,7 @@ export const groupView = {
       <button class="btn btn-ghost wide danger-txt" data-act="g-leave" style="margin-top:14px">Gruppe verlassen</button>`;
   },
   mount(root, id) {
-    showPhotos(root); bindCars(root);
+    showPhotos(root); bindCars(root); bindDouble(root);
     if (online() && (!groupCache[id] || Date.now() - (groupCache[id]._t || 0) > 30e3)) {
       rpc('group_feed', { gid: id, lim: 30 }).then((r) => { r._t = Date.now(); groupCache[id] = r; registerPhotos(r); if (location.hash === '#/g/' + id) refresh(); }).catch(() => {});
     }

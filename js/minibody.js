@@ -43,3 +43,12 @@ export function miniBody(muscle, sec = []) {
   cache.set(key, out);
   return out;
 }
+
+/** Vorder- und Rückansicht mit mehreren Muskeln, w = { muskel: 0..1 } */
+export function miniBodies(w = {}) {
+  const part = (set) => set.map(([k, svg]) => {
+    const v = w[k] || (w.ganzkoerper ? w.ganzkoerper * 0.5 : 0);
+    return svg.replace(/data-k="[^"]+"/g, `class="mb-m${v > 0.05 ? ' mb-w' : ''}"${v > 0.05 ? ` style="--w:${Math.min(1, v).toFixed(2)}"` : ''}`);
+  }).join('');
+  return `<svg class="minibody2" viewBox="0 0 52 44" aria-hidden="true"><g>${HEAD}${part(FRONT)}</g><g transform="translate(28 0)">${HEAD}${part(BACKS)}</g></svg>`;
+}
