@@ -1,5 +1,6 @@
 import { state, save } from './store.js';
 import { fmtClock, icon, toast } from './util.js';
+import { getExercise } from './exercises.js';
 
 let iv = null, actx = null, built = false;
 
@@ -31,7 +32,7 @@ function build() {
   el().innerHTML = `<div class="rest-card">
     <div class="rest-bar"><i></i></div>
     <button class="rest-btn" data-act="rest-minus">−15</button>
-    <div class="rest-mid"><small>Pause</small><b class="rest-time">0:00</b></div>
+    <div class="rest-mid"><small>Pause</small><b class="rest-time">0:00</b><small class="rest-next"></small></div>
     <button class="rest-btn" data-act="rest-plus">+15</button>
     <button class="rest-skip" data-act="rest-skip">${icon('x')}</button>
   </div>`;
@@ -70,6 +71,19 @@ function run() {
   iv = setInterval(tick, 250);
 }
 
+/** Nächster offener Satz – damit man in der Pause weiß, was kommt */
+function nextUp() {
+  for (const e of state.active?.exercises || []) {
+    const s = e.sets.find((x) => !x.done);
+    if (!s) continue;
+    const w = s.weight || s.tw, r = s.reps || s.tr;
+    const v = w && r ? ` · ${String(w).replace('.', ',')} × ${r}` : r ? ` · ${r} Wdh.` : '';
+    return `Gleich: ${getExercise(e.exId).name}${v}`;
+  }
+  return '';
+}
+let warned = false, lastNext = null;
+
 function tick() {
   const r = state.active?.rest;
   if (!r) return stopRest();
@@ -83,7 +97,15 @@ function tick() {
     return;
   }
   el().querySelector('.rest-mid small').textContent = 'Pause';
+  const nx = nextUp();
+  if (nx !== lastNext) { lastNext = nx; el().querySelector('.rest-next').textContent = nx; }
   const left = (r.end - Date.now()) / 1000;
+  card.classList.toggle('soon', left <= 10 && left > 0);
+  if (left <= 10 && left > 9 && !warned && r.total > 20) {
+    warned = true;
+    if (state.settings.vibrate) navigator.vibrate?.(40);
+  }
+  if (left > 10) warned = false;
   if (left <= 0) {
     stopRest();
     beep();
@@ -99,6 +121,7 @@ export function stopRest() {
   clearInterval(iv);
   if (state.active) { state.active.rest = null; save(); }
   el()?.classList.remove('show');
+  el()?.querySelector('.rest-card')?.classList.remove('soon');
   document.body.classList.remove('has-rest');
 }
 

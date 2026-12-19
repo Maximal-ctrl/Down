@@ -1413,3 +1413,10 @@ span.avatar { display: grid !important; place-items: center !important; flex-dir
 .g-hero-t small { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .set-label { position: relative; }
 .set-label .rpe { position: absolute; right: 2px; top: 2px; font: 600 9.5px/1 var(--font); color: var(--accent-text); letter-spacing: -.02em; }
+.rest-next { max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 11.5px !important; color: var(--faint) !important; margin-top: 1px; }
+.rest-next:empty { display: none; }
+.rest-card.free .rest-next { display: none; }
+.rest-card.soon .rest-time { color: var(--accent-text); animation: soonPulse 1s ease-in-out infinite; }
+.rest-card.soon .rest-bar i { background: var(--accent-text); }
+@keyframes soonPulse { 50% { transform: scale(1.06); } }
+@media (prefers-reduced-motion: reduce) { .rest-card.soon .rest-time { animation: none; } }

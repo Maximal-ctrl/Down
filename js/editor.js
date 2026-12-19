@@ -261,7 +261,7 @@ export function editorActions(getCtx) {
           if (state.settings.vibrate) navigator.vibrate?.(12);
           const i = ctx.w.exercises.indexOf(e);
           const inSuperset = e.ss && ctx.w.exercises[i + 1]?.ss === e.ss;
-          const r = restOf(e.exId), m = restMode();
+          const r0 = restOf(e.exId), r = s.type === 'W' && r0 ? Math.min(r0, 60) : r0, m = restMode();
           if (inSuperset) toast('Superset – weiter zur nächsten Übung');
           else if (m === 'free') startFree();
           else if (m === 'auto' && r) startRest(r);
