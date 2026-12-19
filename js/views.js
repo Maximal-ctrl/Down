@@ -1,5 +1,5 @@
 import { state, save, uid, exportData, importData, resetAll } from './store.js';
-import { getExercise, MUSCLES, TEMPLATES } from './exercises.js';
+import { getExercise, MUSCLES, TEMPLATES, allExercises } from './exercises.js';
 import {
   sortedWorkouts, workoutStats, streak, thisWeekCount, weekStart, weekCounts, muscleSets,
   exerciseHistory, bestOf, bestSetText, records, e1rm, detectPRs, usageCount,
@@ -499,9 +499,9 @@ const training = {
     return `<h1 class="title">Training</h1>
     <button class="btn btn-primary wide lg" data-act="quick">${icon('play')} Leeres Training starten</button>
     <div class="row2">
-      <button class="card tile" data-act="new-rt">${icon('plus')}<b>Neuer Plan</b></button>
-      <button class="card tile" data-go="/exercises">${icon('dumbbell')}<b>Übungen</b></button>
-      <button class="card tile" data-go="/circuit">${icon('circuit')}<b>Zirkel</b><small>Stationen · Zeit · Runden</small></button>
+      <button class="card tile" data-act="new-rt">${icon('plus')}<b>Neuer Plan</b><small>Eigene Routine bauen</small></button>
+      <button class="card tile" data-go="/exercises">${icon('dumbbell')}<b>Übungen</b><small>${allExercises().length} mit Anleitung</small></button>
+      <button class="card tile" data-go="/circuit">${icon('circuit')}<b>Zirkel</b><small>Stationen & Runden</small></button>
       <button class="card tile" data-act="activity-new">${icon('run')}<b>Cardio & Sport</b><small>Laufen, Schwimmen …</small></button>
     </div>
 
