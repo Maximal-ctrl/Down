@@ -1436,3 +1436,6 @@ span.avatar { display: grid !important; place-items: center !important; flex-dir
 .next-plan span { color: var(--muted); font-size: 12.5px; } .next-plan b { font-weight: 650; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .next-plan small { flex: 1; color: var(--faint); font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .next-plan svg { width: 16px; height: 16px; color: var(--faint); align-self: center; flex: none; }
+.fp-stats { gap: 10px; }
+.fp-stats:has(> div:nth-child(4)) b { font-size: 19px; }
+.fp-stats b small, .fp-stats b i { font-size: .6em; }

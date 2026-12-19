@@ -12,6 +12,7 @@ import { newSet, startWorkout } from './workout.js';
 import { friendsPane, addFriend, mySnapshot } from './friends.js';
 import { miniBodies } from './minibody.js';
 
+import { QUICK } from './activity.js';
 const KIND = { workout: ['Krafttraining', 'dumbbell'], activity: ['Cardio & Sport', 'run'], circuit: ['Zirkel', 'circuit'] };
 const LIFTS = ['Bankdrücken', 'Kniebeuge', 'Kreuzheben', 'Schulterdrücken'];
 const fromKg = (v) => (state.settings.unit === 'lbs' ? v * 2.20462 : v);
@@ -52,7 +53,7 @@ function muscleWeights(d) {
 function statTiles(p) {
   const st = p.stats || {}, d = p.detail || {};
   let t;
-  if (p.kind === 'activity') t = [st.dist ? [fmt(st.dist, st.dist < 10 ? 2 : 1), 'km'] : null, st.dur ? [fmtDur(st.dur), 'Dauer'] : null, d.pace ? [d.pace, 'Tempo'] : null, d.kcal ? [`${d.kcal}`, 'kcal'] : null];
+  if (p.kind === 'activity') t = [st.dist ? [fmt(st.dist, st.dist < 10 ? 2 : 1), 'km'] : null, st.dur ? [fmtDur(st.dur), 'Dauer'] : null, d.pace ? ((m) => (m ? [m[1], `Tempo ${m[2]}`] : [d.pace, 'Tempo']))(/^(\S+)\s*(\/.+)$/.exec(String(d.pace))) : null, d.kcal ? [`${d.kcal}`, 'kcal'] : null];
   else t = [st.dur >= 6e4 ? [fmtDur(st.dur), 'Dauer'] : null, st.vol ? [fmtVol(st.vol, st.u || 'kg'), 'Volumen'] : null, st.rounds ? [String(st.rounds), 'Runden'] : st.sets ? [String(st.sets), 'Sätze'] : null, st.prs ? [String(st.prs), st.prs === 1 ? 'Rekord' : 'Rekorde'] : null];
   t = t.filter(Boolean).slice(0, 4);
   return t.length ? `<div class="fp-stats">${t.map(([v, l]) => `<div><b>${esc(v)}</b><small>${esc(l)}</small></div>`).join('')}</div>` : '';
@@ -79,7 +80,8 @@ export function feedCard(p, { head = true, add = true, fresh = false } = {}) {
   const mine = p.user_id === meId();
   const key = mine ? 'p:' + p.id : 'c:' + p.id;
   const ff = funFact(p.stats, p.detail);
-  const [label, kic] = KIND[p.kind] || KIND.workout;
+  const [label, kic0] = KIND[p.kind] || KIND.workout;
+  const kic = p.kind === 'activity' ? (QUICK.find(([n]) => n.toLowerCase() === String(p.stats?.name || '').toLowerCase())?.[2] || kic0) : kic0;
   const name = p.name || users[p.user_id]?.name || 'Athlet';
   const canAdd = !mine && !p.friend && head && add;
   const mood = moodOf(p.stats?.mood);
@@ -100,7 +102,7 @@ export function feedCard(p, { head = true, add = true, fresh = false } = {}) {
     <div class="fp-title"><span class="fp-kind">${icon(kic)}</span><b>${esc(p.stats?.name || label)}</b>${mood ? `<span class="fp-mood">${mood[1]} ${esc(mood[2])}</span>` : ''}</div>
     ${statTiles(p)}
     ${media}
-    ${ff ? `<p class="fp-fact">${icon(ff.icon)}<span>${esc(ff.text)}</span></p>` : ''}
+    ${ff ? `<p class="fp-fact">${icon(p.kind === 'activity' ? kic : ff.icon)}<span>${esc(ff.text)}</span></p>` : ''}
     ${p.text ? `<p class="fp-text"><b>${esc(name)}</b> ${esc(p.text)}</p>` : ''}
     <div class="fp-foot">
       <button class="fp-like ${p.liked ? 'on' : ''}" data-act="c-like" data-id="${esc(p.id)}" aria-label="Feuer geben" aria-pressed="${p.liked ? 'true' : 'false'}">${icon('flame')}<b>${p.likes || ''}</b><span>${p.liked ? 'Feuer gegeben' : 'Feuer'}</span></button>
