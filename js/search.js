@@ -73,6 +73,8 @@ const SYN = [
   ['tibialis', 'tibialis raise tib raise schienbein'],
   ['eselstritte', 'donkey kicks donkey kick'],
   ['lat prayer', 'lat prayer'],
+  ['sandsack-ausfallschritte', 'sandbag lunges lunge hyrox'],
+  ['weitsprung (broad jump)', 'burpee broad jump broad jumps hyrox'],
   ['knie zu ellbogen', 'knees to elbows knees to elbow k2e'],
   ['glute bridge', 'beckenheben bridge'],
   ['abduktor', 'abduction abduktoren auswarts'],

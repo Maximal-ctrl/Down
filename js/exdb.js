@@ -169,13 +169,14 @@ Kettlebell Clean & Press|ganzkoerper|schultern|olympic|w|KE|Doppel-Kettlebell
 Wall Balls|ganzkoerper|quadrizeps,schultern|olympic|w|MB|
 Medizinball-Slams|ganzkoerper|bauch,schultern|olympic|w|MB|seitlich
 Medizinball-Würfe|ganzkoerper|brust,bauch|olympic|w|MB|Brustpass;rotierend gegen die Wand;über Kopf
-Burpees|ganzkoerper|brust,quadrizeps|burpee|b|KG|mit Liegestütz;Box Jump Burpee;Bar-Facing Burpee;ohne Sprung
+Burpees|ganzkoerper|brust,quadrizeps|burpee|b|KG|mit Liegestütz;Box Jump Burpee;Bar-Facing Burpee;Weitsprung (Broad Jump);ohne Sprung
 Box Jumps|quadrizeps|gesaess,waden|jump|b|SO,KG|einbeinig@SO;seitlich@SO;Depth Jumps@SO
 Weitsprung aus dem Stand|quadrizeps|gesaess|jump|b|KG|Serien
 Schlittenschieben|quadrizeps|gesaess,waden,ganzkoerper|sled|c|SO|schwer;Sprint
 Schlittenziehen|beinbeuger|gesaess,ruecken|sled|c|SO|rückwärts;Hand-über-Hand
 Battle Ropes|schultern|ganzkoerper,bauch|ropes|t|SO|Wellen abwechselnd;Doppelwellen;Slams
 Sandsack-Tragen|ganzkoerper|bauch,bizeps|carry|c|SO|Bärenumarmung;Schulter
+Sandsack-Ausfallschritte|quadrizeps|gesaess,bauch|lunge|w|SO|gehend;auf der Schulter;rückwärts
 Sandsack auf die Schulter|ganzkoerper|gesaess,ruecken|olympic|w|SO|
 Reifen umdrehen|ganzkoerper|gesaess,ruecken|olympic|w|SO|
 Laufband|cardio|beinbeuger,quadrizeps|cardio|c|MA|Steigung gehen;Intervalle;Sprint

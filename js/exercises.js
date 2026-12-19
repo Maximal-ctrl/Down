@@ -213,5 +213,6 @@ export const TEMPLATES = [
   { name: 'Unterkörper', desc: 'Upper/Lower-Split', items: [['squat', 4, 6], ['rdl', 3, 8], ['bulgarian', 3, 10], ['leg-ext', 3, 12], ['leg-curl-lying', 3, 12], ['calf-seated', 4, 15]] },
   { name: 'Ganzkörper A', desc: 'Perfekt für 2–3× pro Woche', items: [['squat', 3, 8], ['bench-bb', 3, 8], ['row-cable', 3, 10], ['ohp-db', 2, 10], ['plank', 3, 45]] },
   { name: 'Ganzkörper B', desc: 'Im Wechsel mit A', items: [['deadlift', 3, 5], ['incline-db', 3, 10], ['latpull', 3, 10], ['bulgarian', 2, 10], ['curl-db', 2, 12]] },
+  { name: 'Hyrox-Vorbereitung', desc: 'Laufen + Stationen · Distanzen in km', items: [['x-joggen', 4, 1], ['x-ski-ergometer-maschine', 1, 1], ['x-schlittenschieben', 4, 0.025], ['x-schlittenziehen', 4, 0.025], ['x-burpees-weitsprung-broad-jump', 4, 10], ['rower', 1, 1], ['farmers', 4, 50], ['x-sandsack-ausfallschritte', 4, 12], ['wall-ball', 4, 25]] },
   { name: 'Zuhause ohne Geräte', desc: 'Nur Körpergewicht', items: [['pushup', 4, 12], ['bw-squat', 4, 20], ['row-inverted', 3, 10], ['pike-pushup', 3, 8], ['glute-bridge', 3, 15], ['plank', 3, 45]] },
 ];

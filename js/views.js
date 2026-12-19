@@ -541,7 +541,7 @@ const training = {
         id: uid(), name: t.name, createdAt: Date.now(),
         exercises: t.items.map(([exId, n, reps]) => {
           const ex = getExercise(exId);
-          return { exId, note: '', unilateral: false, sets: Array.from({ length: n }, () => newSet(ex.type === 't' ? { time: String(reps) } : { reps: String(reps) })) };
+          return { exId, note: '', unilateral: false, sets: Array.from({ length: n }, () => newSet(ex.type === 't' ? { time: String(reps) } : ex.type === 'c' ? { dist: String(reps) } : { reps: String(reps) })) };
         }),
       });
       save(true);
