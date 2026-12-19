@@ -12,6 +12,16 @@
 
 Oldschool-Eisen mit Natur: Berge, Tannenwald, Sonne und Mond in Gold- und Eisentönen. Der Himmel folgt der Uhrzeit (Morgen, Tag, Abend, Nacht), tagsüber hell wie Gym-Plakat-Papier, abends dunkel. Messing ist der Standard-Akzent, Ochsenblut-Rot das Signal. Überschriften in Anton und Oswald (SIL Open Font License, in `fonts/`).
 
+## Neu in 5.2
+
+- **Neue Übungsauswahl:** zwei klare Filter „Muskel“ und „Gerät“. Bei Geräten geht auch eine Mehrfachauswahl, z. B. nur Körpergewicht oder Kurzhantel und Maschine. Deine Geräte bleiben gespeichert. Den Muskel kannst du auch am Körper antippen.
+- **Vorschau vor dem Auswählen** (Auge-Symbol): animierte Figur und Muskelkarte mit **rot markiertem Zielmuskel**, Ausführung in Schritten, Varianten, Alternativen für denselben Muskel, deine letzten Werte und dein bester Satz.
+- **Intelligente Suche:** versteht Synonyme, englische Namen und Tippfehler, z. B. „Seitenheben“, „Lateral Raise“, „Bench Press“, „sqaut“, „Po“ oder „Dumbbell Row“.
+- **Favoriten** (Stern) und **Zuletzt gemacht** stehen oben. Jede Zeile zeigt deinen letzten Top-Satz.
+- **Übung ersetzen** schlägt passende Alternativen vor, z. B. wenn das Gerät besetzt ist.
+- Mini-Körper-Symbole mit markiertem Zielmuskel überall in der App.
+- **Fast 190 neue Übungen und Varianten**, insgesamt über 1.550: Calisthenics (Muscle-ups, Front Lever, Planche), Strongman, Mobility und Dehnen, Kettlebell und mehr.
+
 ## Hotfix 5.1.1
 
 - **Android-App 2.1:** Benachrichtigungen funktionieren jetzt zuverlässig. Ist Android-Erlaubnis blockiert, zeigt das Profil „Von Android blockiert“ mit direktem Sprung in die Einstellungen. Downloads (z. B. die APK) öffnen sich im Browser.

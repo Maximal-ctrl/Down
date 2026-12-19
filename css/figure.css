@@ -74,6 +74,7 @@
 .bm-shade { mix-blend-mode: soft-light; pointer-events: none; }
 .bm-lbl { fill: var(--muted); font: 700 8px var(--font-cond, sans-serif); letter-spacing: .2em; text-transform: uppercase; }
 .mode-recovery { --heat: var(--danger, #D9452B); }
+.mode-target { --heat: #E0362C; }
 .bm-wrap { position: relative; }
 .bm-tip { position: absolute; left: 50%; top: 4px; transform: translateX(-50%); padding: 6px 12px; border-radius: 4px; background: var(--ink, #000); color: var(--paper, #fff); font-size: 13px; white-space: nowrap; opacity: 0; pointer-events: none; transition: opacity .2s; }
 .bm-tip.show { opacity: 1; }
