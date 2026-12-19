@@ -113,6 +113,14 @@ function block(ctx, e, i, letters) {
   </section>`;
 }
 
+/** Notizen (Sitzhöhe, Griff …) gelten fürs nächste Mal mit – pro Übung gemerkt */
+function rememberNote(e) {
+  const p = (state.exPrefs[e.exId] ||= {});
+  if (e.note && p.note !== e.note) toast('Notiz gemerkt – steht beim nächsten Mal wieder da');
+  if (e.note) p.note = e.note; else delete p.note;
+  save();
+}
+
 export function editorHTML(ctx) {
   const letters = ssLetters(ctx.w);
   const blocks = ctx.w.exercises.map((e, i) => block(ctx, e, i, letters)).join('');
@@ -315,6 +323,7 @@ export function editorActions(getCtx) {
       const v = await promptDialog('Notiz zur Übung', { value: e.note, placeholder: 'z. B. Sitzhöhe 4, enger Griff …', multiline: true });
       if (v == null) return;
       e.note = v.trim();
+      rememberNote(e);
       commit(ctx);
     },
     'ed-rest': async (el) => {
@@ -346,6 +355,7 @@ export function editorActions(getCtx) {
         const t = await promptDialog('Notiz zur Übung', { value: e.note, placeholder: 'z. B. Sitzhöhe 4, enger Griff …', multiline: true });
         if (t == null) return;
         e.note = t.trim();
+        rememberNote(e);
       } else if (v === 'rest') {
         const r = await pickRest(restOf(e.exId));
         if (r == null) return;

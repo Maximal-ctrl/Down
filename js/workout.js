@@ -27,7 +27,7 @@ export function makeEntry(exId) {
     if (p.unilateral) sets.push(newSet({ side: 'L' }), newSet({ side: 'R' }));
     else sets.push(newSet());
   }
-  return { exId, note: '', unilateral: !!p.unilateral, unit: exUnit(exId), sets };
+  return { exId, note: p.note || '', unilateral: !!p.unilateral, unit: exUnit(exId), sets };
 }
 
 /** Kopie von Plan/Training als neue Einheit (Zielwerte als Platzhalter) */
@@ -40,7 +40,7 @@ export function entriesFrom(exercises) {
     };
     return {
       exId: e.exId,
-      note: e.note || '',
+      note: e.note || state.exPrefs[e.exId]?.note || '',
       unilateral: !!e.unilateral,
       ss: e.ss || null,
       unit: u,
