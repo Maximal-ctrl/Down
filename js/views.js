@@ -5,7 +5,7 @@ import {
   exerciseHistory, bestOf, bestSetText, records, e1rm, detectPRs, usageCount,
 } from './stats.js';
 import {
-  esc, icon, logoMark, fmt, num, fmtVol, fmtDur, fmtClock, fmtDate, fmtTime, relDay, dayDiff, unit, exUnit, entryUnit, avatarHTML, myAvatar, eqChip, exThumb,
+  esc, icon, logoMark, fmt, num, fmtVol, fmtDur, fmtClock, fmtDate, fmtTime, relDay, relDayIn, dayDiff, unit, exUnit, entryUnit, avatarHTML, myAvatar, eqChip, exThumb,
   toast, openSheet, actionSheet, confirmDialog, promptDialog, confetti, isStandalone, isIOS, isAndroid, APK_URL,
 } from './util.js';
 import { lineChart, barChart, ring } from './charts.js';
@@ -411,6 +411,16 @@ export async function showOnboarding() {
 /* ====================================================================== */
 /* HEUTE                                                                   */
 /* ====================================================================== */
+const ago = (ts) => { const d = dayDiff(ts); return d <= 0 ? 'heute' : d === 1 ? 'gestern' : `vor ${d} Tagen`; };
+/** Vorschlag: der Plan, der am längsten nicht dran war */
+function nextPlanHint() {
+  const rs = state.routines.filter((r) => r.exercises.length);
+  if (rs.length < 2) return '';
+  const last = (r) => r.lastUsed || 0;
+  const r = [...rs].sort((a, b) => last(a) - last(b))[0];
+  return `<button class="next-plan" data-act="start-rt" data-id="${r.id}"><span>Als Nächstes</span><b>${esc(r.name)}</b><small>${r.lastUsed ? 'zuletzt ' + ago(r.lastUsed) : 'noch nie gemacht'}</small>${icon('chev')}</button>`;
+}
+
 const newsDot = () => { const n = friendNews(); return n ? `<i class="qk-dot" aria-label="${n} neue Beiträge von Freunden">${n > 9 ? '9+' : n}</i>` : ''; };
 
 const home = {
@@ -432,7 +442,7 @@ const home = {
     ${state.active ? `<button class="card resume" data-go="/active">
       <span class="pulse"></span><div><b>Training läuft</b><small>${esc(state.active.name)} · <span data-elapsed></span></small></div>${icon('chev')}</button>`
       : state.circuit?.phase === 'run' ? `<button class="card resume" data-go="/circuit"><span class="pulse"></span><div><b>Zirkel läuft</b><small>${esc(state.circuit.name)} · Runde ${state.circuit.rounds + 1}</small></div>${icon('chev')}</button>`
-      : `<button class="btn btn-primary wide lg start" data-act="quick">${icon('play')} Training starten</button>`}
+      : `<button class="btn btn-primary wide lg start" data-act="quick">${icon('play')} Training starten</button>${nextPlanHint()}`}
     <div class="quick-row">
       <button class="qk" data-act="activity-new">${icon('run')}<span>Cardio</span></button>
       <button class="qk" data-go="/circuit">${icon('circuit')}<span>Zirkel</span></button>
@@ -507,7 +517,7 @@ const training = {
 
     <h2 class="sec">Meine Pläne <span class="count">${state.routines.length}</span></h2>
     ${state.routines.length ? state.routines.map((r) => `<div class="card rt">
-        <div class="rt-head"><span class="rt-mus">${miniBodies(planWeights(r.exercises.map((e) => e.exId)))}</span><div><b>${esc(r.name)}</b><small>${r.exercises.length} ${r.exercises.length === 1 ? "Übung" : "Übungen"}${r.lastUsed ? ' · zuletzt ' + relDay(r.lastUsed).toLowerCase() : ''}</small></div>
+        <div class="rt-head"><span class="rt-mus">${miniBodies(planWeights(r.exercises.map((e) => e.exId)))}</span><div><b>${esc(r.name)}</b><small>${r.exercises.length} ${r.exercises.length === 1 ? "Übung" : "Übungen"}${r.lastUsed ? ' · zuletzt ' + ago(r.lastUsed) : ''}</small></div>
         <button class="icon-btn" data-act="rt-menu" data-id="${r.id}" aria-label="Optionen">${icon('more')}</button></div>
         <p class="rt-sum">${esc(routineSummary(r))}</p>
         <button class="btn btn-primary wide" data-act="start-rt" data-id="${r.id}">${icon('play')} Plan starten</button>
@@ -1324,7 +1334,7 @@ const profile = {
 
       <h2 class="sec">Daten</h2>
       <div class="list">
-        <button class="row" data-act="export"><span class="row-ic">${icon('download')}</span><span class="row-txt"><b>Sicherung exportieren</b><small>${s.lastBackup ? 'Zuletzt ' + relDay(s.lastBackup).toLowerCase() : 'Noch nie gesichert'}</small></span>${icon('chev', 'faint')}</button>
+        <button class="row" data-act="export"><span class="row-ic">${icon('download')}</span><span class="row-txt"><b>Sicherung exportieren</b><small>${s.lastBackup ? 'Zuletzt ' + relDayIn(s.lastBackup) : 'Noch nie gesichert'}</small></span>${icon('chev', 'faint')}</button>
         <button class="row" data-act="import"><span class="row-ic">${icon('upload')}</span><span class="row-txt"><b>Sicherung importieren</b></span>${icon('chev', 'faint')}</button>
         ${isStandalone() ? '' : `<button class="row" data-act="install"><span class="row-ic">${icon('phone')}</span><span class="row-txt"><b>Als App installieren</b>${isIOS() ? '<small>Safari löscht Daten nach langer Pause – installieren schützt sie</small>' : ''}</span>${icon('chev', 'faint')}</button>`}
         <button class="row danger" data-act="reset"><span class="row-ic">${icon('trash')}</span><span class="row-txt"><b>Alle Daten löschen</b></span></button>

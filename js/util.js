@@ -94,6 +94,9 @@ export function relDay(ts) {
   return fmtDate(ts, { weekday: 'short', day: 'numeric', month: 'short', year: sameYear ? undefined : 'numeric' });
 }
 
+/** Für Satzmitte: „heute“/„gestern“ klein, Wochentage & Daten bleiben groß */
+export const relDayIn = (ts) => { const r = relDay(ts); return r === 'Heute' || r === 'Gestern' ? r.toLowerCase() : r; };
+
 export function normalize(s) {
   return String(s).toLowerCase()
     .replace(/ä/g, 'a').replace(/ö/g, 'o').replace(/ü/g, 'u').replace(/ß/g, 'ss')

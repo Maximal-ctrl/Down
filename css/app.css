@@ -1432,3 +1432,7 @@ span.avatar { display: grid !important; place-items: center !important; flex-dir
 @keyframes fIn { from { opacity: 0; transform: translateY(-6px); } }
 .card-alts { background: var(--surface); border-radius: var(--r, 18px); padding: 6px 8px; }
 .exi-alt b { font-weight: 600; font-size: 14.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .exi-alt small { color: var(--muted); font-size: 12.5px; }
+.next-plan { display: flex; align-items: baseline; gap: 8px; width: 100%; margin: 8px 0 0; padding: 9px 14px; border-radius: 14px; background: color-mix(in srgb, var(--surface) 55%, transparent); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); text-align: left; font-size: 14px; }
+.next-plan span { color: var(--muted); font-size: 12.5px; } .next-plan b { font-weight: 650; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.next-plan small { flex: 1; color: var(--faint); font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.next-plan svg { width: 16px; height: 16px; color: var(--faint); align-self: center; flex: none; }
