@@ -138,7 +138,7 @@ Crunches|bauch||crunch|b|KG,KH,BA|mit Gewicht@KG;Negativbank@KG;auf dem Gymnasti
 Kabel-Crunches|bauch||crunch|w|KB|kniend;stehend;schräg;einarmig
 Bauchmaschine|bauch||crunch|w|MA|schräg
 Sit-ups|bauch||crunch|b|KG,KH,MB|Negativbank@KG;mit Gewicht@KH+MB;Butterfly@KG;mit Wurf@MB
-Beinheben hängend|bauch||hangleg|b|KG|Knie anziehen;Zehen zur Stange;seitlich;mit Gewicht;Windscheibenwischer;L-Sit hängend
+Beinheben hängend|bauch||hangleg|b|KG|Knie anziehen;Zehen zur Stange;Knie zu Ellbogen;seitlich;mit Gewicht;Windscheibenwischer;L-Sit hängend
 Beinheben liegend|bauch||legraise|b|KG,KH|Negativbank@KG;Flutter Kicks@KG;Scissor Kicks@KG
 Beinheben am Dip-Barren|bauch||hangleg|b|KG,MA|Knie angezogen@KG
 Unterarmstütz|bauch|schultern|plank|t|KG|mit Gewicht;RKC;auf dem Gymnastikball;Shoulder Taps;Up-Down;Beinheben;Body Saw
@@ -225,6 +225,9 @@ Fire Hydrants|gesaess||abduct|b|KG,BA|
 Monster Walk|gesaess||abduct|t|BA|seitlich;vorwärts;rückwärts
 Banded Side Steps|gesaess||abduct|t|BA|tief;über den Knien
 Wadenheben einbeinig|waden||calf|w|KG,KH,SM|auf der Treppe@KG
+Tibialis Raises|waden||calf|b|KG,KH,BA|an der Wand@KG;einbeinig@KG
+Eselstritte|gesaess|beinbeuger|kickleg|b|KG,BA|mit Gewicht@KG;pulsierend@KG
+Lat Prayer|ruecken|trizeps|pullover|w|KB|kniend;Seil
 Wadenheben an der Smith-Maschine|waden||calf|w|SM|sitzend;einbeinig
 Hüftbeuger-Heben|bauch|quadrizeps|legraise|b|KG,BA|Psoas-March;hängend@KG
 Heel Taps|bauch||crunch|b|KG|
