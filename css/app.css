@@ -1406,3 +1406,8 @@ a.row { text-decoration: none; color: inherit; }
 .u-focus-l i { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; font: 700 11px var(--font); font-style: normal; background: color-mix(in srgb, var(--target) 18%, transparent); color: var(--target); }
 .row-ic.tpl-ic { width: 52px; background: none; } .tpl-ic .minibody2 { width: 52px; height: auto; } .rt-mus { width: 64px; flex: none; } .rt-mus .minibody2 { width: 64px; height: auto; }
 .rt-head { gap: 12px; align-items: center; } .rt-head > div { flex: 1; min-width: 0; } .rt-mus { width: 54px; } .rt-mus .minibody2 { width: 54px; }
+
+/* 5.3 Feinschliff: Avatar-Buchstaben immer mittig, Gruppen-Code kompakt */
+span.avatar { display: grid !important; place-items: center !important; flex-direction: initial; line-height: 1; }
+.fr-code.sm { display: inline !important; font: 600 14px var(--font-cond) !important; letter-spacing: .1em !important; padding: 2px 7px; border-radius: 6px; background: var(--accent-soft); }
+.g-hero-t small { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }

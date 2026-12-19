@@ -366,7 +366,7 @@ function groupsPane() {
       const wk = ms.reduce((a, m) => a + thisWeek(m.snapshot), 0);
       return `<button class="card g-card" data-go="/g/${esc(g.id)}">
         <span class="g-ic">${esc((g.name || '?').slice(0, 1).toUpperCase())}</span>
-        <span class="g-t"><b>${esc(g.name)}</b><small>${ms.length} ${ms.length === 1 ? 'Mitglied' : 'Mitglieder'} · ${wk} Trainings diese Woche</small>
+        <span class="g-t"><b>${esc(g.name)}</b><small>${ms.length} ${ms.length === 1 ? 'Mitglied' : 'Mitglieder'} · ${wk} ${wk === 1 ? "Training" : "Trainings"} diese Woche</small>
           <span class="ava-stack">${ms.slice(0, 6).map((m) => avatarHTML(m.name || '?', m.id === meId() ? myAvatar() : m.snapshot?.a)).join('')}</span></span>
         ${icon('chev', 'faint')}</button>`;
     }).join('') : `<div class="empty small">${icon('users')}<p>Noch keine Gruppe. Erstell eine fürs Gym, die Crew oder den Verein – und teil den Code.</p></div>`}
@@ -599,7 +599,7 @@ export const groupView = {
     return `${head}
       <section class="card g-hero"><span class="g-ic big">${esc(g.name.slice(0, 1).toUpperCase())}</span>
         <div class="g-hero-t"><b>${esc(g.name)}</b><small>Code <b class="fr-code sm">${esc(g.code)}</b> · ${ms.length} ${ms.length === 1 ? 'Mitglied' : 'Mitglieder'}</small></div></section>
-      <div class="u-stats three"><div><b>${total}</b><small>Trainings diese Woche</small></div><div><b>${fmtVol(fromKg(vol))}</b><small>Volumen 30 T</small></div><div><b>${Math.max(0, ...ms.map((m) => m.s))}</b><small>Längste Serie</small></div></div>
+      <div class="u-stats three"><div><b>${total}</b><small>Trainings Woche</small></div><div><b>${fmtVol(fromKg(vol))}</b><small>Volumen 30 T</small></div><div><b>${Math.max(0, ...ms.map((m) => m.s))}</b><small>Längste Serie</small></div></div>
       <h2 class="sec">Rangliste · Woche</h2>
       <div class="list">${ms.map((m, i) => `<button class="lb-row ${m.id === meId() ? 'me' : ''}" data-go="/u/${esc(m.id)}"><i class="rk">${i < 3 ? ['🥇', '🥈', '🥉'][i] : i + 1}</i>${avatarHTML(m.name || '?', m.id === meId() ? myAvatar() : m.snapshot?.a)}
         <span><b>${esc(m.name || 'Athlet')}${m.id === meId() ? ' (du)' : ''}</b><small>${m.s ? `${m.s} Wo. Serie` : 'noch keine Serie'}</small></span><b>${m.wk}<small>/${m.snapshot?.g || 3}</small></b></button>`).join('')}</div>
