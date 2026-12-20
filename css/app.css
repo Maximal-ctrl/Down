@@ -1439,3 +1439,11 @@ span.avatar { display: grid !important; place-items: center !important; flex-dir
 .fp-stats { gap: 10px; }
 .fp-stats:has(> div:nth-child(4)) b { font-size: 19px; }
 .fp-stats b small, .fp-stats b i { font-size: .6em; }
+.recap { position: relative; margin-top: 12px; }
+.recap-x { position: absolute; top: 8px; right: 8px; width: 32px; height: 32px; color: var(--faint); }
+.recap-x svg { width: 16px; height: 16px; }
+.recap-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 6px 0 4px; }
+.recap-row b { display: block; font: 400 24px/1.1 var(--font-display); }
+.recap-row small { color: var(--muted); font-size: 12px; } .recap-row i { font-style: normal; font-weight: 650; } .recap-row i.up { color: #3a9d5d; } .recap-row i.down { color: var(--muted); }
+.recap-t { margin: 6px 0 0; font-size: 14px; color: var(--muted); }
+.recap-row small { white-space: nowrap; }

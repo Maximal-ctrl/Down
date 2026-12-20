@@ -412,6 +412,24 @@ export async function showOnboarding() {
 /* HEUTE                                                                   */
 /* ====================================================================== */
 const ago = (ts) => { const d = dayDiff(ts); return d <= 0 ? 'heute' : d === 1 ? 'gestern' : `vor ${d} Tagen`; };
+/** Wochenrückblick (Mo–Mi): letzte Woche vs. Vorwoche – kurz, ehrlich, wegklickbar */
+function recapCard() {
+  const now = Date.now(), wk = weekStart(now), dow = (new Date(now).getDay() + 6) % 7;
+  if (dow > 2 || state.settings.recapSeen === wk) return '';
+  const D = 7 * 864e5, a = wk - D, b = wk - 2 * D;
+  const sum = (from, to) => state.workouts.filter((w) => w.start >= from && w.start < to).reduce((o, w) => { const st = workoutStats(w); o.n++; o.vol += st.vol; o.prs += (w.prs || []).length; return o; }, { n: 0, vol: 0, prs: 0 });
+  const L = sum(a, wk), P = sum(b, a);
+  if (!L.n) return '';
+  const d0 = P.vol ? Math.round((L.vol / P.vol - 1) * 100) : null, diff = d0 != null && Math.abs(d0) <= 300 ? d0 : null;
+  const goal = state.settings.weeklyGoal;
+  return `<section class="card recap"><button class="icon-btn recap-x" data-act="recap-x" aria-label="Ausblenden">${icon('x')}</button>
+    <div class="eyebrow">Letzte Woche</div>
+    <div class="recap-row"><div><b>${L.n}</b><small>${L.n === 1 ? 'Training' : 'Trainings'}${goal ? ` von ${goal}` : ''}</small></div>
+      <div><b>${fmtVol(L.vol)}</b><small>Volumen${diff != null ? ` · <i class="${diff >= 0 ? 'up' : 'down'}">${diff >= 0 ? '+' : ''}${diff} %</i>` : ''}</small></div>
+      <div><b>${L.prs}</b><small>${L.prs === 1 ? 'Rekord' : 'Rekorde'}</small></div></div>
+    <p class="recap-t">${L.n >= goal ? 'Wochenziel geschafft. Genau so weiter.' : diff != null && diff > 0 ? 'Mehr bewegt als die Woche davor. Stark.' : 'Neue Woche, neue Chance. Leg los.'}</p></section>`;
+}
+
 /** Vorschlag: der Plan, der am längsten nicht dran war */
 function nextPlanHint() {
   const rs = state.routines.filter((r) => r.exercises.length);
@@ -461,6 +479,7 @@ const home = {
       ${weekStrip()}
     </section>
 
+    ${recapCard()}
     ${appOutdated() ? `<a class="card empty-cta app-upd" href="${APK_DIRECT}" rel="noopener">${icon('download')}<div><b>Neue App-Version</b><small>Mit Benachrichtigungen und Zirkel-Widget. Tippen zum Laden – Daten bleiben.</small></div>${icon('chev')}</a>` : ''}
     ${prCard()}
 
@@ -484,6 +503,7 @@ const home = {
   },
   actions: {
     quick: () => startWorkout(),
+    'recap-x': (el) => { state.settings.recapSeen = weekStart(Date.now()); save(); el.closest('.recap')?.remove(); },
     'next-quote': () => { quoteShift++; const p = document.querySelector('.mindset p'); if (p) { p.classList.remove('in'); void p.offsetWidth; p.textContent = `„${quoteOfDay(quoteShift)}“`; p.classList.add('in'); } },
     'activity-new': () => activitySheet(),
     'start-rt': (el) => startRoutine(el.dataset.id),
