@@ -12,6 +12,21 @@
 
 Oldschool-Eisen mit Natur: Berge, Tannenwald, Sonne und Mond in Gold- und Eisentönen. Der Himmel folgt der Uhrzeit (Morgen, Tag, Abend, Nacht), tagsüber hell wie Gym-Plakat-Papier, abends dunkel. Messing ist der Standard-Akzent, Ochsenblut-Rot das Signal. Überschriften in Anton und Oswald (SIL Open Font License, in `fonts/`).
 
+## Neu in 5.3
+
+- **Community neu gedacht:** kompakte Beitragskarten mit allen Zahlen auf einen Blick, Mini-Körper mit trainierten Muskeln, **Stories** von Freunden der letzten 3 Tage, **Doppeltippen = Feuer**, „Neu“-Markierung und ein klares Ende („Du bist auf dem neuesten Stand“) statt endlosem Scrollen. Vier übersichtliche Bereiche: Entdecken, Freunde, Gruppen, Leute.
+- Hinweis auf **neues Feuer** für deine Beiträge und ein Zähler für neue Beiträge deiner Freunde direkt auf „Heute“.
+- **Aufwärmsätze-Rechner:** Arbeitsgewicht eingeben, Down baut die Rampe (z. B. 20 → 40 → 60 → 80 → 90 kg) mit passenden Wiederholungen.
+- **Anstrengung (RPE)** pro Satz – optional über das Satz-Menü.
+- **Pause:** zeigt den nächsten Satz („Gleich: Bankdrücken · 100 × 8“), warnt 10 Sekunden vor Ende, nach Aufwärmsätzen kürzer.
+- **Notizen werden gemerkt** (Sitzhöhe, Griff …) und stehen beim nächsten Mal wieder da.
+- **Wochenrückblick** (Mo–Mi) und **„Als Nächstes“**-Vorschlag für deinen Plan auf „Heute“.
+- Mini-Körper bei Plänen, Vorlagen und im Verlauf, **Trainings-Fokus** im Profil, Alternativen auf jeder Übungsseite.
+- **Hyrox-Vorlage** und neue Übungen: Yoga, Pilates, Maschinen, Tibialis Raises, Eselstritte, Lat Prayer, Sandsack-Ausfallschritte u. a. – jetzt über 1.600. Die Suche versteht mehr englische Begriffe (z. B. „Hanging Leg Raise“, „Sled Push“, „Wall Sit“).
+- Weiche **Seitenübergänge**, Zurück springt an die alte Scroll-Position, Ziehen zum Aktualisieren im Feed.
+- **Schneller & sicherer:** Module laden vorab, Fotos erst beim Hinscrollen, Schnee braucht weniger Akku, tägliche Zweitkopie deiner Daten als Rettungsanker.
+- Viele Feinschliffe: Avatare mittig, Muskelnamen nicht mehr abgeschnitten, richtige Sport-Symbole, „Bahnen“ statt „Schritte“ beim Schwimmen u. v. m.
+
 ## Neu in 5.2
 
 - **Neue Übungsauswahl:** zwei klare Filter „Muskel“ und „Gerät“. Bei Geräten geht auch eine Mehrfachauswahl, z. B. nur Körpergewicht oder Kurzhantel und Maschine. Deine Geräte bleiben gespeichert. Den Muskel kannst du auch am Körper antippen.

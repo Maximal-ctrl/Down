@@ -4,7 +4,7 @@ import { state, save } from './store.js';
 import { cloudReady, rpcAny } from './cloud.js';
 import { toast } from './util.js';
 
-export const APP_VERSION = '5.2.0';
+export const APP_VERSION = '5.3.0';
 /** Neueste Android-App-Version (download/Down.apk) */
 export const APK_LATEST = 2.1;
 /** Direkter Download über GitHub – öffnet sich auch aus alten App-Versionen im Browser */
