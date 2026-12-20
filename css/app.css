@@ -50,7 +50,22 @@ body {
 #bg { position: fixed; inset: 0; z-index: -1; overflow: hidden; pointer-events: none;
   background: linear-gradient(180deg, var(--sky1, #07080C) 0%, var(--sky2, #121110) 45%, var(--sky3, #2A2117) 82%); }
 .bg-svg { position: absolute; left: 0; right: 0; bottom: -60px; width: 100%; height: calc(100% + 60px); }
-.bg-svg g { will-change: transform; }
+.bg-svg > g { will-change: transform; }
+.bg-clouds { opacity: calc(.12 + var(--day, 0) * .22); transition: opacity 1s; }
+.bg-cloud { fill: var(--mist); animation: bg-cloud linear infinite; }
+.bg-birds { opacity: calc(var(--day, 0) * .7); }
+.bg-flock { fill: none; stroke: var(--m2); stroke-width: 1.2; stroke-linecap: round; animation: bg-fly 60s linear infinite; }
+.bg-flock path { animation: bg-flap .9s ease-in-out infinite alternate; transform-box: fill-box; transform-origin: center; }
+.bg-water { fill: var(--sky3); opacity: .3; }
+.bg-grass { fill: color-mix(in srgb, var(--m3) 78%, #000); }
+[data-theme="light"] .bg-grass { fill: color-mix(in srgb, var(--m3) 88%, #3a2a12); }
+.bg-glint { fill: var(--sun); opacity: .25; animation: bg-glint 5s ease-in-out infinite; }
+.bg-flowers circle { fill: var(--sun); opacity: calc(.25 + var(--day, 0) * .35); }
+@keyframes bg-cloud { from { transform: translateX(-140px); } to { transform: translateX(140px); } }
+@keyframes bg-fly { from { transform: translate(-80px, 330px); } to { transform: translate(480px, 250px); } }
+@keyframes bg-flap { to { transform: scaleY(.45); } }
+@keyframes bg-glint { 50% { opacity: .55; transform: translateX(6px); } }
+@media (prefers-reduced-motion: reduce) { .bg-cloud, .bg-flock, .bg-flock path, .bg-glint { animation: none; } }
 .bg-sun { fill: var(--sun); }
 .bg-moon { fill: #F3E6C4; }
 .bg-snow { fill: rgba(255, 240, 210, .35); }
@@ -159,7 +174,7 @@ body:not(.focus) .bar { margin-top: calc(-1 * (var(--safe-t) + 16px)); }
 
 /* ---------- Karten ---------- */
 .card { display: block; width: 100%; background: color-mix(in srgb, var(--surface) 88%, transparent); -webkit-backdrop-filter: blur(18px) saturate(1.2); backdrop-filter: blur(18px) saturate(1.2); border: 0; border-radius: var(--r); padding: 16px; margin-bottom: 12px;
-  box-shadow: none; }
+  box-shadow: inset 0 1px 0 var(--hl), inset 0 0 0 1px var(--line); }
 button.card { transition: transform .1s, border-color .2s; }
 button.card:active { transform: scale(.985); }
 .tile { display: flex; flex-direction: column; gap: 10px; align-items: flex-start; margin: 0; }
@@ -1478,8 +1493,8 @@ body:has(.story-modal) #toasts { top: auto; bottom: calc(var(--safe-b, 0px) + 70
 
 .hb-list.cards { display: grid; gap: 12px; }
 .hb-list.cards { grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); }
-.hb-card { position: relative; background: var(--surface); border-radius: var(--r); padding: 14px 14px 12px; box-shadow: var(--shadow);
-  border: 1px solid var(--line); overflow: hidden; }
+.hb-card { position: relative; background: color-mix(in srgb, var(--surface) 88%, transparent); -webkit-backdrop-filter: blur(18px) saturate(1.2); backdrop-filter: blur(18px) saturate(1.2);
+  border-radius: var(--r); padding: 14px 14px 12px; box-shadow: inset 0 1px 0 var(--hl), inset 0 0 0 1px var(--line); overflow: hidden; }
 .hb-card::before { content: ''; position: absolute; left: 0; top: 14px; bottom: 14px; width: 3px; border-radius: 0 3px 3px 0; background: var(--c); opacity: .9; }
 .hb-top { display: flex; align-items: center; gap: 12px; padding-right: 52px; cursor: pointer; min-height: 44px; }
 .hb-ic { flex: none; width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; font-size: 21px; line-height: 1;
@@ -1524,7 +1539,7 @@ body:has(.story-modal) #toasts { top: auto; bottom: calc(var(--safe-b, 0px) + 70
 .hb-streak svg { width: 15px; height: 15px; }
 .hb-streak.on { color: var(--c); }
 
-.hb-list.list { background: var(--surface); border-radius: var(--r); border: 1px solid var(--line); box-shadow: var(--shadow); }
+.hb-list.list { background: color-mix(in srgb, var(--surface) 88%, transparent); -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px); border-radius: var(--r); box-shadow: inset 0 1px 0 var(--hl), inset 0 0 0 1px var(--line); }
 .hb-row { display: flex; align-items: center; gap: 12px; padding: 12px; }
 .hb-row + .hb-row { border-top: 1px solid var(--line); }
 .hb-row .hb-ic, .hb-row .hb-t { cursor: pointer; }
