@@ -189,8 +189,10 @@ export const BUILTIN = RAW.trim().split('\n').map((l) => {
 const MAP = new Map(BUILTIN.map((e) => [e.id, e]));
 let sorted = null;
 
+/** Zusammengelegte Doppel – alte IDs bleiben in Verlauf und Plänen lesbar */
+const ALIAS = { 'x-schlitten-schieben': 'x-schlittenschieben', 'x-schlitten-schieben-schwer': 'x-schlittenschieben-schwer', 'x-schlitten-schieben-sprint': 'x-schlittenschieben-sprint', 'x-schlitten-schieben-rueckwaerts-ziehen': 'x-schlittenziehen-rueckwaerts' };
 export function getExercise(id) {
-  return MAP.get(id) || state.customExercises.find((e) => e.id === id) ||
+  return MAP.get(id) || (ALIAS[id] && MAP.get(ALIAS[id])) || state.customExercises.find((e) => e.id === id) ||
     { id, name: 'Gelöschte Übung', muscle: 'ganzkoerper', secondary: [], equipment: 'Sonstiges', type: 'w', missing: true };
 }
 

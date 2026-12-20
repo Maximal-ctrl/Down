@@ -320,7 +320,6 @@ High Knees|cardio|quadrizeps,bauch|cardio|c|KG|Intervalle;auf der Stelle
 Butt Kicks|cardio|beinbeuger|cardio|c|KG|Intervalle
 Skater Jumps|cardio|gesaess,quadrizeps|cardio|c|KG|Intervalle
 Shuttle Runs|cardio|quadrizeps|cardio|c|SO|5-10-5;Beep-Test;Yo-Yo-Test
-Schlitten schieben|cardio|quadrizeps,gesaess|cardio|c|SO|schwer;Sprint;Rückwärts ziehen
 HIIT|cardio|ganzkoerper|cardio|c|KG|Tabata;EMOM;20/10;40/20;Pyramide;Partner-HIIT
 Zirkeltraining|cardio|ganzkoerper|cardio|c|KG,SO|Stationen@SO;Bodyweight@KG;Bootcamp@SO
 Bootcamp|cardio|ganzkoerper|cardio|c|SO|draußen;Kurs
