@@ -8,7 +8,7 @@ public class CheckJob extends JobService {
     @Override
     public boolean onStartJob(JobParameters params) {
         new Thread(() -> {
-            try { Notify.check(getApplicationContext()); Notify.updateWidgets(getApplicationContext()); }
+            try { Notify.check(getApplicationContext()); Notify.updateWidgets(getApplicationContext()); Notify.scheduleHabits(getApplicationContext()); }
             finally { jobFinished(params, false); }
         }).start();
         return true;

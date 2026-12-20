@@ -12,6 +12,17 @@
 
 Oldschool-Eisen mit Natur: Berge, Tannenwald, Sonne und Mond in Gold- und Eisentönen. Der Himmel folgt der Uhrzeit (Morgen, Tag, Abend, Nacht), tagsüber hell wie Gym-Plakat-Papier, abends dunkel. Messing ist der Standard-Akzent, Ochsenblut-Rot das Signal. Überschriften in Anton und Oswald (SIL Open Font License, in `fonts/`).
 
+## Neu in 5.4
+
+- **Gewohnheiten (Verlauf → Gewohnheiten):** privater Tracker für alles neben dem Training – Wasser, Schlaf, Dehnen, Kreatin, kein Zucker … Jede Gewohnheit hat ihr eigenes Punkte-Raster über 20 Wochen, Abhaken mit einem Tipp (oder mit Ziel-Menge wie „8 Gläser“ per Fortschrittsring), feste Tage oder „X-mal pro Woche“, Aufbauen oder Abgewöhnen, Symbol und Farbe.
+- **Serien mit Nachsicht:** Ein verpasster Tag bricht keine Serie, erst zwei hintereinander. „Pause“ für Krankheit oder Reise hält die Serie, zählt aber nicht als erledigt. Dazu beste Serie, Quote der letzten 30 Tage, Verlauf pro Monat und Notizen pro Tag.
+- **Automatisch:** Die Vorlagen „Training“ und „Cardio & Bewegung“ haken sich selbst ab, sobald du trainierst.
+- **„Wann & wo?“:** Ein fester Anker („Nach dem Aufstehen, in der Küche“) macht neue Gewohnheiten nachweislich leichter.
+- **Erinnerungen zur Wunschzeit:** nur an fälligen Tagen und nur, wenn noch offen. In der Android-App (neu: Version 2.2) lokal auf dem Handy, im Browser per Push (mit Konto).
+- **Heute:** kompakte Karte „Gewohnheiten heute“ – direkt abhaken.
+- **Neues Titelbild & Ladebildschirm:** schlicht, fast schwarz-weiß mit Filmkorn, goldene Bergkante und ein getippter Satz.
+- **Mehr Natur im Hintergrund:** See mit Glitzern, Laubbäume zwischen den Tannen, Wiese, ziehende Wolken und tagsüber Vögel.
+
 ## Neu in 5.3
 
 - **Community neu gedacht:** kompakte Beitragskarten mit allen Zahlen auf einen Blick, Mini-Körper mit trainierten Muskeln, **Stories** von Freunden der letzten 3 Tage, **Doppeltippen = Feuer**, „Neu“-Markierung und ein klares Ende („Du bist auf dem neuesten Stand“) statt endlosem Scrollen. Vier übersichtliche Bereiche: Entdecken, Freunde, Gruppen, Leute.
@@ -39,6 +50,7 @@ Oldschool-Eisen mit Natur: Berge, Tannenwald, Sonne und Mond in Gold- und Eisent
 
 ## Hotfix 5.1.1
 
+- **Android-App 2.2:** Gewohnheits-Erinnerungen zur gewählten Uhrzeit, auch wenn die App zu ist.
 - **Android-App 2.1:** Benachrichtigungen funktionieren jetzt zuverlässig. Ist Android-Erlaubnis blockiert, zeigt das Profil „Von Android blockiert“ mit direktem Sprung in die Einstellungen. Downloads (z. B. die APK) öffnen sich im Browser.
 - Wer noch eine ältere App hat, sieht auf der Startseite „Neue App-Version“ zum Laden – Daten bleiben beim Drüber-Installieren erhalten.
 

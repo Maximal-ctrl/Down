@@ -6,7 +6,7 @@ import { getPhoto, putPhoto } from './photos.js';
 import { mySnapshot } from './friends.js';
 import { myAvatar } from './util.js';
 
-const LISTS = ['workouts', 'routines', 'goals', 'body', 'customExercises', 'posts', 'friends', 'activities'];
+const LISTS = ['workouts', 'routines', 'goals', 'body', 'customExercises', 'posts', 'friends', 'activities', 'habits', 'habitLog'];
 const MAPS = ['settings', 'exPrefs'];
 const LOCAL_ONLY = new Set(['onboarded']);
 const SYNC_KEY = 'down:sync', CACHE_KEY = 'down:cloud';

@@ -21,6 +21,8 @@ function defaults() {
     circuit: null,
     favEx: [],
     gear: [],
+    habits: [],
+    habitLog: [],
   };
 }
 
@@ -36,6 +38,8 @@ function hydrate(d) {
   if (!Array.isArray(o.activities)) o.activities = [];
   if (!Array.isArray(o.favEx)) o.favEx = [];
   if (!Array.isArray(o.gear)) o.gear = [];
+  if (!Array.isArray(o.habits)) o.habits = [];
+  if (!Array.isArray(o.habitLog)) o.habitLog = [];
   return o;
 }
 

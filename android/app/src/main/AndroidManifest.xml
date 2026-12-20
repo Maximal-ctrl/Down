@@ -40,6 +40,8 @@
             <intent-filter><action android:name="android.intent.action.BOOT_COMPLETED" /></intent-filter>
         </receiver>
 
+        <receiver android:name=".HabitAlarm" android:exported="false" />
+
         <receiver android:name=".CircuitWidget" android:exported="false" android:label="Down Zirkel">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_circuit" />

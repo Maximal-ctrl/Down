@@ -4,9 +4,9 @@ import { state, save } from './store.js';
 import { cloudReady, rpcAny } from './cloud.js';
 import { toast } from './util.js';
 
-export const APP_VERSION = '5.3.0';
+export const APP_VERSION = '5.4.0';
 /** Neueste Android-App-Version (download/Down.apk) */
-export const APK_LATEST = 2.1;
+export const APK_LATEST = 2.2;
 /** Direkter Download über GitHub – öffnet sich auch aus alten App-Versionen im Browser */
 export const APK_DIRECT = 'https://raw.githubusercontent.com/Maximal-ctrl/Down/main/download/Down.apk';
 export const VAPID_PUBLIC = 'BOIHql-w27elKQIvG01XFfYPzgh1KhOEabzM59N_00_sR9HmpbH7ta-s48qpi_-6_8BxfJ86bKQZNavk4ADsOLc';

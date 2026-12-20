@@ -33,80 +33,110 @@ function pines(r, { y0, n, hMin, hMax, w = 400 }) {
   return d;
 }
 
+/* gezackte Schneegrenze: wie ridge(), aber als offene Fläche nach oben */
+function snowline(r, { base, peaks, jag, w = 400, step = 6 }) {
+  const pts = [];
+  for (let x = -10; x <= w + 10; x += step) {
+    let y = base;
+    for (const [px, ph, pw] of peaks) y -= ph * Math.exp(-(((x - px) / pw) ** 2));
+    y += (r() - 0.5) * jag + (x % 18 < 6 ? jag * 0.6 : 0);
+    pts.push(`${x},${y.toFixed(1)}`);
+  }
+  return `M-10,0 L${pts.join(' L')} L${w + 10},0 Z`;
+}
+
 let svgCache = null;
+/* Titelbild: Berg im Morgengrauen, fast schwarz-weiß, Filmkorn – ein einziger goldener Lichtstreif */
 function coverSVG() {
   if (svgCache) return svgCache;
-  const r = rng(7031);
-  const stars = Array.from({ length: 36 }, () => {
-    const x = r() * 400, y = r() * 380, s = r() < 0.12 ? 1.5 : 0.5 + r() * 0.8;
-    return `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${s.toFixed(2)}" style="animation-delay:${(r() * 4).toFixed(2)}s;opacity:${(0.35 + r() * 0.6).toFixed(2)}"/>`;
-  }).join('');
-  const far = ridge(r, { base: 612, peaks: [[40, 150, 55], [115, 95, 40], [292, 120, 42], [370, 185, 50]], jag: 6 });
-  const mid = ridge(r, { base: 668, peaks: [[10, 105, 65], [140, 35, 45], [255, 45, 40], [395, 110, 60]], jag: 5 });
-  const near = ridge(r, { base: 720, peaks: [[90, 55, 90], [310, 70, 80]], jag: 4 });
-  const trees1 = pines(r, { y0: 725, n: 26, hMin: 34, hMax: 62 });
-  const trees2 = pines(r, { y0: 800, n: 16, hMin: 70, hMax: 130 });
-
+  const r = rng(5402);
+  const MAIN = [[186, 150, 56], [238, 112, 44], [118, 80, 60], [312, 72, 56], [30, 30, 60]];
+  const main = ridge(r, { base: 668, peaks: MAIN, jag: 9, step: 5 });
+  const snow = snowline(r, { base: 502, peaks: [[186, 4, 40]], jag: 12 });
+  const far = ridge(r, { base: 622, peaks: [[20, 92, 50], [70, 60, 40], [350, 110, 46], [400, 70, 30]], jag: 6 });
+  const farSnow = snowline(r, { base: 590, peaks: [[20, 80, 45], [350, 95, 42], [400, 55, 30]], jag: 12 });
+  const near = ridge(r, { base: 728, peaks: [[60, 46, 80], [340, 58, 70]], jag: 4 });
+  const trees1 = pines(r, { y0: 734, n: 30, hMin: 26, hMax: 50 });
+  const trees2 = pines(r, { y0: 812, n: 14, hMin: 70, hMax: 140 });
+  const birds = [[86, 500, 1], [102, 492, 0.8], [114, 506, 0.7]].map(([x, y, k]) => `<path d="M${x - 6 * k},${y - 2 * k} Q${x - 3 * k},${y - 4 * k} ${x},${y} Q${x + 3 * k},${y - 4 * k} ${x + 6 * k},${y - 2 * k}"/>`).join('');
   svgCache = `<svg class="cv-art" viewBox="0 0 400 860" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
     <defs>
       <linearGradient id="cv-sky" x1="0" y1="0" x2="0" y2="1">
-        <stop offset="0" stop-color="#07060A"/><stop offset=".34" stop-color="#140E0A"/>
-        <stop offset=".56" stop-color="#3D2410"/><stop offset=".68" stop-color="#8A5118"/>
-        <stop offset=".74" stop-color="#D08A2C"/><stop offset=".8" stop-color="#6E3F14"/><stop offset="1" stop-color="#1A0F07"/>
+        <stop offset="0" stop-color="#050506"/><stop offset=".45" stop-color="#121214"/><stop offset=".66" stop-color="#2A2925"/><stop offset=".75" stop-color="#1A1917"/><stop offset="1" stop-color="#060606"/>
       </linearGradient>
-      <radialGradient id="cv-glow" cx="200" cy="560" r="330" gradientUnits="userSpaceOnUse">
-        <stop offset="0" stop-color="#FFE2A0" stop-opacity=".85"/><stop offset=".25" stop-color="#F0A945" stop-opacity=".45"/>
-        <stop offset=".6" stop-color="#B8661C" stop-opacity=".12"/><stop offset="1" stop-color="#B8661C" stop-opacity="0"/>
+      <radialGradient id="cv-dawn" cx="200" cy="610" r="340" gradientUnits="userSpaceOnUse">
+        <stop offset="0" stop-color="#E8BC63" stop-opacity=".55"/><stop offset=".3" stop-color="#B07A2A" stop-opacity=".2"/><stop offset="1" stop-color="#000" stop-opacity="0"/>
       </radialGradient>
-      <radialGradient id="cv-sun" cx=".5" cy=".42" r=".6">
-        <stop offset="0" stop-color="#FFFBEA"/><stop offset=".45" stop-color="#FFE3A1"/><stop offset=".85" stop-color="#F2B24E"/><stop offset="1" stop-color="#E39A34"/>
-      </radialGradient>
-      <linearGradient id="cv-rim" x1="0" y1="0" x2="0" y2="1">
-        <stop offset="0" stop-color="#F7C873" stop-opacity=".9"/><stop offset=".06" stop-color="#F7C873" stop-opacity="0"/>
+      <linearGradient id="cv-rock" x1="0" y1="0" x2="1" y2=".35">
+        <stop offset="0" stop-color="#4E4C46"/><stop offset=".45" stop-color="#34332F"/><stop offset=".62" stop-color="#1F1E1C"/><stop offset="1" stop-color="#121211"/>
       </linearGradient>
-      <linearGradient id="cv-far" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4A2A10"/><stop offset=".5" stop-color="#2C190A"/><stop offset="1" stop-color="#1C1007"/></linearGradient>
-      <linearGradient id="cv-mid" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#33200F"/><stop offset="1" stop-color="#170E06"/></linearGradient>
+      <linearGradient id="cv-snow" x1="0" y1="466" x2="0" y2="512" gradientUnits="userSpaceOnUse">
+        <stop offset="0" stop-color="#F2EEE6" stop-opacity=".95"/><stop offset=".45" stop-color="#D8D3C8" stop-opacity=".55"/><stop offset="1" stop-color="#D8D3C8" stop-opacity="0"/>
+      </linearGradient>
+      <linearGradient id="cv-far" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3A3936"/><stop offset="1" stop-color="#1E1E1D"/></linearGradient>
       <linearGradient id="cv-mist" x1="0" y1="0" x2="0" y2="1">
-        <stop offset="0" stop-color="#F2B65C" stop-opacity="0"/><stop offset=".5" stop-color="#F2B65C" stop-opacity=".28"/><stop offset="1" stop-color="#F2B65C" stop-opacity="0"/>
+        <stop offset="0" stop-color="#D8D2C4" stop-opacity="0"/><stop offset=".5" stop-color="#D8D2C4" stop-opacity=".22"/><stop offset="1" stop-color="#D8D2C4" stop-opacity="0"/>
       </linearGradient>
+      <radialGradient id="cv-vig" cx=".5" cy=".45" r=".75">
+        <stop offset=".55" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".8"/>
+      </radialGradient>
       <linearGradient id="cv-shade" x1="0" y1="0" x2="0" y2="1">
-        <stop offset="0" stop-color="#000" stop-opacity=".55"/><stop offset=".22" stop-color="#000" stop-opacity="0"/>
-        <stop offset=".72" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".75"/>
+        <stop offset="0" stop-color="#000" stop-opacity=".6"/><stop offset=".3" stop-color="#000" stop-opacity="0"/><stop offset=".8" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".85"/>
       </linearGradient>
+      <clipPath id="cv-mclip"><path d="${main}"/></clipPath>
+      <clipPath id="cv-fclip"><path d="${far}"/></clipPath>
     </defs>
     <rect width="400" height="860" fill="url(#cv-sky)"/>
-    <g class="cv-stars" fill="#FFF3D6">${stars}</g>
-    <rect width="400" height="860" fill="url(#cv-glow)"/>
-    <g class="cv-sunwrap"><circle class="cv-sun" cx="200" cy="560" r="64" fill="url(#cv-sun)"/></g>
+    <rect width="400" height="860" fill="url(#cv-dawn)"/>
+    <g class="cv-birds" fill="none" stroke="#C9C4B8" stroke-width="1.1" stroke-linecap="round" opacity=".55">${birds}</g>
     <path d="${far}" fill="url(#cv-far)"/>
-    <path d="${far}" fill="url(#cv-rim)" opacity=".7"/>
-    <rect class="cv-mist" x="-60" y="575" width="520" height="70" fill="url(#cv-mist)"/>
-    <path d="${mid}" fill="url(#cv-mid)"/>
-    <path d="${mid}" fill="url(#cv-rim)" opacity=".35"/>
-    <rect class="cv-mist m2" x="-60" y="640" width="520" height="60" fill="url(#cv-mist)" opacity=".7"/>
-    <path d="${near}" fill="#120B05"/>
-    <path d="${trees1}" fill="#0E0904"/>
-    <path d="${trees2}" fill="#070402"/>
-    <rect y="800" width="400" height="60" fill="#070402"/>
+    <path d="${farSnow}" fill="#8C8A84" opacity=".28" clip-path="url(#cv-fclip)"/>
+    <rect class="cv-mist" x="-60" y="560" width="520" height="80" fill="url(#cv-mist)"/>
+    <g class="cv-peak">
+      <path d="${main}" fill="url(#cv-rock)"/>
+      <path d="${snow}" fill="url(#cv-snow)" clip-path="url(#cv-mclip)"/>
+      <path class="cv-rim" d="${main}" fill="none" stroke="#E8BC63" stroke-width="1.1" stroke-linejoin="round" opacity=".55"/>
+    </g>
+    <rect class="cv-mist m2" x="-60" y="640" width="520" height="70" fill="url(#cv-mist)" opacity=".8"/>
+    <path d="${near}" fill="#0E0E0E"/>
+    <path d="${trees1}" fill="#0A0A0A"/>
+    <path d="${trees2}" fill="#040404"/>
+    <rect y="808" width="400" height="60" fill="#040404"/>
     <rect width="400" height="860" fill="url(#cv-shade)"/>
+    <rect width="400" height="860" fill="url(#cv-vig)"/>
   </svg>`;
   return svgCache;
 }
 
-const BARBELL = `<svg class="cv-bar" viewBox="0 0 220 24" aria-hidden="true">
-  <defs><linearGradient id="cv-steel" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFF0C2"/><stop offset=".5" stop-color="#D9A43B"/><stop offset="1" stop-color="#7A5012"/></linearGradient></defs>
-  <rect x="6" y="10.5" width="208" height="3" rx="1.5" fill="url(#cv-steel)"/>
-  <rect x="22" y="2" width="7" height="20" rx="1.5" fill="url(#cv-steel)"/><rect x="31" y="5" width="5" height="14" rx="1.2" fill="url(#cv-steel)"/>
-  <rect x="191" y="2" width="7" height="20" rx="1.5" fill="url(#cv-steel)"/><rect x="184" y="5" width="5" height="14" rx="1.2" fill="url(#cv-steel)"/>
-  <rect x="40" y="9" width="3" height="6" rx="1" fill="url(#cv-steel)"/><rect x="177" y="9" width="3" height="6" rx="1" fill="url(#cv-steel)"/>
-</svg>`;
+/* Eigene kurze Sätze – einer pro Start, getippt wie auf der Schreibmaschine */
+const LINES = ['Müde ist keine Ausrede.', 'Heute zählt. Nicht Montag.', 'Kein Publikum. Nur Arbeit.', 'Leise anfangen. Stark bleiben.', 'Einmal mehr als gestern.', 'Der Kopf gibt zuerst auf. Du nicht.'];
+let lineIdx = -1;
+const pickLine = () => {
+  if (lineIdx < 0) lineIdx = Math.floor((Date.now() / 864e5) + Math.random() * 3) % LINES.length;
+  return LINES[lineIdx];
+};
 
 function wordmark(size = '') {
   return `<div class="cv-mark ${size}">
-    <h1 class="cv-word" aria-label="Down"><span data-t="DOWN">DOWN</span></h1>
-    ${BARBELL}
-    <p class="cv-tag">Wir holen dich hoch.</p>
+    <h1 class="cv-word" aria-label="Down"><span>DOWN</span></h1>
+    <i class="cv-rule" aria-hidden="true"></i>
+    <p class="cv-type" aria-label="${pickLine()}"><span class="cv-tt"></span><b class="cv-caret"></b></p>
   </div>`;
+}
+
+/** Schreibmaschinen-Effekt auf der Zeile unter dem Logo */
+function typeLine(root, delay = 520) {
+  const t = root.querySelector('.cv-tt');
+  if (!t) return;
+  const s = pickLine();
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) { t.textContent = s; return; }
+  let i = 0;
+  const step = () => {
+    if (!t.isConnected) return;
+    t.textContent = s.slice(0, ++i);
+    if (i < s.length) setTimeout(step, s[i - 1] === '.' ? 160 : 34 + Math.random() * 30);
+  };
+  setTimeout(step, delay);
 }
 
 /** Titelbild-HTML. `actions` = Buttons unten (oder leer für den Splash) */
@@ -123,9 +153,10 @@ export function splash() {
   el.className = 'cover splash in';
   el.innerHTML = coverHTML();
   document.body.appendChild(el);
+  typeLine(el, 380);
   const end = () => { if (el.classList.contains('out')) return; el.classList.add('out'); setTimeout(() => el.remove(), 650); };
   el.addEventListener('click', end);
-  setTimeout(end, reduce ? 500 : 1500);
+  setTimeout(end, reduce ? 600 : 2000);
 }
 
 /* ====================================================================== */
@@ -172,6 +203,7 @@ export function onboardingFlow({ cloud = false, auth, reset, avatar }) {
       <p class="cv-fine">Kein Abo. Keine Werbung. Nur du und das Eisen.</p>`)
       + `<section class="ob" aria-live="polite"><div class="ob-top"><button class="ob-back" data-cv="back" aria-label="Zurück">${ICON.back}</button><div class="ob-prog"></div><span class="ob-n"></span></div><div class="ob-body"></div></section>`;
     document.body.appendChild(el);
+    typeLine(el);
     requestAnimationFrame(() => el.classList.add('in'));
     const body = el.querySelector('.ob-body');
 

@@ -57,6 +57,49 @@ function trees(r, pts, minH, maxH, gap) {
   return d;
 }
 
+/** Laubbäume als runde Kronen – Abwechslung zu den Tannen */
+function leafy(r, pts, minH, maxH, gap, from = 0, to = W) {
+  let d = '';
+  for (let x = from; x < to; x += gap * (0.7 + r() * 1.2)) {
+    const h = minH + r() * (maxH - minH), y = yAt(pts, x) + 3, cr = h * 0.36;
+    d += `M${(x - 1).toFixed(1)},${y.toFixed(1)}v${(-h * 0.5).toFixed(1)}h2v${(h * 0.5).toFixed(1)}Z`;
+    for (const [dx, dy, k] of [[0, -h + cr, 1], [-cr * 0.6, -h + cr * 1.5, 0.75], [cr * 0.6, -h + cr * 1.45, 0.78]]) {
+      const rr = cr * k, cx = x + dx, cy = y + dy;
+      d += `M${(cx - rr).toFixed(1)},${cy.toFixed(1)}a${rr.toFixed(1)},${rr.toFixed(1)} 0 1,0 ${(2 * rr).toFixed(1)},0a${rr.toFixed(1)},${rr.toFixed(1)} 0 1,0 ${(-2 * rr).toFixed(1)},0Z`;
+    }
+  }
+  return d;
+}
+
+/** Wiese ganz vorn: Grashalme und ein paar Blüten */
+function meadow(r) {
+  const G = H - 96;
+  let d = `M0,${H}L0,${G}`;
+  for (let x = 0; x <= W; x += 20) d += `Q${x + 10},${(G - 6 + r() * 10).toFixed(1)} ${x + 20},${(G + 2 - r() * 8).toFixed(1)}`;
+  d += `L${W},${H}Z`;
+  let blades = '';
+  for (let x = 0; x < W; x += 2.2 + r() * 3) {
+    const h = 6 + r() * 16, lean = (r() - 0.5) * 8, y = G + 3 - r() * 6;
+    blades += `M${(x - 1).toFixed(1)},${y.toFixed(1)}Q${(x + lean * 0.4).toFixed(1)},${(y - h * 0.6).toFixed(1)} ${(x + lean).toFixed(1)},${(y - h).toFixed(1)}Q${(x + lean * 0.3 + 0.6).toFixed(1)},${(y - h * 0.5).toFixed(1)} ${(x + 1.2).toFixed(1)},${y.toFixed(1)}Z`;
+  }
+  const flowers = Array.from({ length: 9 }, () => { const x = 10 + r() * (W - 20), y = G - 6 - r() * 14; return `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${(1.3 + r()).toFixed(1)}"/>`; }).join('');
+  return `<path d="${d}${blades}" class="bg-grass"/><g class="bg-flowers">${flowers}</g>`;
+}
+
+/** Weiche Wolkenbänder */
+function clouds(r) {
+  return Array.from({ length: 4 }, (_, i) => {
+    const y = 120 + i * 70 + r() * 30, x = r() * W, w = 90 + r() * 120;
+    return `<g class="bg-cloud" style="animation-duration:${(140 + r() * 120).toFixed(0)}s;animation-delay:${(-r() * 200).toFixed(0)}s"><ellipse cx="${x.toFixed(0)}" cy="${y.toFixed(0)}" rx="${w.toFixed(0)}" ry="${(7 + r() * 6).toFixed(1)}"/><ellipse cx="${(x + w * 0.3).toFixed(0)}" cy="${(y - 6).toFixed(0)}" rx="${(w * 0.45).toFixed(0)}" ry="${(8 + r() * 5).toFixed(1)}"/></g>`;
+  }).join('');
+}
+
+/** Vogelschwarm (nur tagsüber sichtbar) */
+function birds(r) {
+  const b = Array.from({ length: 5 }, (_, i) => { const x = i * 13 + r() * 6, y = (i % 2) * 7 + r() * 5, k = 0.7 + r() * 0.5; return `<path d="M${(x - 5 * k).toFixed(1)},${(y - 2 * k).toFixed(1)}q${(2.5 * k).toFixed(1)},${(-2.4 * k).toFixed(1)} ${(5 * k).toFixed(1)},${(2 * k).toFixed(1)}q${(2.5 * k).toFixed(1)},${(-4.4 * k).toFixed(1)} ${(5 * k).toFixed(1)},${(-2 * k).toFixed(1)}"/>`; }).join('');
+  return `<g class="bg-birds"><g class="bg-flock">${b}</g></g>`;
+}
+
 /** Weihnachtsbaum mit Stern, Kugeln und Lichterkette (nur in der Winter-Edition) */
 function xmasTree(x, y) {
   const h = 230, tiers = 6;
@@ -92,6 +135,7 @@ function scene() {
   const far = peaks(r, 520, 170, 9);
   const mid = hills(r, 610, 90, 7);
   const front = hills(r, 700, 60, 6);
+  const lakeY = 604;
   const stars = Array.from({ length: 70 }, () => `<circle cx="${(r() * W).toFixed(1)}" cy="${(r() * 420).toFixed(1)}" r="${(0.4 + r() * 1.1).toFixed(2)}" style="animation-delay:${(r() * 6).toFixed(2)}s"/>`).join('');
   // Schneekappen auf den fernen Gipfeln
   const snow = far.filter((_, i) => i % 2).map(([x, y]) => `M${x - 18},${y + 26}L${x},${y}L${x + 18},${y + 26}L${x + 8},${y + 20}L${x},${y + 28}L${x - 9},${y + 19}Z`).join('');
@@ -103,13 +147,17 @@ function scene() {
       <linearGradient id="bg-mist" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--mist)" stop-opacity="0"/><stop offset="1" stop-color="var(--mist)" stop-opacity=".55"/></linearGradient>
     </defs>
     <g class="bg-stars">${stars}</g>
+    <g class="bg-clouds">${clouds(r)}</g>
     <g class="bg-l0">
       <g class="bg-moonwrap"><circle r="110" fill="url(#bg-moon-glow)"/><circle class="bg-moon" r="15" mask="url(#bg-moon-mask)"/></g>
       <g class="bg-sunwrap"><circle r="170" fill="url(#bg-sun-glow)"/><circle class="bg-sun" r="30"/></g>
     </g>
     <g class="bg-l1"><path d="${smooth(far)}" style="fill:var(--m1)"/><path d="${snow}" class="bg-snow"/><rect x="0" y="380" width="${W}" height="200" fill="url(#bg-mist)"/></g>
-    <g class="bg-l2"><path d="${smooth(mid)}" style="fill:var(--m2)"/><path d="${trees(r, mid, 14, 26, 9)}" style="fill:var(--m2)"/></g>
-    <g class="bg-l3"><path d="${smooth(front)}" style="fill:var(--m3)"/><path d="${trees(r, front, 26, 58, 13)}" style="fill:var(--m3)"/>${winterOn() ? xmasTree(332, yAt(front, 332) + 6) : ''}</g>
+    ${birds(r)}
+    <g class="bg-l2"><path d="${smooth(mid)}" style="fill:var(--m2)"/><path d="${trees(r, mid, 14, 26, 9)}" style="fill:var(--m2)"/><path d="${leafy(r, mid, 16, 26, 22, 120, 260)}" style="fill:var(--m2)"/>
+      <g class="bg-lake"><path d="M-10,${lakeY}C90,${lakeY - 6} 300,${lakeY - 6} 410,${lakeY}L410,${lakeY + 40}L-10,${lakeY + 40}Z" class="bg-water"/>${Array.from({ length: 7 }, (_, i) => `<rect x="${(20 + r() * 330).toFixed(0)}" y="${(lakeY + 4 + i * 4).toFixed(0)}" width="${(16 + r() * 50).toFixed(0)}" height=".8" rx=".4" class="bg-glint" style="animation-delay:${(r() * 4).toFixed(2)}s"/>`).join('')}</g></g>
+    <g class="bg-l3"><path d="${smooth(front)}" style="fill:var(--m3)"/><path d="${trees(r, front, 26, 58, 13)}" style="fill:var(--m3)"/><path d="${leafy(r, front, 34, 52, 40, 30, 300)}" style="fill:var(--m3)"/>${winterOn() ? xmasTree(332, yAt(front, 332) + 6) : ''}</g>
+    <g class="bg-l4">${meadow(r)}</g>
   </svg>`;
 }
 
@@ -164,6 +212,7 @@ export function applySky() {
   if (html.dataset.theme !== next) { html.dataset.theme = next; onTheme(); }
   const p = palette(t, dark ? KEYS_D : KEYS_L);
   for (const [k, v] of Object.entries(p)) html.style.setProperty('--' + k, String(v));
+  html.style.setProperty('--day', String(Math.max(0, 1 - p.stars * 1.6).toFixed(2)));
   const bg = document.getElementById('bg');
   const sun = bg?.querySelector('.bg-sunwrap'), moon = bg?.querySelector('.bg-moonwrap');
   if (sun) {
@@ -186,7 +235,7 @@ export function restartSky() { clearInterval(iv); applySky(); iv = setInterval(a
 export function initBackground() {
   const el = document.getElementById('bg');
   el.innerHTML = scene();
-  layers = [['.bg-l0', 0.02], ['.bg-l1', 0.05], ['.bg-l2', 0.09], ['.bg-l3', 0.14], ['.bg-stars', 0.01]].map(([s, k]) => [el.querySelector(s), k]);
+  layers = [['.bg-l0', 0.02], ['.bg-l1', 0.05], ['.bg-l2', 0.09], ['.bg-l3', 0.14], ['.bg-l4', 0.2], ['.bg-stars', 0.01], ['.bg-clouds', 0.03], ['.bg-birds', 0.06]].map(([s, k]) => [el.querySelector(s), k]);
   let ticking = false;
   window.addEventListener('scroll', () => {
     if (ticking) return;

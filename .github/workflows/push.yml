@@ -2,13 +2,14 @@ name: Benachrichtigungen
 on:
   schedule:
     - cron: '23 16 * * *'   # täglich ~17–18 Uhr deutscher Zeit: Erinnerungen
+    - cron: '5,35 * * * *'  # alle 30 Min.: Gewohnheits-Erinnerungen
   push:
     branches: [main]
     paths: [version.json]   # neue Version → Update-Hinweis
   workflow_dispatch:
     inputs:
       mode:
-        description: 'daily oder update'
+        description: 'daily, habits oder update'
         default: daily
 permissions:
   contents: read
@@ -26,6 +27,6 @@ jobs:
         run: sleep 120
       - run: node tools/push.mjs
         env:
-          MODE: ${{ github.event_name == 'push' && 'update' || inputs.mode || 'daily' }}
+          MODE: ${{ github.event_name == 'push' && 'update' || github.event.schedule == '5,35 * * * *' && 'habits' || inputs.mode || 'daily' }}
           SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
           VAPID_PRIVATE_KEY: ${{ secrets.VAPID_PRIVATE_KEY }}
