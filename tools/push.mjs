@@ -7,13 +7,24 @@ import { readFileSync } from 'node:fs';
 
 const URL_ = process.env.SUPABASE_URL || 'https://tvrjtxufxcjjrncheqhl.supabase.co';
 const KEY = process.env.SUPABASE_SERVICE_KEY;
-const PRIV = process.env.VAPID_PRIVATE_KEY;
-const PUB = process.env.VAPID_PUBLIC_KEY || 'BOIHql-w27elKQIvG01XFfYPzgh1KhOEabzM59N_00_sR9HmpbH7ta-s48qpi_-6_8BxfJ86bKQZNavk4ADsOLc';
+// Schlüssel tolerant einlesen: Leerzeichen/Zeilenumbrüche, Anführungszeichen, Standard-Base64 mit „=“
+// oder das komplette JSON aus `web-push generate-vapid-keys --json` werden akzeptiert.
+const cleanKey = (raw, field) => {
+  if (!raw) return raw;
+  let v = String(raw).trim();
+  if (v.startsWith('{')) { try { v = String(JSON.parse(v)[field] || ''); } catch { /* kein JSON */ } }
+  return v.replace(/^["']|["']$/g, '').replace(/\s+/g, '').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+};
+const PRIV = cleanKey(process.env.VAPID_PRIVATE_KEY, 'privateKey');
+const PUB = cleanKey(process.env.VAPID_PUBLIC_KEY, 'publicKey') || 'BOIHql-w27elKQIvG01XFfYPzgh1KhOEabzM59N_00_sR9HmpbH7ta-s48qpi_-6_8BxfJ86bKQZNavk4ADsOLc';
 const MODE = process.env.MODE || 'daily';
 const APP = 'https://maximal-ctrl.github.io/Down/';
 
 if (!KEY || !PRIV) { console.log('Secrets fehlen – nichts zu tun.'); process.exit(0); }
-webpush.setVapidDetails('mailto:noreply@example.com', PUB, PRIV);
+try { webpush.setVapidDetails('mailto:noreply@example.com', PUB, PRIV); } catch (e) {
+  console.error(`VAPID-Schlüssel ungültig (${e.message}). Privater Schlüssel hat ${PRIV.length} Zeichen, erwartet sind 43 (URL-safe Base64). Bitte das Secret VAPID_PRIVATE_KEY prüfen.`);
+  process.exit(1);
+}
 
 const H = { apikey: KEY, Authorization: `Bearer ${KEY}`, 'Content-Type': 'application/json' };
 const db = async (path, opts = {}) => {
