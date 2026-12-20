@@ -62,7 +62,11 @@ export function save(immediate = false) {
   const write = () => {
     try {
       const json = JSON.stringify(state);
-      localStorage.setItem(KEY, json);
+      try { localStorage.setItem(KEY, json); } catch (e) {
+        // Speicher voll? Erst die Zweitkopie opfern, dann nochmal
+        localStorage.removeItem(BAK); localStorage.removeItem(BAK + ':day');
+        localStorage.setItem(KEY, json);
+      }
       backupDaily(json);
       window.dispatchEvent(new Event('down:saved'));
     } catch (e) {
