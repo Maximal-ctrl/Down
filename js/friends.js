@@ -2,7 +2,7 @@
 import { state, save } from './store.js';
 import { getExercise } from './exercises.js';
 import { sortedWorkouts, workoutStats, weekCounts, weekStart, streak, records } from './stats.js';
-import { esc, icon, fmt, fmtVol, relDay, dayDiff, toast, openSheet, confirmDialog, promptDialog, avatarHTML, myAvatar } from './util.js';
+import { esc, icon, fmt, fmtVol, relDay, relDayIn, dayDiff, toast, openSheet, confirmDialog, promptDialog, avatarHTML, myAvatar } from './util.js';
 import { go, refresh } from './nav.js';
 import { cloudReady, isLoggedIn, rpc } from './cloud.js';
 import { cloud, syncNow, statusText } from './sync.js';
@@ -134,7 +134,7 @@ export const friendsPane = {
     <h2 class="sec">Rangliste · Woche</h2>
     <div class="list">${lb.map((r, i) => `<button class="lb-row ${r.me ? 'me' : ''}" ${r.me ? '' : `data-act="friend" data-id="${esc(r.id)}"`}>
       <i class="rk">${i + 1}</i>${ava(r)}
-      <span><b>${esc(r.name)}${r.me ? ' (du)' : ''}</b><small>${r.d.s ? `${r.d.s} Wo. Serie · ` : ''}${r.me ? 'jetzt' : 'Stand ' + relDay(r.d.t).toLowerCase()}</small></span>
+      <span><b>${esc(r.name)}${r.me ? ' (du)' : ''}</b><small>${r.d.s ? `${r.d.s} Wo. Serie · ` : ''}${r.me ? 'jetzt' : 'Stand ' + relDayIn(r.d.t)}</small></span>
       <b>${r.wk}<small>/${r.d.g || 3}</small></b></button>`).join('')}</div>
     ${n ? '' : `<div class="empty small">${icon('user')}<p>Noch keine Freunde. ${acc ? 'Gib den Code eines Freundes ein oder teile deinen.' : 'Teile deinen Code – wer seinen zurückschickt, landet hier.'}</p></div>`}
 
@@ -177,7 +177,7 @@ function friendSheet(id) {
   const max = Math.max(1, ...d.w, ...me.w);
   const bars = (w, cls) => `<div class="fr-bars ${cls}">${w.map((v) => `<i style="height:${(v / max) * 100}%"></i>`).join('')}</div>`;
   const html = `<div class="sh-top"><b class="fr-h">${ava(f)}${esc(f.name)}</b><button class="icon-btn" data-close>${icon('close')}</button></div>
-    <p class="fine" style="margin:-8px 0 14px">Stand ${relDay(d.t).toLowerCase()} · ${d.c} Trainings gesamt</p>
+    <p class="fine" style="margin:-8px 0 14px">Stand ${relDayIn(d.t)} · ${d.c} Trainings gesamt</p>
     <div class="card"><div class="cmp">
       <b class="muted">Du</b><span></span><b class="r muted">${esc(f.name)}</b>
       ${cmp('Diese Woche', thisWeek(me), thisWeek(d))}

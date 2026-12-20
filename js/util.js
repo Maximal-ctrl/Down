@@ -64,6 +64,7 @@ export function fmtVol(v, u = unit()) {
 export function fmtDur(ms) {
   const m = Math.max(0, Math.round(ms / 60000));
   const h = Math.floor(m / 60);
+  if (!h && m === 0 && ms > 0) return "< 1 min";
   return h ? (m % 60 ? `${h} h ${m % 60} min` : `${h} h`) : `${m} min`;
 }
 
@@ -93,6 +94,9 @@ export function relDay(ts) {
   return fmtDate(ts, { weekday: 'short', day: 'numeric', month: 'short', year: sameYear ? undefined : 'numeric' });
 }
 
+/** Für Satzmitte: „heute“/„gestern“ klein, Wochentage & Daten bleiben groß */
+export const relDayIn = (ts) => { const r = relDay(ts); return r === 'Heute' || r === 'Gestern' ? r.toLowerCase() : r; };
+
 export function normalize(s) {
   return String(s).toLowerCase()
     .replace(/ä/g, 'a').replace(/ö/g, 'o').replace(/ü/g, 'u').replace(/ß/g, 'ss')
@@ -105,6 +109,7 @@ const P = {
   home: '<path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/>',
   history: '<path d="M3.5 12a8.5 8.5 0 1 0 2.5-6M3.5 4v4h4M12 7.5V12l3 2"/>',
   'chev-down': '<path d="m6 9 6 6 6-6"/>',
+  refresh: '<path d="M20 12a8 8 0 1 1-2.3-5.6M20 4v4.5h-4.5"/>',
   star: '<path d="M12 3.5l2.6 5.3 5.8.8-4.2 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.2-4.1 5.8-.8z"/>',
   filter: '<path d="M4 6h16M7 12h10M10 18h4"/>',
   dumbbell: '<path d="M6.5 6.5v11M17.5 6.5v11M3.5 9.5v5M20.5 9.5v5M6.5 12h11"/>',

@@ -46,9 +46,29 @@ function parse() {
   return ['home', []];
 }
 
+/* Verlauf merken: Richtung der Animation + Scrollposition beim Zurückgehen */
+const trail = [];
+const scrollOf = {};
+let lastHash = location.hash;
+function direction() {
+  const h = location.hash;
+  if (h === lastHash) return '';
+  scrollOf[lastHash] = window.scrollY;
+  const prevTab = TAB_OF[currentName];
+  let dir;
+  if (trail.length && trail[trail.length - 1] === h) { trail.pop(); dir = 'back'; }
+  else { trail.push(lastHash); if (trail.length > 50) trail.shift(); dir = 'fwd'; }
+  lastHash = h;
+  const [n] = parse();
+  if (TAB_OF[n] !== prevTab && ['home', 'training', 'history', 'stats', 'friends'].includes(n)) dir = 'tab';
+  return dir;
+}
+const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+
 function render(keepScroll = false) {
+  const dir = keepScroll ? '' : direction();
   const [name, params] = parse();
-  const y = window.scrollY;
+  const y = keepScroll ? window.scrollY : dir === 'back' ? scrollOf[location.hash] || 0 : 0;
   current?.unmount?.();
   const view = views[name];
   current = view; currentName = name;
@@ -59,8 +79,14 @@ function render(keepScroll = false) {
   document.querySelectorAll('#tabs a').forEach((a) => a.classList.toggle('on', a.dataset.tab === TAB_OF[name]));
   renderMini();
   tickElapsed();
-  window.scrollTo(0, keepScroll ? y : 0);
+  window.scrollTo(0, y);
+  if (dir && !calm()) {
+    viewEl.classList.remove('vt-fwd', 'vt-back', 'vt-tab');
+    void viewEl.offsetWidth;
+    viewEl.classList.add('vt-' + dir);
+  }
 }
+viewEl.addEventListener('animationend', (e) => { if (e.target === viewEl) viewEl.classList.remove('vt-fwd', 'vt-back', 'vt-tab'); });
 setRenderer(render);
 
 window.addEventListener('hashchange', () => { markInternal(); render(); });

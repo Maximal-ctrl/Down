@@ -79,7 +79,7 @@ function block(ctx, e, i, letters) {
   const rows = e.sets.map((s, j) => {
     const p = pm[j];
     return `<div class="set-row ${rowCls} t-${s.type} ${s.done ? 'done' : ''}" data-s="${j}">
-      <button class="set-label" data-act="ed-set-menu" aria-label="Satztyp ändern">${labels[j]}</button>
+      <button class="set-label" data-act="ed-set-menu" aria-label="Satztyp ändern">${labels[j]}${s.rpe ? `<sup class="rpe">@${String(s.rpe).replace('.', ',')}</sup>` : ''}</button>
       ${routine ? '' : `<button class="set-prev" data-act="ed-fill" aria-label="Vorherige Werte übernehmen">${esc(prevText(p, ex))}</button>`}
       ${fields.map((f) => `<input class="set-in" data-f="${f}" value="${esc(s[f])}" placeholder="${esc(routine ? '–' : placeholder(s, p, f))}" inputmode="${f === 'reps' || f === 'time' ? 'numeric' : 'decimal'}" enterkeyhint="next" autocomplete="off" aria-label="${f}">`).join('')}
       ${routine
@@ -111,6 +111,14 @@ function block(ctx, e, i, letters) {
       ${mode === 'active' ? `<button class="ex-rest" data-act="ed-rest" aria-label="Pause einstellen">${icon('timer')} ${restMode() === 'free' ? 'Frei' : restMode() === 'off' || !rest ? 'Aus' : fmtClock(rest)}</button>` : ''}
     </div>
   </section>`;
+}
+
+/** Notizen (Sitzhöhe, Griff …) gelten fürs nächste Mal mit – pro Übung gemerkt */
+function rememberNote(e) {
+  const p = (state.exPrefs[e.exId] ||= {});
+  if (e.note && p.note !== e.note) toast('Notiz gemerkt – steht beim nächsten Mal wieder da');
+  if (e.note) p.note = e.note; else delete p.note;
+  save();
 }
 
 export function editorHTML(ctx) {
@@ -261,7 +269,7 @@ export function editorActions(getCtx) {
           if (state.settings.vibrate) navigator.vibrate?.(12);
           const i = ctx.w.exercises.indexOf(e);
           const inSuperset = e.ss && ctx.w.exercises[i + 1]?.ss === e.ss;
-          const r = restOf(e.exId), m = restMode();
+          const r0 = restOf(e.exId), r = s.type === 'W' && r0 ? Math.min(r0, 60) : r0, m = restMode();
           if (inSuperset) toast('Superset – weiter zur nächsten Übung');
           else if (m === 'free') startFree();
           else if (m === 'auto' && r) startRest(r);
@@ -283,6 +291,7 @@ export function editorActions(getCtx) {
       if (e.unilateral) opts.push({ label: 'Seite: Links', value: 'L', on: s.side === 'L' }, { label: 'Seite: Rechts', value: 'R', on: s.side === 'R' });
       const ex = getExercise(e.exId);
       if (ex.type === 'w' && ['Langhantel', 'SZ-Stange', 'Smith-Maschine'].includes(ex.equipment)) opts.push({ label: 'Scheiben-Rechner', value: 'plates', icon: 'calc' });
+      if (ctx.mode !== 'routine') opts.push({ label: s.rpe ? `Anstrengung: RPE ${String(s.rpe).replace('.', ',')}` : 'Anstrengung (RPE) …', value: 'rpe', icon: 'flame' });
       opts.push({ label: 'Satz duplizieren', value: 'dup', icon: 'copy' }, { label: 'Satz löschen', value: 'del', icon: 'trash', danger: true });
       const v = await actionSheet('Satz', opts);
       if (!v) return;
@@ -290,6 +299,16 @@ export function editorActions(getCtx) {
         const row = el.closest('.set-row');
         const ph = row.querySelector('[data-f="weight"]')?.placeholder;
         return plateCalc(num(s.weight) || num(ph) || 60, ex.equipment === 'SZ-Stange', entryUnit(e));
+      }
+      if (v === 'rpe') {
+        const r = await actionSheet('Wie schwer war der Satz?', [
+          ...[[10, 'Nichts mehr drin'], [9.5, 'Vielleicht noch 1'], [9, 'Noch 1 Wdh.'], [8, 'Noch 2 Wdh.'], [7, 'Noch 3 Wdh.'], [6, 'Locker – 4+ übrig']]
+            .map(([n, t]) => ({ label: `RPE ${String(n).replace('.', ',')} · ${t}`, value: String(n), on: +s.rpe === n })),
+          s.rpe && { label: 'RPE entfernen', value: 'x', icon: 'x' },
+        ].filter(Boolean));
+        if (!r) return;
+        s.rpe = r === 'x' ? undefined : String(r);
+        return commit(ctx);
       }
       const undo = v === 'del' ? undoable(ctx, 'Satz gelöscht') : null;
       if ('NWDF'.includes(v)) s.type = v;
@@ -304,6 +323,7 @@ export function editorActions(getCtx) {
       const v = await promptDialog('Notiz zur Übung', { value: e.note, placeholder: 'z. B. Sitzhöhe 4, enger Griff …', multiline: true });
       if (v == null) return;
       e.note = v.trim();
+      rememberNote(e);
       commit(ctx);
     },
     'ed-rest': async (el) => {
@@ -321,6 +341,7 @@ export function editorActions(getCtx) {
         ctx.mode === 'active' && { label: 'Pausenzeit ändern', value: 'rest', icon: 'timer' },
         { label: e.unilateral ? 'Einseitig (L/R) ausschalten' : 'Einseitig trainieren (L/R)', value: 'uni', icon: 'layers' },
         (ex.type === 'w' || ex.type === 'b') && { label: `Einheit: ${entryUnit(e)} → ${entryUnit(e) === 'lbs' ? 'kg' : 'lbs'}`, value: 'unit', icon: 'swap' },
+        ex.type === 'w' && { label: 'Aufwärmsätze berechnen', value: 'warm', icon: 'up' },
         { label: 'Übung ersetzen', value: 'swap', icon: 'swap' },
         i < n - 1 && !(e.ss && ctx.w.exercises[i + 1].ss === e.ss) && { label: 'Superset mit nächster Übung', value: 'ss', icon: 'link' },
         e.ss && { label: 'Aus Superset lösen', value: 'unss', icon: 'link' },
@@ -334,6 +355,7 @@ export function editorActions(getCtx) {
         const t = await promptDialog('Notiz zur Übung', { value: e.note, placeholder: 'z. B. Sitzhöhe 4, enger Griff …', multiline: true });
         if (t == null) return;
         e.note = t.trim();
+        rememberNote(e);
       } else if (v === 'rest') {
         const r = await pickRest(restOf(e.exId));
         if (r == null) return;
@@ -351,6 +373,33 @@ export function editorActions(getCtx) {
         } else {
           e.sets = e.sets.filter((s) => s.side !== 'R' || s.done).map((s) => ({ ...s, side: null }));
         }
+      } else if (v === 'warm') {
+        const u = entryUnit(e);
+        const firstWork = e.sets.findIndex((x) => x.type !== 'W');
+        const row = document.querySelector(`.ex-block[data-e="${i}"] .set-row[data-s="${Math.max(0, firstWork)}"] [data-f="weight"]`);
+        const guess = num(e.sets[firstWork]?.weight) || num(e.sets[firstWork]?.tw) || num(row?.placeholder);
+        const t = await promptDialog('Arbeitsgewicht', { value: guess ? String(guess).replace('.', ',') : '', placeholder: `z. B. 80 (${u})`, inputmode: 'decimal', ok: 'Aufwärmen berechnen' });
+        if (t == null) return;
+        const w = num(t.replace(',', '.'));
+        if (!w || w <= 0) return toast('Bitte ein Gewicht eingeben');
+        const ramp = warmups(w, u, ex.equipment);
+        if (!ramp.length) return toast('Gewicht zu leicht für Aufwärmsätze');
+        const undo = undoable(ctx, `${ramp.length} Aufwärmsätze hinzugefügt`);
+        const keep = e.sets.filter((x) => x.type !== 'W' || x.done);
+        const mk = (r) => {
+          const o = { type: 'W' };
+          if (ctx.mode === 'routine') Object.assign(o, { weight: String(r.w), reps: String(r.r) }); else Object.assign(o, { tw: String(r.w), tr: String(r.r) });
+          return o;
+        };
+        const add = [];
+        for (const r of ramp) {
+          if (e.unilateral) add.push(newSet({ ...mk(r), side: 'L' }), newSet({ ...mk(r), side: 'R' }));
+          else add.push(newSet(mk(r)));
+        }
+        e.sets = [...add, ...keep];
+        keep.filter((x) => x.type !== 'W').forEach((x) => { if (!x.weight && ctx.mode !== 'routine' && !x.tw) x.tw = String(w); });
+        commit(ctx);
+        return undo();
       } else if (v === 'swap') {
         const ids = await openPicker({ multi: false, title: 'Übung ersetzen', similarTo: e.exId });
         if (!ids.length) return;
@@ -398,6 +447,25 @@ export function editorInput(getCtx, ev) {
   ctx.persist();
   ctx.onChange?.();
   return true;
+}
+
+/* ---------- Aufwärmsätze ---------- */
+/** Rampe zum Arbeitsgewicht: ~40/60/80 % mit fallenden Wdh., gerundet auf greifbare Scheiben */
+export function warmups(work, u = unit(), equipment = '') {
+  const bar = /Langhantel|Smith/.test(equipment) ? (u === 'lbs' ? 45 : 20) : 0;
+  const step = u === 'lbs' ? 5 : (/Kurzhantel/.test(equipment) ? 2 : 2.5);
+  const rd = (v) => Math.max(bar, Math.round(v / step) * step);
+  const out = [];
+  const plan = work >= (u === 'lbs' ? 225 : 100) ? [[0, 10], [0.4, 8], [0.6, 5], [0.8, 3], [0.9, 1]]
+    : work >= (u === 'lbs' ? 95 : 40) ? [[0, 10], [0.5, 8], [0.7, 5], [0.85, 2]]
+      : [[0.5, 10], [0.75, 5]];
+  for (const [f, r] of plan) {
+    const w = f === 0 ? (bar || rd(work * 0.3)) : rd(work * f);
+    if (w <= 0 || w >= work) continue;
+    if (out.length && w <= out[out.length - 1].w) continue;
+    out.push({ w, r });
+  }
+  return out;
 }
 
 /* ---------- Scheiben-Rechner ---------- */

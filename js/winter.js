@@ -18,18 +18,22 @@ export const WINTER_QUOTES = [
   'Frost auf der Scheibe, Feuer im Kopf. Los.',
 ];
 
-let cv = null, raf = 0, flakes = [];
-function frame() {
+let cv = null, raf = 0, flakes = [], lastT = 0;
+function frame(t = 0) {
+  raf = requestAnimationFrame(frame);
+  // ~30 Bilder/s reichen für Schnee und sparen Akku; im Training (Fokus-Ansicht) ruht er
+  if (t - lastT < 31 || document.body.classList.contains('focus')) return;
+  const k = lastT ? Math.min(3, (t - lastT) / 16.7) : 1;
+  lastT = t;
   const ctx = cv.getContext('2d'), w = cv.width, h = cv.height;
   ctx.clearRect(0, 0, w, h);
   ctx.fillStyle = document.documentElement.dataset.theme === 'light' ? 'rgba(255,255,255,.9)' : 'rgba(255,250,240,.75)';
   for (const f of flakes) {
-    f.y += f.s; f.x += Math.sin((f.y + f.o) / 40) * 0.4;
+    f.y += f.s * k; f.x += Math.sin((f.y + f.o) / 40) * 0.4 * k;
     if (f.y > h + 4) { f.y = -4; f.x = Math.random() * w; }
     ctx.globalAlpha = f.a;
     ctx.beginPath(); ctx.arc(f.x, f.y, f.r, 0, 6.283); ctx.fill();
   }
-  raf = requestAnimationFrame(frame);
 }
 function size() {
   const d = Math.min(2, devicePixelRatio || 1);
@@ -67,7 +71,7 @@ export function applyWinter() {
     document.getElementById('bg')?.appendChild(cv);
     size(); addEventListener('resize', size);
     frame();
-    document.addEventListener('visibilitychange', () => { if (!cv) return; cancelAnimationFrame(raf); if (document.visibilityState === 'visible') frame(); });
+    document.addEventListener('visibilitychange', () => { if (!cv) return; cancelAnimationFrame(raf); if (document.visibilityState === 'visible') { lastT = 0; frame(); } });
   } else if (!want && cv) {
     cancelAnimationFrame(raf); removeEventListener('resize', size); cv.remove(); cv = null;
   }

@@ -57,7 +57,10 @@ export function funFact(st, detail) {
     return { big, text: `Du hast ${big} bewegt – ${compare(kg, WEIGHTS)}.`, icon: 'scale' };
   }
   if (st.dist >= 0.1) {
-    return { big: `${fmt(st.dist, 2)} km`, text: `${compare(st.dist, DISTS).replace('so viel wie', 'So weit wie')} – rund ${fmt(Math.round(st.dist * 1333))} Schritte.`, icon: 'run' };
+    const nm = String(st.name || '').toLowerCase();
+    const tail = /schwimm|swim|kraul|brust/.test(nm) ? ` – rund ${fmt(Math.round(st.dist * 20))} Bahnen à 50 m`
+      : /lauf|jogg|walk|geh|wander|spazier|trail|marsch|run/.test(nm) ? ` – rund ${fmt(Math.round(st.dist * 1333))} Schritte` : '';
+    return { big: `${fmt(st.dist, 2)} km`, text: `${compare(st.dist, DISTS).replace('so viel wie', 'So weit wie')}${tail}.`, icon: 'run' };
   }
   if (st.rounds) return { big: `${st.rounds} Runden`, text: `${st.rounds} Runden. Jede einzelne davon wollte dein Kopf abbrechen. Hat er nicht.`, icon: 'repeat' };
   const reps = detail?.reps || 0;

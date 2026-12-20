@@ -66,12 +66,19 @@ export async function avatarFrom(file, size = 192, q = 0.8) {
   return out;
 }
 
-/** Fotos in einem Container nachladen: <img data-photo="key"> */
+/** Fotos in einem Container nachladen: <img data-photo="key"> – erst kurz bevor sie ins Bild scrollen */
+let io = null;
+const fallbacks = new WeakMap();
+async function loadOne(img) {
+  const key = img.dataset.photo;
+  const fb = fallbacks.get(img);
+  let u = await photoURL(key);
+  if (!u && fb) u = await fb(key).catch(() => null);
+  if (u) { img.src = u; img.classList.add('ok'); } else img.closest('.ph')?.classList.add('missing');
+}
 export function hydratePhotos(root, fallback = null) {
-  root.querySelectorAll('img[data-photo]').forEach(async (img) => {
-    const key = img.dataset.photo;
-    let u = await photoURL(key);
-    if (!u && fallback) u = await fallback(key).catch(() => null);
-    if (u) { img.src = u; img.classList.add('ok'); } else img.closest('.ph')?.classList.add('missing');
-  });
+  const imgs = root.querySelectorAll('img[data-photo]:not([data-ph-q])');
+  if (!('IntersectionObserver' in window)) { imgs.forEach((img) => { if (fallback) fallbacks.set(img, fallback); loadOne(img); }); return; }
+  io ||= new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { io.unobserve(e.target); loadOne(e.target); } }), { rootMargin: '800px 200px' });
+  imgs.forEach((img) => { img.dataset.phQ = '1'; if (fallback) fallbacks.set(img, fallback); io.observe(img); });
 }

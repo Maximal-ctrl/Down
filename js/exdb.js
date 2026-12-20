@@ -138,7 +138,7 @@ Crunches|bauch||crunch|b|KG,KH,BA|mit Gewicht@KG;Negativbank@KG;auf dem Gymnasti
 Kabel-Crunches|bauch||crunch|w|KB|kniend;stehend;schräg;einarmig
 Bauchmaschine|bauch||crunch|w|MA|schräg
 Sit-ups|bauch||crunch|b|KG,KH,MB|Negativbank@KG;mit Gewicht@KH+MB;Butterfly@KG;mit Wurf@MB
-Beinheben hängend|bauch||hangleg|b|KG|Knie anziehen;Zehen zur Stange;seitlich;mit Gewicht;Windscheibenwischer;L-Sit hängend
+Beinheben hängend|bauch||hangleg|b|KG|Knie anziehen;Zehen zur Stange;Knie zu Ellbogen;seitlich;mit Gewicht;Windscheibenwischer;L-Sit hängend
 Beinheben liegend|bauch||legraise|b|KG,KH|Negativbank@KG;Flutter Kicks@KG;Scissor Kicks@KG
 Beinheben am Dip-Barren|bauch||hangleg|b|KG,MA|Knie angezogen@KG
 Unterarmstütz|bauch|schultern|plank|t|KG|mit Gewicht;RKC;auf dem Gymnastikball;Shoulder Taps;Up-Down;Beinheben;Body Saw
@@ -169,13 +169,14 @@ Kettlebell Clean & Press|ganzkoerper|schultern|olympic|w|KE|Doppel-Kettlebell
 Wall Balls|ganzkoerper|quadrizeps,schultern|olympic|w|MB|
 Medizinball-Slams|ganzkoerper|bauch,schultern|olympic|w|MB|seitlich
 Medizinball-Würfe|ganzkoerper|brust,bauch|olympic|w|MB|Brustpass;rotierend gegen die Wand;über Kopf
-Burpees|ganzkoerper|brust,quadrizeps|burpee|b|KG|mit Liegestütz;Box Jump Burpee;Bar-Facing Burpee;ohne Sprung
+Burpees|ganzkoerper|brust,quadrizeps|burpee|b|KG|mit Liegestütz;Box Jump Burpee;Bar-Facing Burpee;Weitsprung (Broad Jump);ohne Sprung
 Box Jumps|quadrizeps|gesaess,waden|jump|b|SO,KG|einbeinig@SO;seitlich@SO;Depth Jumps@SO
 Weitsprung aus dem Stand|quadrizeps|gesaess|jump|b|KG|Serien
 Schlittenschieben|quadrizeps|gesaess,waden,ganzkoerper|sled|c|SO|schwer;Sprint
 Schlittenziehen|beinbeuger|gesaess,ruecken|sled|c|SO|rückwärts;Hand-über-Hand
 Battle Ropes|schultern|ganzkoerper,bauch|ropes|t|SO|Wellen abwechselnd;Doppelwellen;Slams
 Sandsack-Tragen|ganzkoerper|bauch,bizeps|carry|c|SO|Bärenumarmung;Schulter
+Sandsack-Ausfallschritte|quadrizeps|gesaess,bauch|lunge|w|SO|gehend;auf der Schulter;rückwärts
 Sandsack auf die Schulter|ganzkoerper|gesaess,ruecken|olympic|w|SO|
 Reifen umdrehen|ganzkoerper|gesaess,ruecken|olympic|w|SO|
 Laufband|cardio|beinbeuger,quadrizeps|cardio|c|MA|Steigung gehen;Intervalle;Sprint
@@ -225,6 +226,9 @@ Fire Hydrants|gesaess||abduct|b|KG,BA|
 Monster Walk|gesaess||abduct|t|BA|seitlich;vorwärts;rückwärts
 Banded Side Steps|gesaess||abduct|t|BA|tief;über den Knien
 Wadenheben einbeinig|waden||calf|w|KG,KH,SM|auf der Treppe@KG
+Tibialis Raises|waden||calf|b|KG,KH,BA|an der Wand@KG;einbeinig@KG
+Eselstritte|gesaess|beinbeuger|kickleg|b|KG,BA|mit Gewicht@KG;pulsierend@KG
+Lat Prayer|ruecken|trizeps|pullover|w|KB|kniend;Seil
 Wadenheben an der Smith-Maschine|waden||calf|w|SM|sitzend;einbeinig
 Hüftbeuger-Heben|bauch|quadrizeps|legraise|b|KG,BA|Psoas-March;hängend@KG
 Heel Taps|bauch||crunch|b|KG|
@@ -268,6 +272,26 @@ Beinbeuger-Dehnung|beinbeuger||hinge|t|KG,BA|stehend@KG;liegend@BA
 Brustdehnung|brust|schultern|fly|t|KG|an der Wand;im Türrahmen
 Schulterkreisen|schultern||rotation|t|KG,BA|Dislocates mit Band@BA
 Deep Squat Hold|quadrizeps|adduktoren|squat|t|KG|mit Gewicht
+Rumpfrotation-Maschine|bauch||twist|w|MA|
+Rückenstrecker-Maschine|unterer_ruecken|gesaess|hyper|w|MA|
+Glute-Kickback-Maschine|gesaess|beinbeuger|kickleg|w|MA|einbeinig
+Dip-Maschine unterstützt|trizeps|brust,schultern|dip|w|MA|
+Beinpresse 45°|quadrizeps|gesaess,beinbeuger|legpress|w|MA|enger Stand;breiter Stand;einbeinig
+Ruderzug sitzend|ruecken|bizeps,trapez|row|w|KB|breiter Griff;V-Griff
+Herabschauender Hund|beinbeuger|schultern,waden|plank|t|KG|
+Kindhaltung|unterer_ruecken||plank|t|KG|
+Taube (Hüftöffner)|gesaess|adduktoren|lunge|t|KG|
+Krieger-Position|quadrizeps|gesaess,schultern|lunge|t|KG|Krieger 1;Krieger 2;Krieger 3
+Sonnengruß|ganzkoerper||plank|t|KG|A;B
+Pilates Hundred|bauch||crunch|t|KG|
+Pilates Roll-up|bauch||crunch|b|KG|
+Pilates Teaser|bauch|quadrizeps|crunch|b|KG|
+Schwimmer (Pilates)|unterer_ruecken|gesaess,schultern|hyper|t|KG|
+Sprint-Intervalle|cardio|quadrizeps,beinbeuger|cardio|c|SO|Berg;Laufband;Fahrrad
+Sprungausfallschritte|quadrizeps|gesaess|lunge|b|KG|
+Skater Jumps|gesaess|quadrizeps,adduktoren|jump|b|KG|
+Tuck Jumps|quadrizeps|bauch|jump|b|KG|
+Medizinball-Rotationswurf|bauch|schultern|twist|w|MB|kniend
 `;
 
 // Ausdauer, Sportarten & Freizeit (Down 5.0)
@@ -296,7 +320,6 @@ High Knees|cardio|quadrizeps,bauch|cardio|c|KG|Intervalle;auf der Stelle
 Butt Kicks|cardio|beinbeuger|cardio|c|KG|Intervalle
 Skater Jumps|cardio|gesaess,quadrizeps|cardio|c|KG|Intervalle
 Shuttle Runs|cardio|quadrizeps|cardio|c|SO|5-10-5;Beep-Test;Yo-Yo-Test
-Schlitten schieben|cardio|quadrizeps,gesaess|cardio|c|SO|schwer;Sprint;Rückwärts ziehen
 HIIT|cardio|ganzkoerper|cardio|c|KG|Tabata;EMOM;20/10;40/20;Pyramide;Partner-HIIT
 Zirkeltraining|cardio|ganzkoerper|cardio|c|KG,SO|Stationen@SO;Bodyweight@KG;Bootcamp@SO
 Bootcamp|cardio|ganzkoerper|cardio|c|SO|draußen;Kurs
