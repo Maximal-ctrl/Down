@@ -1447,3 +1447,4 @@ span.avatar { display: grid !important; place-items: center !important; flex-dir
 .recap-row small { color: var(--muted); font-size: 12px; } .recap-row i { font-style: normal; font-weight: 650; } .recap-row i.up { color: #3a9d5d; } .recap-row i.down { color: var(--muted); }
 .recap-t { margin: 6px 0 0; font-size: 14px; color: var(--muted); }
 .recap-row small { white-space: nowrap; }
+body:has(.story-modal) #toasts { top: auto; bottom: calc(var(--safe-b, 0px) + 70px); }
