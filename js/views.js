@@ -19,6 +19,7 @@ import { bodyMap, exerciseLevels, fineSets, fineName, recovery, recoveryLabel, b
 import { howTo, mountMove } from './moves.js';
 import { toggleFav, alternatives } from './exinfo.js';
 import { miniBodies } from './minibody.js';
+import { habitsPane, habitActions, invalidate as invalidateHabits, todaySummary, habitChip } from './habits.js';
 /** Muskelverteilung einer Übungsliste (für den Mini-Körper) */
 function planWeights(ids) {
   const w = {};
@@ -412,6 +413,17 @@ export async function showOnboarding() {
 /* HEUTE                                                                   */
 /* ====================================================================== */
 const ago = (ts) => { const d = dayDiff(ts); return d <= 0 ? 'heute' : d === 1 ? 'gestern' : `vor ${d} Tagen`; };
+/** Gewohnheiten heute – kompakt, Abhaken direkt auf Heute */
+function habitsCard() {
+  invalidateHabits();
+  const sm = todaySummary();
+  if (!sm.all) return '';
+  const p = sm.n / sm.all;
+  return `<section class="card hb-home">
+    <button class="hb-home-h" data-go="/history/habits"><span class="hb-mini-ring" style="--p:${p}"><b>${sm.n}</b></span><div><div class="eyebrow">Gewohnheiten heute</div><b>${sm.n === sm.all ? 'Alles erledigt' : `${sm.n} von ${sm.all} erledigt`}</b></div>${icon('chev')}</button>
+    <div class="hb-home-row">${sm.list.slice(0, 8).map((h) => habitChip(h)).join('')}</div>
+  </section>`;
+}
 /** Wochenrückblick (Mo–Mi): letzte Woche vs. Vorwoche – kurz, ehrlich, wegklickbar */
 function recapCard() {
   const now = Date.now(), wk = weekStart(now), dow = (new Date(now).getDay() + 6) % 7;
@@ -479,6 +491,7 @@ const home = {
       ${weekStrip()}
     </section>
 
+    ${habitsCard()}
     ${recapCard()}
     ${appOutdated() ? `<a class="card empty-cta app-upd" href="${APK_DIRECT}" rel="noopener">${icon('download')}<div><b>Neue App-Version</b><small>Mit Benachrichtigungen und Zirkel-Widget. Tippen zum Laden – Daten bleiben.</small></div>${icon('chev')}</a>` : ''}
     ${prCard()}
@@ -502,6 +515,7 @@ const home = {
     });
   },
   actions: {
+    ...habitActions(() => refresh()),
     quick: () => startWorkout(),
     'recap-x': (el) => { state.settings.recapSeen = weekStart(Date.now()); save(); el.closest('.recap')?.remove(); },
     'next-quote': () => { quoteShift++; const p = document.querySelector('.mindset p'); if (p) { p.classList.remove('in'); void p.offsetWidth; p.textContent = `„${quoteOfDay(quoteShift)}“`; p.classList.add('in'); } },
@@ -788,9 +802,14 @@ function exerciseSummary(w) {
 /* VERLAUF                                                                 */
 /* ====================================================================== */
 let calMonth = null;
+const hvTabs = (on) => `<div class="seg hv-seg" role="tablist"><button role="tab" data-act="hv" data-v="log" class="${on === 'log' ? 'on' : ''}" aria-selected="${on === 'log'}">${icon('calendar')} Trainings</button><button role="tab" data-act="hv" data-v="habits" class="${on === 'habits' ? 'on' : ''}" aria-selected="${on === 'habits'}">${icon('check')} Gewohnheiten</button></div>`;
 const historyView = {
   mount(root) { showPhotos(root); bindCarousels(root); },
-  render() {
+  render(sub) {
+    if (sub === 'habits') {
+      invalidateHabits();
+      return `<div class="title-row"><h1 class="title">Verlauf</h1></div>${hvTabs('habits')}${habitsPane()}`;
+    }
     const ws = sortedWorkouts();
     const now = new Date();
     if (!calMonth) calMonth = new Date(now.getFullYear(), now.getMonth(), 1);
@@ -822,6 +841,7 @@ const historyView = {
       groups += it.w ? workoutCard(it.w) : activityCard(it.a);
     }
     return `<div class="title-row"><h1 class="title">Verlauf</h1><button class="btn btn-soft sm" data-act="log">${icon('plus')} Nachtragen</button></div>
+      ${hvTabs('log')}
       <section class="card cal-card">
         <div class="cal-head"><button class="icon-btn" data-act="m-prev">${icon('back')}</button>
           <div><b>${m.toLocaleDateString('de-DE', { month: 'long', year: 'numeric' })}</b><small>${monthCount} ${monthCount === 1 ? 'Training' : 'Trainings'}</small></div>
@@ -832,6 +852,8 @@ const historyView = {
       ${items.length ? groups : `<div class="empty">${icon('calendar')}<p>Hier erscheinen deine Trainings.<br>Starte dein erstes – du wirst es nicht bereuen.</p><button class="btn btn-primary" data-act="quick">${icon('play')} Training starten</button></div>`}`;
   },
   actions: {
+    ...habitActions(() => refresh()),
+    hv: (el) => go(el.dataset.v === 'habits' ? '/history/habits' : '/history', true),
     'm-prev': () => { calMonth = new Date(calMonth.getFullYear(), calMonth.getMonth() - 1, 1); refresh(); },
     'm-next': () => { calMonth = new Date(calMonth.getFullYear(), calMonth.getMonth() + 1, 1); refresh(); },
     quick: () => startWorkout(),

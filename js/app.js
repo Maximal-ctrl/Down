@@ -22,6 +22,7 @@ const ROUTES = [
   [/^\/active$/, 'active'],
   [/^\/summary\/([\w-]+)$/, 'summary'],
   [/^\/history$/, 'history'],
+  [/^\/history\/(habits)$/, 'history'],
   [/^\/workout\/([\w-]+)\/edit$/, 'workoutEdit'],
   [/^\/workout\/([\w-]+)$/, 'workout'],
   [/^\/stats$/, 'stats'],
