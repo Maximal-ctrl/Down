@@ -11,6 +11,7 @@ public class CircuitAlarm extends BroadcastReceiver {
         if (Intent.ACTION_BOOT_COMPLETED.equals(i.getAction())) {
             Notify.schedule(c, Notify.prefs(c).getBoolean("notify", false));
             Notify.updateWidgets(c);
+            Notify.scheduleHabits(c);
             return;
         }
         Notify.circuitDone(c);

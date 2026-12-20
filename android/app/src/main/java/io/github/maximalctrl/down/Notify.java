@@ -119,6 +119,97 @@ final class Notify {
         } catch (Exception ignored) { }
     }
 
+    /* ---------- Gewohnheiten ---------- */
+    static final int ID_HABIT = 20;
+
+    /** Gewohnheiten aus der Web-App merken und den nächsten Wecker stellen */
+    static void setHabits(Context c, String json) {
+        prefs(c).edit().putString("habits", json == null ? "" : json).apply();
+        scheduleHabits(c);
+    }
+
+    private static String today() {
+        java.util.Calendar k = java.util.Calendar.getInstance();
+        return String.format(java.util.Locale.ROOT, "%04d-%02d-%02d", k.get(java.util.Calendar.YEAR), k.get(java.util.Calendar.MONTH) + 1, k.get(java.util.Calendar.DAY_OF_MONTH));
+    }
+
+    /** Nächster Zeitpunkt (ms) für eine Gewohnheit nach „after“, oder 0 */
+    private static long nextFor(org.json.JSONObject h, String date, long after) {
+        String[] t = h.optString("time", "").split(":");
+        if (t.length != 2) return 0;
+        int hh, mm;
+        try { hh = Integer.parseInt(t[0]); mm = Integer.parseInt(t[1]); } catch (NumberFormatException e) { return 0; }
+        org.json.JSONArray days = h.optJSONArray("days");
+        boolean doneToday = h.optBoolean("doneToday", false) && date.equals(today());
+        for (int off = 0; off <= 7; off++) {
+            java.util.Calendar k = java.util.Calendar.getInstance();
+            k.add(java.util.Calendar.DAY_OF_MONTH, off);
+            k.set(java.util.Calendar.HOUR_OF_DAY, hh); k.set(java.util.Calendar.MINUTE, mm);
+            k.set(java.util.Calendar.SECOND, 0); k.set(java.util.Calendar.MILLISECOND, 0);
+            if (k.getTimeInMillis() <= after) continue;
+            if (off == 0 && doneToday) continue;
+            int wd = (k.get(java.util.Calendar.DAY_OF_WEEK) + 5) % 7; // Mo = 0
+            boolean ok = days == null || days.length() == 0;
+            if (days != null) for (int j = 0; j < days.length(); j++) if (days.optInt(j, -1) == wd) ok = true;
+            if (ok) return k.getTimeInMillis();
+        }
+        return 0;
+    }
+
+    static PendingIntent habitIntent(Context c, long at) {
+        Intent i = new Intent(c, HabitAlarm.class).putExtra("at", at);
+        return PendingIntent.getBroadcast(c, 6, i, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+    }
+
+    static void scheduleHabits(Context c) {
+        AlarmManager am = c.getSystemService(AlarmManager.class);
+        if (am == null) return;
+        long now = System.currentTimeMillis(), best = 0;
+        try {
+            org.json.JSONObject o = new org.json.JSONObject(prefs(c).getString("habits", "{}"));
+            org.json.JSONArray l = o.optJSONArray("list");
+            String date = o.optString("date", "");
+            long after = Math.max(now, prefs(c).getLong("habitLast", 0));
+            if (l != null) for (int i = 0; i < l.length(); i++) {
+                long t = nextFor(l.getJSONObject(i), date, after);
+                if (t > 0 && (best == 0 || t < best)) best = t;
+            }
+        } catch (Exception ignored) { }
+        if (best == 0) { am.cancel(habitIntent(c, 0)); return; }
+        am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, best, habitIntent(c, best));
+    }
+
+    /** Wecker klingelt: alle Gewohnheiten zu dieser Uhrzeit, die heute fällig und offen sind */
+    static void habitFire(Context c, long at) {
+        SharedPreferences p = prefs(c);
+        long now = System.currentTimeMillis();
+        if (at <= 0) at = now;
+        p.edit().putLong("habitLast", at).apply();
+        StringBuilder names = new StringBuilder();
+        String first = null, firstWhen = "";
+        int n = 0;
+        if (now - at < 2 * HOUR) try {
+            org.json.JSONObject o = new org.json.JSONObject(p.getString("habits", "{}"));
+            org.json.JSONArray l = o.optJSONArray("list");
+            String date = o.optString("date", "");
+            if (l != null) for (int i = 0; i < l.length(); i++) {
+                org.json.JSONObject h = l.getJSONObject(i);
+                if (nextFor(h, date, at - 1) != at) continue;
+                String label = (h.optString("icon", "").isEmpty() ? "" : h.optString("icon") + " ") + h.optString("name", "Gewohnheit");
+                if (n == 0) { first = label; firstWhen = h.optString("when", ""); }
+                if (n > 0) names.append("  ");
+                names.append(label);
+                n++;
+            }
+        } catch (Exception ignored) { }
+        if (n > 0 && allowed(c)) {
+            String title = n == 1 ? first : n + " Gewohnheiten offen";
+            String body = n == 1 ? (firstWhen.isEmpty() ? "Zeit für deine Gewohnheit. Kurz machen, abhaken, fertig." : firstWhen + " – kurz abhaken.") : names.toString();
+            show(c, ID_HABIT, title, body, "#/history/habits");
+        }
+        scheduleHabits(c);
+    }
+
     /* ---------- Zirkel ---------- */
     static void circuitStart(Context c, long endAt, String name, int rounds, String station) {
         channels(c);

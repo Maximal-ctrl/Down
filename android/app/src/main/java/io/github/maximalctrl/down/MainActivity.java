@@ -229,7 +229,7 @@ public class MainActivity extends Activity {
         }
 
         @JavascriptInterface
-        public String version() { return "2.1"; }
+        public String version() { return "2.2"; }
 
         /** Erinnerungen an/aus. Fragt auf Android 13+ nach der Erlaubnis; Ergebnis kommt als Event 'down:notify-perm'. */
         @JavascriptInterface
@@ -262,6 +262,12 @@ public class MainActivity extends Activity {
                     startActivity(new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + getPackageName())));
                 }
             });
+        }
+
+        /** Gewohnheits-Erinnerungen: {date, list:[{id,name,icon,when,time,days,doneToday}]} */
+        @JavascriptInterface
+        public void setHabits(String json) {
+            Notify.setHabits(MainActivity.this, json);
         }
 
         @JavascriptInterface

@@ -1,9 +1,11 @@
 // Down – Benachrichtigungen verschicken (läuft in GitHub Actions, nicht im Browser).
 //   MODE=daily  → Erinnerung an alle, die seit 7, 10, 14, 21, 30, 45, 60 oder 90 Tagen nicht trainiert haben
+//   MODE=habits → Gewohnheits-Erinnerungen (alle 30 Min.): fällig, noch nicht abgehakt, Uhrzeit im aktuellen Halbstunden-Fenster
 //   MODE=update → „Es gibt ein neues Update“ an alle, die die aktuelle Version noch nicht gemeldet bekommen haben
 // Braucht die GitHub-Secrets SUPABASE_SERVICE_KEY und VAPID_PRIVATE_KEY. Fehlen sie, passiert einfach nichts.
 import webpush from 'web-push';
 import { readFileSync } from 'node:fs';
+import { dueHabits } from './habits-due.mjs';
 
 const URL_ = process.env.SUPABASE_URL || 'https://tvrjtxufxcjjrncheqhl.supabase.co';
 const KEY = process.env.SUPABASE_SERVICE_KEY;
@@ -66,6 +68,22 @@ if (MODE === 'update') {
     if (s.sent_version === v) continue;
     if (await send(s, { title: 'Down ' + v.replace(/\.0$/, ''), body: 'Es gibt ein neues Update – check\'s direkt aus. 🔥', tag: 'update', url: APP })) n++;
     await db(`push_subs?endpoint=eq.${encodeURIComponent(s.endpoint)}`, { method: 'PATCH', body: JSON.stringify({ sent_version: v }) });
+  }
+} else if (MODE === 'habits') {
+  // Nominaler Lauf: :05 bzw. :35 – verspätete Läufe zählen zum geplanten Fenster
+  const H30 = 30 * 6e4, nominal = Math.floor((Date.now() - 5 * 6e4) / H30) * H30 + 5 * 6e4;
+  const byUser = new Map();
+  for (const s of subs) if (s.user_id) (byUser.get(s.user_id) || byUser.set(s.user_id, []).get(s.user_id)).push(s);
+  if (byUser.size) {
+    const ids = [...byUser.keys()].map((x) => `"${x}"`).join(',');
+    const rows = (await db(`user_data?select=user_id,data&user_id=in.(${ids})`)) || [];
+    for (const r of rows) {
+      const hs = dueHabits(r.data || {}, nominal - 5 * 6e4);
+      if (!hs.length) continue;
+      const title = hs.length === 1 ? `${hs[0].icon || '✓'} ${hs[0].name}` : `${hs.length} Gewohnheiten offen`;
+      const body = hs.length === 1 ? (hs[0].when ? `${hs[0].when} – kurz abhaken.` : 'Zeit für deine Gewohnheit. Kurz machen, abhaken, fertig.') : hs.map((h) => `${h.icon || '•'} ${h.name}`).join('  ');
+      for (const s of byUser.get(r.user_id)) if (await send(s, { title, body, tag: 'habits', url: APP + '#/history/habits' })) n++;
+    }
   }
 } else {
   const now = Date.now();

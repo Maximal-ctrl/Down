@@ -493,7 +493,7 @@ const home = {
 
     ${habitsCard()}
     ${recapCard()}
-    ${appOutdated() ? `<a class="card empty-cta app-upd" href="${APK_DIRECT}" rel="noopener">${icon('download')}<div><b>Neue App-Version</b><small>Mit Benachrichtigungen und Zirkel-Widget. Tippen zum Laden – Daten bleiben.</small></div>${icon('chev')}</a>` : ''}
+    ${appOutdated() ? `<a class="card empty-cta app-upd" href="${APK_DIRECT}" rel="noopener">${icon('download')}<div><b>Neue App-Version</b><small>Mit Gewohnheits-Erinnerungen zur Wunschzeit. Tippen zum Laden – Daten bleiben.</small></div>${icon('chev')}</a>` : ''}
     ${prCard()}
 
     ${goalsSection()}

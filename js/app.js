@@ -165,6 +165,10 @@ if (!state.settings.onboarded) showOnboarding();
 else import('./cover.js').then((m) => m.splash());
 initSync();
 initNotify();
+// Gewohnheits-Erinnerungen an die Android-App geben (und Zeitzone fürs Konto merken)
+const habitSync = () => import('./habits.js').then((m) => { m.invalidate(); m.pushReminders(); }).catch(() => {});
+setTimeout(habitSync, 1500);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' && state.habits?.length) habitSync(); });
 authBack?.then(async (r) => {
   if (r.error) return confirmDialog('Link funktioniert nicht', r.error, 'OK');
   if (r.type === 'recovery') return newPasswordDialog();
