@@ -169,15 +169,17 @@ function parallax() {
 
 /* ---------- Tag-Nacht-Zyklus (Gold & Eisen) ---------- */
 const PAL = {
-  night: { sky1: '#07080C', sky2: '#121110', sky3: '#2A2117', sun: '#F3E6C4', mist: '#3A2C1A', m1: '#1F1B16', m2: '#15120E', m3: '#0B0907', stars: 1 },
-  dawn: { sky1: '#120E0C', sky2: '#3B2615', sky3: '#B8742E', sun: '#FFD58A', mist: '#9A6A35', m1: '#3A2A1C', m2: '#241A12', m3: '#110C08', stars: 0.2 },
-  day: { sky1: '#15110C', sky2: '#3A2C18', sky3: '#8C6A33', sun: '#FFE7A8', mist: '#A07E45', m1: '#3D3121', m2: '#282015', m3: '#14100B', stars: 0 },
-  dusk: { sky1: '#100B0A', sky2: '#46220F', sky3: '#C2622A', sun: '#FFB25E', mist: '#8A3E22', m1: '#3A2218', m2: '#24150F', m3: '#100A07', stars: 0.1 },
-  dusk2: { sky1: '#0A0809', sky2: '#251410', sky3: '#5A2C1C', sun: '#FF9A5E', mist: '#3A2016', m1: '#21160F', m2: '#160F0B', m3: '#0A0706', stars: 0.6 },
-  lnight: { sky1: '#BFAE8C', sky2: '#D8CBAE', sky3: '#E9DFCA', sun: '#FFF8E6', mist: '#EFE6D2', m1: '#B8A887', m2: '#9C8C6C', m3: '#7E6F53', stars: 0.3 },
-  ldawn: { sky1: '#D9B98A', sky2: '#EFCFA0', sky3: '#F7E6C6', sun: '#FFE0A0', mist: '#FBEEDC', m1: '#CDB085', m2: '#B09265', m3: '#8E7450', stars: 0 },
-  lday: { sky1: '#E4D0A4', sky2: '#F0E3C4', sky3: '#F6EEDB', sun: '#FFF3D0', mist: '#FBF4E4', m1: '#D3C29B', m2: '#B9A274', m3: '#97804F', stars: 0 },
-  ldusk: { sky1: '#CC9C6E', sky2: '#E8B583', sky3: '#F4DDBA', sun: '#FFD39A', mist: '#F8E6CF', m1: '#C49B72', m2: '#A47D57', m3: '#805E3E', stars: 0 },
+  // dunkel: kräftige Naturfarben je Tageszeit – Nachtblau, Morgenrot, Tagesblau, Abendglut
+  night: { sky1: '#040817', sky2: '#0C1A36', sky3: '#1F3B66', sun: '#F3E6C4', mist: '#2A4570', m1: '#1A2A44', m2: '#0F2219', m3: '#07120D', stars: 1 },
+  dawn: { sky1: '#1A1838', sky2: '#6E3260', sky3: '#F08A44', sun: '#FFD58A', mist: '#E59A6E', m1: '#5A4370', m2: '#24402F', m3: '#0F1D14', stars: 0.2 },
+  day: { sky1: '#0D2A4A', sky2: '#2D6E9A', sky3: '#9FCBD8', sun: '#FFF1C2', mist: '#B5D6DE', m1: '#3C6180', m2: '#1F4C30', m3: '#0D2416', stars: 0 },
+  dusk: { sky1: '#1E1238', sky2: '#93305A', sky3: '#FF8A3D', sun: '#FFB25E', mist: '#D0603E', m1: '#4C2A4E', m2: '#22351F', m3: '#10170D', stars: 0.1 },
+  dusk2: { sky1: '#0A0A20', sky2: '#2C1A44', sky3: '#7A3050', sun: '#FF9A5E', mist: '#4C2C50', m1: '#251E3A', m2: '#12221A', m3: '#08110C', stars: 0.6 },
+  // hell: Himmel, Wiesen, Wald – idyllisch, aber Text bleibt lesbar
+  lnight: { sky1: '#9AA8D0', sky2: '#C3CCE6', sky3: '#E6EAF3', sun: '#FFF8E6', mist: '#EEF1F8', m1: '#8E9AB8', m2: '#6F8F78', m3: '#4F6F58', stars: 0.3 },
+  ldawn: { sky1: '#C0A6DA', sky2: '#F4BCA2', sky3: '#FCE5C8', sun: '#FFD98E', mist: '#FFF1E2', m1: '#A898BE', m2: '#7FA272', m3: '#5A8150', stars: 0 },
+  lday: { sky1: '#86BFEA', sky2: '#BFE0F4', sky3: '#EEF7F2', sun: '#FFF4CC', mist: '#F6FBF8', m1: '#8AA8C8', m2: '#6AA460', m3: '#3F7F3C', stars: 0 },
+  ldusk: { sky1: '#9C8FD2', sky2: '#F2A47C', sky3: '#FBDAB0', sun: '#FFC27A', mist: '#FCE8D4', m1: '#A08AB2', m2: '#7A9A62', m3: '#557A44', stars: 0 },
 };
 const KEYS_D = [[0, 'night'], [5, 'night'], [6.5, 'dawn'], [9, 'day'], [16.5, 'day'], [18.5, 'dusk'], [20.5, 'dusk2'], [22, 'night'], [24, 'night']];
 const KEYS_L = [[0, 'lnight'], [5, 'lnight'], [6.5, 'ldawn'], [9, 'lday'], [16.5, 'lday'], [18.5, 'ldusk'], [20.5, 'lnight'], [24, 'lnight']];

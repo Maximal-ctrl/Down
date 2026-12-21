@@ -19,7 +19,8 @@ import { bodyMap, exerciseLevels, fineSets, fineName, recovery, recoveryLabel, b
 import { howTo, mountMove } from './moves.js';
 import { toggleFav, alternatives } from './exinfo.js';
 import { miniBodies } from './minibody.js';
-import { habitsPane, habitActions, invalidate as invalidateHabits, todaySummary, habitChip } from './habits.js';
+import { habitsPane, habitActions, invalidate as invalidateHabits, todaySummary, habitChip, dk as dayKey } from './habits.js';
+import { openDay, entry as jEntry, moodOf as jMood, moodStrip, memory as jMemory, moodInsight, journalStreak, eveningCard } from './journal.js';
 /** Muskelverteilung einer Übungsliste (für den Mini-Körper) */
 function planWeights(ids) {
   const w = {};
@@ -491,6 +492,7 @@ const home = {
       ${weekStrip()}
     </section>
 
+    ${eveningCard()}
     ${habitsCard()}
     ${recapCard()}
     ${appOutdated() ? `<a class="card empty-cta app-upd" href="${APK_DIRECT}" rel="noopener">${icon('download')}<div><b>Neue App-Version</b><small>Mit Gewohnheits-Erinnerungen zur Wunschzeit. Tippen zum Laden – Daten bleiben.</small></div>${icon('chev')}</a>` : ''}
@@ -516,6 +518,7 @@ const home = {
   },
   actions: {
     ...habitActions(() => refresh()),
+    'j-today': () => openDay(dayKey(), { onChange: () => refresh() }),
     quick: () => startWorkout(),
     'recap-x': (el) => { state.settings.recapSeen = weekStart(Date.now()); save(); el.closest('.recap')?.remove(); },
     'next-quote': () => { quoteShift++; const p = document.querySelector('.mindset p'); if (p) { p.classList.remove('in'); void p.offsetWidth; p.textContent = `„${quoteOfDay(quoteShift)}“`; p.classList.add('in'); } },
@@ -802,7 +805,26 @@ function exerciseSummary(w) {
 /* VERLAUF                                                                 */
 /* ====================================================================== */
 let calMonth = null;
-const hvTabs = (on) => `<div class="seg hv-seg" role="tablist"><button role="tab" data-act="hv" data-v="log" class="${on === 'log' ? 'on' : ''}" aria-selected="${on === 'log'}">${icon('calendar')} Trainings</button><button role="tab" data-act="hv" data-v="habits" class="${on === 'habits' ? 'on' : ''}" aria-selected="${on === 'habits'}">${icon('check')} Gewohnheiten</button></div>`;
+const hvTabs = (on) => `<div class="seg hv-seg" role="tablist"><button role="tab" data-act="hv" data-v="log" class="${on === 'log' ? 'on' : ''}" aria-selected="${on === 'log'}">${icon('calendar')} Kalender</button><button role="tab" data-act="hv" data-v="habits" class="${on === 'habits' ? 'on' : ''}" aria-selected="${on === 'habits'}">${icon('check')} Gewohnheiten</button></div>`;
+/** Tagebuch-Kopf unter dem Kalender: Serie, Rückblick, Erkenntnis */
+function journalBlock() {
+  const st = journalStreak(), mem = jMemory(), ins = moodInsight();
+  const today = jEntry(dayKey());
+  const done = today && (today.text || today.mood || today.photo);
+  return `<section class="card jr-card">
+    <button class="jr-today" data-act="j-today"><span class="jr-ic">📓</span><div><b>${done ? 'Heute eingetragen' : 'Tagebuch für heute'}</b><small>${done ? (jMood(today.mood)?.[1] || '✓') + ' ' + esc((today.text || '').slice(0, 60) || 'Foto gespeichert') : 'Foto, Stimmung, ein Satz – nur für dich.'}</small></div>${st ? `<span class="jr-streak">${icon('flame')} ${st}</span>` : icon('chev')}</button>
+    ${mem ? `<button class="jr-mem" data-act="day" data-d="${mem.k}">${mem.e.photo ? `<img data-photo="j:${mem.k}" alt="">` : ''}<div><small>${mem.label}</small><span>${jMood(mem.e.mood)?.[1] || ''} ${esc((mem.e.text || 'Dein Foto von damals').slice(0, 90))}</span></div></button>` : ''}
+    ${ins ? `<p class="jr-ins">${icon('info')} ${ins}</p>` : ''}
+  </section>`;
+}
+function dayOpen(k) {
+  const same = (t) => dayKey(t) === k;
+  openDay(k, {
+    workouts: state.workouts.filter((w) => same(w.start)).map((w) => ({ id: w.id, name: w.name })),
+    activities: (state.activities || []).filter((a) => same(a.ts)).map((a) => ({ id: a.id, label: a.name })),
+    onChange: () => refresh(),
+  });
+}
 const historyView = {
   mount(root) { showPhotos(root); bindCarousels(root); },
   render(sub) {
@@ -828,9 +850,11 @@ const historyView = {
       const on = trained.has(dt.toDateString());
       const gl = (state.goals || []).filter((g) => !g.achievedAt && new Date(g.deadline).toDateString() === dt.toDateString());
       const dw = on ? ws.find((w) => new Date(w.start).toDateString() === dt.toDateString()) : null;
-      const ph = dw && state.posts.find((p) => p.photo && new Date(p.ts).toDateString() === dt.toDateString());
+      const k = dayKey(dt.getTime()), je = jEntry(k), jm = je?.mood ? jMood(je.mood) : null;
+      const ph = je?.photo ? 'j:' + k : (dw && state.posts.find((p) => p.photo && new Date(p.ts).toDateString() === dt.toDateString()) ? 'p:' + state.posts.find((p) => p.photo && new Date(p.ts).toDateString() === dt.toDateString()).id : '');
       const ad = actDays.has(dt.toDateString());
-      cells += `<${dw ? 'button' : 'span'} class="d ${on ? 'on' : ''} ${ad ? 'act-d' : ''} ${ph ? 'ph-d' : ''} ${gl.length ? 'goal-d' : ''} ${dt.toDateString() === now.toDateString() ? 'today' : ''}" ${dw ? `data-go="/workout/${dw.id}"` : ''} ${gl.length ? `title="Ziel: ${esc(gl.map(goalTitle).join(', '))}"` : ''}>${ph ? `<img data-photo="p:${esc(ph.id)}" alt="">` : ''}<em>${d}</em></${dw ? 'button' : 'span'}>`;
+      const fut = dt > now;
+      cells += `<${fut ? 'span' : 'button'} class="d ${on ? 'on' : ''} ${ad ? 'act-d' : ''} ${ph ? 'ph-d' : ''} ${je && (je.text || je.mood || je.photo) ? 'jr-d' : ''} ${gl.length ? 'goal-d' : ''} ${dt.toDateString() === now.toDateString() ? 'today' : ''}" ${fut ? '' : `data-act="day" data-d="${k}" aria-label="${dt.toLocaleDateString('de-DE', { day: 'numeric', month: 'long' })}${on ? ', Training' : ''}${jm ? ', ' + jm[2] : ''}"`} ${gl.length ? `title="Ziel: ${esc(gl.map(goalTitle).join(', '))}"` : ''}>${ph ? `<img data-photo="${esc(ph)}" alt="">` : ''}<em>${d}</em>${jm ? `<i class="d-mood">${jm[1]}</i>` : ''}</${fut ? 'span' : 'button'}>`;
     }
     // Gruppiert nach Monat
     let groups = '', cur = '';
@@ -848,12 +872,16 @@ const historyView = {
           <button class="icon-btn" data-act="m-next">${icon('chev')}</button></div>
         <div class="cal">${['M', 'D', 'M', 'D', 'F', 'S', 'S'].map((d) => `<span class="dh">${d}</span>`).join('')}${cells}</div>
         ${(() => { const gm = (state.goals || []).filter((g) => !g.achievedAt && new Date(g.deadline).getMonth() === m.getMonth() && new Date(g.deadline).getFullYear() === m.getFullYear()); return gm.length ? `<div class="cal-goals">${gm.map((g) => `<button class="cal-goal" data-go="/goals"><i></i>${fmtDate(g.deadline, { day: 'numeric', month: 'short' })} · ${esc(goalTitle(g))}</button>`).join('')}</div>` : `<div class="cal-legend"><span><i class="lg-on"></i>Training</span><span><i class="lg-act"></i>Cardio</span><span><i class="lg-goal"></i>Ziel-Frist</span><span>Tag antippen = Tagebuch</span></div>`; })()}
+        ${moodStrip(m)}
       </section>
+      ${journalBlock()}
       ${items.length ? groups : `<div class="empty">${icon('calendar')}<p>Hier erscheinen deine Trainings.<br>Starte dein erstes – du wirst es nicht bereuen.</p><button class="btn btn-primary" data-act="quick">${icon('play')} Training starten</button></div>`}`;
   },
   actions: {
     ...habitActions(() => refresh()),
     hv: (el) => go(el.dataset.v === 'habits' ? '/history/habits' : '/history', true),
+    day: (el) => dayOpen(el.dataset.d),
+    'j-today': () => dayOpen(dayKey()),
     'm-prev': () => { calMonth = new Date(calMonth.getFullYear(), calMonth.getMonth() - 1, 1); refresh(); },
     'm-next': () => { calMonth = new Date(calMonth.getFullYear(), calMonth.getMonth() + 1, 1); refresh(); },
     quick: () => startWorkout(),
