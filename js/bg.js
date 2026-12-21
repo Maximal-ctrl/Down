@@ -237,7 +237,12 @@ export function initBackground() {
   el.innerHTML = scene();
   layers = [['.bg-l0', 0.02], ['.bg-l1', 0.05], ['.bg-l2', 0.09], ['.bg-l3', 0.14], ['.bg-l4', 0.2], ['.bg-stars', 0.01], ['.bg-clouds', 0.03], ['.bg-birds', 0.06]].map(([s, k]) => [el.querySelector(s), k]);
   let ticking = false;
+  let idle = 0;
+  const root = document.documentElement;
   window.addEventListener('scroll', () => {
+    if (!idle) root.classList.add('is-scrolling');
+    clearTimeout(idle);
+    idle = setTimeout(() => { root.classList.remove('is-scrolling'); idle = 0; }, 180);
     if (ticking) return;
     ticking = true;
     requestAnimationFrame(() => { parallax(); ticking = false; });

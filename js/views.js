@@ -554,7 +554,7 @@ const training = {
         <div class="rt-head"><span class="rt-mus">${miniBodies(planWeights(r.exercises.map((e) => e.exId)))}</span><div><b>${esc(r.name)}</b><small>${r.exercises.length} ${r.exercises.length === 1 ? "Übung" : "Übungen"}${r.lastUsed ? ' · zuletzt ' + ago(r.lastUsed) : ''}</small></div>
         <button class="icon-btn" data-act="rt-menu" data-id="${r.id}" aria-label="Optionen">${icon('more')}</button></div>
         <p class="rt-sum">${esc(routineSummary(r))}</p>
-        <button class="btn btn-primary wide" data-act="start-rt" data-id="${r.id}">${icon('play')} Plan starten</button>
+        <button class="btn btn-soft wide rt-go" data-act="start-rt" data-id="${r.id}">${icon('play')} Plan starten</button>
       </div>`).join('')
       : `<div class="empty small">${icon('list')}<p>Noch keine Pläne. Erstelle einen eigenen oder übernimm eine Vorlage.</p></div>`}
 
