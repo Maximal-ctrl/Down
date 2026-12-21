@@ -12,6 +12,11 @@
 
 Oldschool-Eisen mit Natur: Berge, Tannenwald, Sonne und Mond in Gold- und Eisentönen. Der Himmel folgt der Uhrzeit (Morgen, Tag, Abend, Nacht), tagsüber hell wie Gym-Plakat-Papier, abends dunkel. Messing ist der Standard-Akzent, Ochsenblut-Rot das Signal. Überschriften in Anton und Oswald (SIL Open Font License, in `fonts/`).
 
+## Neu in 5.5
+
+- **Flüssiger:** Karten und Listen verzichten auf den teuren Live-Weichzeichner, lange Listen (Übungen, Beiträge) zeichnen nur, was sichtbar ist, und die Hintergrund-Animationen pausieren, solange gescrollt wird.
+- **Schlichter:** ruhigeres Zitat auf Heute, „Plan starten“ als dezenter Knopf statt großer Gold-Fläche – Gold bleibt der einen Hauptaktion pro Bildschirm vorbehalten.
+
 ## Neu in 5.4
 
 - **Gewohnheiten (Verlauf → Gewohnheiten):** privater Tracker für alles neben dem Training – Wasser, Schlaf, Dehnen, Kreatin, kein Zucker … Jede Gewohnheit hat ihr eigenes Punkte-Raster über 20 Wochen, Abhaken mit einem Tipp (oder mit Ziel-Menge wie „8 Gläser“ per Fortschrittsring), feste Tage oder „X-mal pro Woche“, Aufbauen oder Abgewöhnen, Symbol und Farbe.

@@ -1626,3 +1626,21 @@ body:has(.story-modal) #toasts { top: auto; bottom: calc(var(--safe-b, 0px) + 70
 .hb-hero { max-width: 320px; gap: 8px; }
 .hb-grid.demo { gap: 2px; }
 .hb-grid.demo i { border-radius: 2px; }
+
+/* ===================== 5.5: schlichter & flüssiger ===================== */
+/* Inhaltsflächen ohne Live-Weichzeichner: spart pro Scroll-Frame viel Grafikarbeit (vor allem auf Android) */
+.card, .list, .ex-block, .post, .qk, .stats, .u-stats, .hb-card, .hb-list.list, .next-plan, .c-tabs, .winter-tag, .mini {
+  -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+.card, .list, .ex-block, .post, .hb-card, .hb-list.list, .stats, .u-stats { background: color-mix(in srgb, var(--surface) 94%, transparent); }
+.qk, .next-plan, .c-tabs { background: color-mix(in srgb, var(--surface) 90%, transparent); }
+/* lange Listen: nur zeichnen, was sichtbar ist */
+.pk-item { content-visibility: auto; contain-intrinsic-size: auto 64px; }
+.post { content-visibility: auto; contain-intrinsic-size: auto 420px; }
+/* Hintergrund-Animationen pausieren, solange gescrollt wird */
+html.is-scrolling #bg *, html.is-scrolling #bg *::before { animation-play-state: paused !important; }
+/* ruhigere Typo-Hierarchie */
+.mindset { min-height: 15vh; margin-bottom: 16px; }
+.mindset p { font-size: clamp(23px, 6.4vw, 30px) !important; line-height: 1.1; }
+h2.sec { margin-top: 30px; }
+.rt-go { color: var(--accent-text); }
+.rt-go svg { color: var(--accent-text); }
