@@ -12,6 +12,14 @@
 
 Oldschool-Eisen mit Natur: Berge, Tannenwald, Sonne und Mond in Gold- und Eisentönen. Der Himmel folgt der Uhrzeit (Morgen, Tag, Abend, Nacht), tagsüber hell wie Gym-Plakat-Papier, abends dunkel. Messing ist der Standard-Akzent, Ochsenblut-Rot das Signal. Überschriften in Anton und Oswald (SIL Open Font License, in `fonts/`).
 
+## Neu in 5.6
+
+- **Tagebuch im Kalender:** Jeden Tag antippen – Foto des Tages, Stimmung (5 Stufen) und ein paar Zeilen mit wechselndem Impuls („Was lief heute gut?“). Privat: Fotos bleiben auf dem Gerät, Text und Stimmung synchronisieren nur in dein eigenes Konto.
+- **Kalender als Fotolog:** Dein Tagesfoto erscheint im Kalender (vor dem Trainingsfoto), die Stimmung als kleines Emoji; darunter die Stimmungskurve des Monats.
+- **Dranbleiben:** Tagebuch-Serie, Rückblick „Vor einer Woche / einem Monat / einem Jahr“, Erkenntnis „An Trainingstagen geht's dir X besser“ und ab 18 Uhr ein kurzer Impuls auf Heute.
+- **Mit Gewohnheiten gekoppelt:** Im Tagesblatt hakst du die Gewohnheiten des Tages direkt ab (auch nachträglich), und die neue Vorlage „Tagebuch“ hakt sich selbst ab, sobald du schreibst.
+- **Hintergrund in Naturfarben:** Nachtblau mit Sternen, Morgenrot, blauer Tageshimmel mit grünen Wäldern, Abendglut – im hellen Design mit Himmelblau und Wiesengrün. See und Blumen kräftiger.
+
 ## Neu in 5.5
 
 - **Flüssiger:** Karten und Listen verzichten auf den teuren Live-Weichzeichner, lange Listen (Übungen, Beiträge) zeichnen nur, was sichtbar ist, und die Hintergrund-Animationen pausieren, solange gescrollt wird.

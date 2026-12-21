@@ -23,6 +23,7 @@ function defaults() {
     gear: [],
     habits: [],
     habitLog: [],
+    journal: [],
   };
 }
 
@@ -40,6 +41,7 @@ function hydrate(d) {
   if (!Array.isArray(o.gear)) o.gear = [];
   if (!Array.isArray(o.habits)) o.habits = [];
   if (!Array.isArray(o.habitLog)) o.habitLog = [];
+  if (!Array.isArray(o.journal)) o.journal = [];
   return o;
 }
 

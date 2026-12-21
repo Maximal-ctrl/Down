@@ -12,7 +12,7 @@ export function dueHabits(data, nominalMs) {
   const now = localParts(nominalMs, tz), from = now.min - 30;
   const log = new Map((data.habitLog || []).map((e) => [e.id, e.v]));
   const dayOf = (ms) => localParts(ms, tz).date;
-  const autoDay = { workout: new Set((data.workouts || []).map((w) => dayOf(w.start))), cardio: new Set((data.activities || []).map((a) => dayOf(a.ts))) };
+  const autoDay = { workout: new Set((data.workouts || []).map((w) => dayOf(w.start))), cardio: new Set((data.activities || []).map((a) => dayOf(a.ts))), journal: new Set((data.journal || []).filter((e) => e.mood || e.text || e.photo).map((e) => e.id)) };
   const week = []; // Daten dieser Woche bis heute (für „X-mal pro Woche“)
   for (let i = 0; i <= now.wd; i++) week.push(localParts(nominalMs - i * 864e5, tz).date);
   const val = (h, d) => (h.auto ? (autoDay[h.auto]?.has(d) ? 1 : 0) : log.get(`${h.id}|${d}`) || 0);

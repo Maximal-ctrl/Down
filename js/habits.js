@@ -12,6 +12,7 @@ const ALL_DAYS = [0, 1, 2, 3, 4, 5, 6];
 export const SUGGEST = [
   { name: 'Wasser trinken', icon: '💧', color: '#3B82F6', kind: 'count', target: 8, unit: 'Gläser', desc: 'Über den Tag verteilt' },
   { name: 'Training', icon: '💪', color: '#D9A43B', auto: 'workout', mode: 'week', perWeek: 3, desc: 'Hakt sich selbst ab, wenn du trainierst' },
+  { name: 'Tagebuch', icon: '📓', color: '#C9A227', auto: 'journal', desc: 'Hakt sich selbst ab, wenn du ins Tagebuch schreibst' },
   { name: 'Cardio & Bewegung', icon: '🏃', color: '#3FA96B', auto: 'cardio', mode: 'week', perWeek: 2, desc: 'Zählt deine Cardio-Einträge' },
   { name: '10.000 Schritte', icon: '🚶', color: '#22A6A0' },
   { name: '7+ Stunden Schlaf', icon: '😴', color: '#8B5CF6' },
@@ -44,7 +45,9 @@ function idx() {
     const w = new Map(), c = new Map();
     for (const x of state.workouts) { const k = dk(x.start); w.set(k, (w.get(k) || 0) + 1); }
     for (const x of state.activities || []) { const k = dk(x.ts); c.set(k, (c.get(k) || 0) + 1); }
-    autoSets = { workout: w, cardio: c };
+    const j = new Map();
+    for (const x of state.journal || []) if (x.mood || x.text || x.photo) j.set(x.id, 1);
+    autoSets = { workout: w, cardio: c, journal: j };
   }
 }
 export const invalidate = () => { logMap = null; autoSets = null; };
@@ -235,7 +238,7 @@ function editor(h0 = {}, onSaved) {
     <label class="field"><span>Wann & wo? <small>macht es leichter</small></span><input class="input" id="hb-when" value="${esc(h.when)}" placeholder="z. B. Nach dem Aufstehen, in der Küche" maxlength="60" autocomplete="off"></label>
     <div class="field"><span>Symbol</span><div class="hb-icons">${ICONS.map((ic) => `<button data-act="ed-icon" data-v="${ic}" class="${ic === h.icon ? 'on' : ''}">${ic}</button>`).join('')}</div></div>
     <div class="field"><span>Farbe</span><div class="hb-colors">${COLORS.map((c) => `<button data-act="ed-color" data-v="${c}" class="${c === h.color ? 'on' : ''}" style="--c:${c}" aria-label="Farbe"></button>`).join('')}</div></div>
-    ${h.auto ? `<p class="fine">${icon('info')} ${h.auto === 'workout' ? 'Hakt sich automatisch ab, sobald du ein Training speicherst.' : 'Hakt sich automatisch ab, sobald du Cardio einträgst.'}</p>` : `
+    ${h.auto ? `<p class="fine">${icon('info')} ${h.auto === 'workout' ? 'Hakt sich automatisch ab, sobald du ein Training speicherst.' : h.auto === 'journal' ? 'Hakt sich automatisch ab, sobald du im Kalender ins Tagebuch schreibst.' : 'Hakt sich automatisch ab, sobald du Cardio einträgst.'}</p>` : `
     <div class="field"><span>Art</span><div class="seg"><button data-act="ed-quit" data-v="0" class="${!h.quit ? 'on' : ''}">Aufbauen</button><button data-act="ed-quit" data-v="1" class="${h.quit ? 'on' : ''}">Abgewöhnen</button></div></div>
     <div class="field"><span>Abhaken</span><div class="seg"><button data-act="ed-kind" data-v="check" class="${h.kind === 'check' ? 'on' : ''}">Einmal am Tag</button><button data-act="ed-kind" data-v="count" class="${h.kind === 'count' ? 'on' : ''}">Mit Ziel-Menge</button></div></div>
     ${h.kind === 'count' ? `<div class="row2 tight"><label class="field"><span>Ziel pro Tag</span><input class="input" id="hb-target" inputmode="numeric" value="${esc(h.target)}"></label><label class="field"><span>Einheit</span><input class="input" id="hb-unit" value="${esc(h.unit)}" placeholder="Gläser, Seiten …" maxlength="14"></label></div>` : ''}`}
@@ -335,7 +338,7 @@ export function openHabit(id, refresh) {
   const s = openSheet(html(), {
     full: true, cls: 'hb-sheet',
     onAction: (a, el, close) => {
-      if (a === 'hb-tap') { tap(h); }
+      if (a === 'hb-tap') { tap(h, () => { s.el.querySelector('.sheet').innerHTML = html(); refresh?.(); }); }
       else if (a === 'hb-day') return dayEditor(h, el.dataset.d, () => { s.el.querySelector('.sheet').innerHTML = html(); refresh?.(); });
       else if (a === 'hb-edit') { close(); return editor(h, refresh); }
       else return;
@@ -364,8 +367,9 @@ function dayEditor(h, k, after) {
 }
 
 /* ---------- Abhaken ---------- */
-function tap(h) {
+function tap(h, refresh) {
   const k = dk();
+  if (h.auto === 'journal') return import('./journal.js').then((m) => m.openDay(dk(), { onChange: () => setTimeout(() => refresh?.(), 50) }));
   if (h.auto) return toast(h.auto === 'workout' ? 'Hakt sich selbst ab – speichere einfach ein Training' : 'Hakt sich selbst ab – trag Cardio ein');
   const v = val(h, k), tg = target(h);
   if (h.kind === 'count') {
@@ -394,7 +398,7 @@ export const habitActions = (refresh) => ({
   'hb-tap': (el) => {
     const h = state.habits.find((x) => x.id === el.dataset.id);
     if (!h) return;
-    tap(h);
+    tap(h, refresh);
     el.classList.add('pop');
     setTimeout(refresh, 160);
   },
