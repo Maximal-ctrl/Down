@@ -82,6 +82,16 @@ export function syncNow(o = {}) {
   return running;
 }
 
+/* Fast live: solange Down offen ist, nur die Versionsnummer im Konto prüfen (winzige Abfrage).
+   Erst wenn ein anderes Gerät etwas geändert hat, läuft der normale Abgleich. */
+async function peek() {
+  if (running || !meta.rev || !cloudReady() || !isLoggedIn() || !navigator.onLine || document.visibilityState !== 'visible') return;
+  try {
+    const head = await rest('user_data', `select=rev&user_id=eq.${currentUser().id}`);
+    if (head?.[0] && head[0].rev !== meta.rev) syncNow();
+  } catch { /* der normale Abgleich meldet Fehler */ }
+}
+
 async function run() {
   if (!cloudReady()) return setStatus('local');
   if (!isLoggedIn()) return setStatus('local');
@@ -230,12 +240,13 @@ let t = null;
 export function initSync() {
   window.addEventListener('down:saved', () => {
     if (applying || !isLoggedIn()) return;
-    clearTimeout(t); t = setTimeout(syncNow, 4000);
+    clearTimeout(t); t = setTimeout(syncNow, 2000);
   });
   window.addEventListener('online', () => syncNow());
   window.addEventListener('offline', () => isLoggedIn() && setStatus('offline', 'Offline – wird hochgeladen, sobald du wieder online bist.'));
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && isLoggedIn()) syncNow(); });
   setInterval(() => isLoggedIn() && navigator.onLine && syncNow(), 5 * 60 * 1000);
+  setInterval(peek, 10 * 1000);
   window.addEventListener('down:auth', () => { if (isLoggedIn()) syncNow(); else setStatus('local'); });
   if (isLoggedIn()) syncNow(); else setStatus('local');
 }
