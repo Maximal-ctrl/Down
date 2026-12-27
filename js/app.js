@@ -35,8 +35,12 @@ const ROUTES = [
   [/^\/u\/([\w-]+)$/, 'user'],
   [/^\/g\/([\w-]+)$/, 'group'],
   [/^\/circuit$/, 'circuit'],
+  [/^\/program$/, 'programs'],
+  [/^\/program\/([\w-]+)$/, 'program'],
+  [/^\/mobility$/, 'mobility'],
+  [/^\/session$/, 'session'],
 ];
-const TAB_OF = { home: 'home', training: 'training', exercises: 'training', exercise: 'training', history: 'history', workout: 'history', stats: 'stats', profile: 'home', goals: 'home', friends: 'friends', user: 'friends', group: 'friends', circuit: 'training' };
+const TAB_OF = { home: 'home', training: 'training', exercises: 'training', exercise: 'training', history: 'history', workout: 'history', stats: 'stats', profile: 'home', goals: 'home', friends: 'friends', user: 'friends', group: 'friends', circuit: 'training', programs: 'training', program: 'training', mobility: 'training', session: 'training' };
 
 function parse() {
   const h = location.hash.replace(/^#/, '') || '/';

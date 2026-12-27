@@ -13,6 +13,7 @@ export const SUGGEST = [
   { name: 'Wasser trinken', icon: '💧', color: '#3B82F6', kind: 'count', target: 8, unit: 'Gläser', desc: 'Über den Tag verteilt' },
   { name: 'Training', icon: '💪', color: '#D9A43B', auto: 'workout', mode: 'week', perWeek: 3, desc: 'Hakt sich selbst ab, wenn du trainierst' },
   { name: 'Tagebuch', icon: '📓', color: '#C9A227', auto: 'journal', desc: 'Hakt sich selbst ab, wenn du ins Tagebuch schreibst' },
+  { name: '10 Minuten zu Hause', icon: '🏠', color: '#22A6A0', auto: 'mini', desc: 'Hakt sich nach jeder Home- oder Mobilitäts-Einheit ab' },
   { name: 'Cardio & Bewegung', icon: '🏃', color: '#3FA96B', auto: 'cardio', mode: 'week', perWeek: 2, desc: 'Zählt deine Cardio-Einträge' },
   { name: '10.000 Schritte', icon: '🚶', color: '#22A6A0' },
   { name: '7+ Stunden Schlaf', icon: '😴', color: '#8B5CF6' },
@@ -44,10 +45,13 @@ function idx() {
   if (!autoSets) {
     const w = new Map(), c = new Map();
     for (const x of state.workouts) { const k = dk(x.start); w.set(k, (w.get(k) || 0) + 1); }
-    for (const x of state.activities || []) { const k = dk(x.ts); c.set(k, (c.get(k) || 0) + 1); }
+    for (const x of state.activities || []) if (!x.mob) { const k = dk(x.ts); c.set(k, (c.get(k) || 0) + 1); }
     const j = new Map();
     for (const x of state.journal || []) if (x.mood || x.text || x.photo) j.set(x.id, 1);
-    autoSets = { workout: w, cardio: c, journal: j };
+    const m = new Map(); // 10-Minuten-Einheiten: Programme + einzelne Einheiten
+    for (const p of state.programs || []) for (const t of Object.values(p.done || {})) m.set(dk(t), 1);
+    for (const x of state.activities || []) if (x.mini) m.set(dk(x.ts), 1);
+    autoSets = { workout: w, cardio: c, journal: j, mini: m };
   }
 }
 export const invalidate = () => { logMap = null; autoSets = null; };
@@ -238,7 +242,7 @@ function editor(h0 = {}, onSaved) {
     <label class="field"><span>Wann & wo? <small>macht es leichter</small></span><input class="input" id="hb-when" value="${esc(h.when)}" placeholder="z. B. Nach dem Aufstehen, in der Küche" maxlength="60" autocomplete="off"></label>
     <div class="field"><span>Symbol</span><div class="hb-icons">${ICONS.map((ic) => `<button data-act="ed-icon" data-v="${ic}" class="${ic === h.icon ? 'on' : ''}">${ic}</button>`).join('')}</div></div>
     <div class="field"><span>Farbe</span><div class="hb-colors">${COLORS.map((c) => `<button data-act="ed-color" data-v="${c}" class="${c === h.color ? 'on' : ''}" style="--c:${c}" aria-label="Farbe"></button>`).join('')}</div></div>
-    ${h.auto ? `<p class="fine">${icon('info')} ${h.auto === 'workout' ? 'Hakt sich automatisch ab, sobald du ein Training speicherst.' : h.auto === 'journal' ? 'Hakt sich automatisch ab, sobald du im Kalender ins Tagebuch schreibst.' : 'Hakt sich automatisch ab, sobald du Cardio einträgst.'}</p>` : `
+    ${h.auto ? `<p class="fine">${icon('info')} ${h.auto === 'workout' ? 'Hakt sich automatisch ab, sobald du ein Training speicherst.' : h.auto === 'journal' ? 'Hakt sich automatisch ab, sobald du im Kalender ins Tagebuch schreibst.' : h.auto === 'mini' ? 'Hakt sich automatisch ab, sobald du eine Home- oder Mobilitäts-Einheit beendest.' : 'Hakt sich automatisch ab, sobald du Cardio einträgst.'}</p>` : `
     <div class="field"><span>Art</span><div class="seg"><button data-act="ed-quit" data-v="0" class="${!h.quit ? 'on' : ''}">Aufbauen</button><button data-act="ed-quit" data-v="1" class="${h.quit ? 'on' : ''}">Abgewöhnen</button></div></div>
     <div class="field"><span>Abhaken</span><div class="seg"><button data-act="ed-kind" data-v="check" class="${h.kind === 'check' ? 'on' : ''}">Einmal am Tag</button><button data-act="ed-kind" data-v="count" class="${h.kind === 'count' ? 'on' : ''}">Mit Ziel-Menge</button></div></div>
     ${h.kind === 'count' ? `<div class="row2 tight"><label class="field"><span>Ziel pro Tag</span><input class="input" id="hb-target" inputmode="numeric" value="${esc(h.target)}"></label><label class="field"><span>Einheit</span><input class="input" id="hb-unit" value="${esc(h.unit)}" placeholder="Gläser, Seiten …" maxlength="14"></label></div>` : ''}`}
@@ -370,6 +374,7 @@ function dayEditor(h, k, after) {
 function tap(h, refresh) {
   const k = dk();
   if (h.auto === 'journal') return import('./journal.js').then((m) => m.openDay(dk(), { onChange: () => setTimeout(() => refresh?.(), 50) }));
+  if (h.auto === 'mini') return import('./nav.js').then((m) => m.go('/program'));
   if (h.auto) return toast(h.auto === 'workout' ? 'Hakt sich selbst ab – speichere einfach ein Training' : 'Hakt sich selbst ab – trag Cardio ein');
   const v = val(h, k), tg = target(h);
   if (h.kind === 'count') {
@@ -406,6 +411,20 @@ export const habitActions = (refresh) => ({
 });
 
 /* ---------- Erinnerungen ---------- */
+/** Aus dem 30-Tage-Programm heraus: Gewohnheit „10 Minuten zu Hause“ anlegen oder Uhrzeit ändern */
+export function miniReminder(time) {
+  state.habits ||= [];
+  let h = state.habits.find((x) => x.auto === 'mini' && !x.archived);
+  if (!h) {
+    const t = SUGGEST.find((x) => x.auto === 'mini');
+    h = { ...t, id: uid(), kind: 'check', target: 1, unit: '', mode: 'days', days: [...ALL_DAYS], perWeek: 3, when: '', quit: false, created: day0().getTime(), order: state.habits.length };
+    state.habits.push(h);
+  }
+  h.remind = time || '';
+  invalidate(); save(true); pushReminders();
+  if (time) ensureNotify();
+}
+export const miniTime = () => (state.habits || []).find((x) => x.auto === 'mini' && !x.archived)?.remind || '';
 async function ensureNotify() {
   try {
     const n = await import('./notify.js');

@@ -23,7 +23,7 @@ function bodyKg() {
 /** Grobe Schätzung: MET × kg × Stunden */
 export function kcalOf(a) {
   if (!a.dur) return 0;
-  const met = MET[a.exId] || (/lauf|jogg|sprint/i.test(a.name) ? 9.5 : /rad|cycl|ergo/i.test(a.name) ? 7.5 : /schwimm/i.test(a.name) ? 8 : /geh|spazier/i.test(a.name) ? 3.5 : /yoga|dehn|mobil|pilates/i.test(a.name) ? 3 : 6);
+  const met = a.met || MET[a.exId] || (/lauf|jogg|sprint/i.test(a.name) ? 9.5 : /rad|cycl|ergo/i.test(a.name) ? 7.5 : /schwimm/i.test(a.name) ? 8 : /geh|spazier/i.test(a.name) ? 3.5 : /yoga|dehn|mobil|pilates/i.test(a.name) ? 3 : 6);
   return Math.round(met * bodyKg() * (a.dur / 60));
 }
 export function paceOf(a) {

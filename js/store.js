@@ -24,6 +24,8 @@ function defaults() {
     habits: [],
     habitLog: [],
     journal: [],
+    programs: [],
+    session: null,
   };
 }
 
@@ -42,6 +44,7 @@ function hydrate(d) {
   if (!Array.isArray(o.habits)) o.habits = [];
   if (!Array.isArray(o.habitLog)) o.habitLog = [];
   if (!Array.isArray(o.journal)) o.journal = [];
+  if (!Array.isArray(o.programs)) o.programs = [];
   return o;
 }
 

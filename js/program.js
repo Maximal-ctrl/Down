@@ -1,0 +1,463 @@
+// Zuhause & Mobilität: 30-Tage-Programme (~10 Minuten), 100er-Challenge, einzelne Einheiten, 100+ Mobilitätsübungen.
+// Freiwillig: Auf „Heute“ erscheint nur etwas, wenn ein Programm läuft. Verpasste Tage verfallen nicht –
+// es geht einfach mit dem nächsten Tag weiter.
+import { state, save, uid } from './store.js';
+import { esc, icon, toast, openSheet, actionSheet, confirmDialog, confetti, normalize } from './util.js';
+import { unlockAudio, keepAwake, tone, beep } from './timer.js';
+import { go, refresh, back } from './nav.js';
+import { kcalOf } from './activity.js';
+import { dk, invalidate, miniReminder, miniTime, pushReminders } from './habits.js';
+import { AREAS, MOBILITY, PROGRAMS, HUNDREDS, LEVELS, move, dayPlan, quickPlan, planSec, isRest, hundredGoal } from './homedata.js';
+
+const DAYS = 30;
+const S = () => state.settings;
+const list = () => (state.programs ||= []);
+const running = () => list().filter((p) => !p.ended).sort((a, b) => b.created - a.created);
+const find = (id) => list().find((p) => p.id === id);
+const nextDay = (p) => { for (let d = 1; d <= DAYS; d++) if (!p.done?.[d]) return d; return 0; };
+const nDone = (p) => Object.keys(p.done || {}).length;
+const doneToday = (p) => Object.values(p.done || {}).some((t) => dk(t) === dk());
+const skipIds = () => S().noMove || [];
+const planOf = (p, d) => dayPlan(p.key, d, p.level, skipIds());
+const mins = (pl) => Math.max(1, Math.round(planSec(pl) / 60));
+const meta = (p) => (p.key === 'hundred' ? { name: move(p.item)?.name || '100er-Challenge', icon: '💯', color: '#8B5CF6', desc: '' } : PROGRAMS[p.key] || PROGRAMS.ganz);
+const mscl = (m) => ({ p: m.p, muscle: m.muscle, secondary: m.secondary, name: m.name });
+const title = (p) => (p.key === 'hundred' ? `100er: ${meta(p).name}` : meta(p).name);
+const buzz = (v) => { if (S().vibrate) navigator.vibrate?.(v); };
+const progRing = (v, size, stroke, c) => { const r = (size - stroke) / 2, C = 2 * Math.PI * r; return `<svg class="pg-ring" width="${size}" height="${size}" viewBox="0 0 ${size} ${size}" aria-hidden="true"><circle cx="${size / 2}" cy="${size / 2}" r="${r}" stroke-width="${stroke}" class="bg"/><circle cx="${size / 2}" cy="${size / 2}" r="${r}" stroke-width="${stroke}" class="fg" style="stroke:${c}" stroke-dasharray="${(C * Math.min(1, v)).toFixed(1)} ${C.toFixed(1)}"/></svg>`; };
+const bar = (t, to, right = '') => `<header class="bar"><button class="icon-btn" data-act="pg-back" data-to="${to}" aria-label="Zurück">${icon('back')}</button><h2 class="bar-title">${esc(t)}</h2><div class="bar-right">${right}</div></header>`;
+
+/* ---------- Karte auf „Heute“ ---------- */
+export function programCard() {
+  const s = state.session;
+  const resume = s && !s.finished ? `<button class="card pg-now" data-go="/session" style="--c:${esc(s.color || '#22A6A0')}"><span class="pg-ic">${icon('play')}</span><span class="pg-t"><b>${esc(s.title)}</b><small>Unterbrochen bei ${s.i + 1} von ${s.plan.length} – weitermachen</small></span>${icon('chev')}</button>` : '';
+  const cards = running().slice(0, 3).map((p) => {
+    const m = meta(p), d = nextDay(p), t = doneToday(p);
+    if (!d) return '';
+    if (p.key === 'hundred') {
+      const c = p.count?.[dk()] || 0, g = goalToday(p);
+      return `<div class="card pg-now" style="--c:${m.color}"><button class="pg-open" data-go="/program/${p.id}"><span class="pg-prog">${progRing(c / g, 46, 5, m.color)}<b>${c}</b></span><span class="pg-t"><b>${esc(m.name)}</b><small>${c >= g ? 'Für heute geschafft' : `noch ${g - c} · Tag ${d} von ${DAYS}`}</small></span></button>${c >= g ? `<span class="pg-ok">${icon('check')}</span>` : `<button class="btn btn-soft sm" data-act="pg-add" data-id="${p.id}" data-n="10">+10</button>`}</div>`;
+    }
+    const pl = planOf(p, d);
+    return `<button class="card pg-now" data-go="/program/${p.id}" style="--c:${m.color}"><span class="pg-prog">${progRing(nDone(p) / DAYS, 46, 5, m.color)}<b>${t ? icon('check') : d}</b></span>
+      <span class="pg-t"><b>${esc(m.name)}</b><small>${t ? `Für heute geschafft · ${nDone(p)} von ${DAYS}` : `Tag ${d}${isRest(p.key, d) ? ' · Erholung' : ''} · ${mins(pl)} min`}</small></span>${icon('chev')}</button>`;
+  }).join('');
+  return resume + cards;
+}
+
+/* ---------- Übersicht ---------- */
+export const programsView = {
+  render() {
+    const run = running().filter(nextDay), fin = list().filter((p) => p.ended || !nextDay(p));
+    return `${bar('Zuhause & Mobilität', '/training')}
+    <p class="pg-lead">Kurze Einheiten ohne Geräte. Alles freiwillig – such dir aus, was heute passt.</p>
+    ${run.length || (state.session && !state.session.finished) ? `<h2 class="sec">Läuft gerade</h2><div class="pg-list">${programCard()}</div>` : ''}
+    <h2 class="sec">Nur heute</h2>
+    <div class="pg-quick">
+      ${[['Ganzkörper', 'ganz', '#E0762C', 'bolt', '10 min Kraft'], ['Rücken', 'ruecken', '#3B82F6', 'yoga', 'Mobilität'], ['Nacken & Schultern', 'nacken,schultern', '#8B5CF6', 'yoga', 'Mobilität'], ['Hüfte & Beine', 'huefte,beine', '#22A6A0', 'yoga', 'Mobilität']].map(([n, k, c, ic, t]) => `<button class="card" data-act="pg-quick" data-k="${k}" data-n="${esc(n)}" style="--c:${c}"><span class="pg-ic">${icon(ic)}</span><b>${esc(n)}</b><small>${t}</small></button>`).join('')}
+    </div>
+    <h2 class="sec">30 Tage, rund 10 Minuten</h2>
+    <div class="list pg-progs">${Object.entries(PROGRAMS).map(([k, m]) => `<button class="row" data-act="pg-new" data-k="${k}" style="--c:${m.color}"><span class="pg-emo">${m.icon}</span><span class="row-txt"><b>${esc(m.name)}</b><small>${esc(m.desc)}</small></span>${icon('chev', 'faint')}</button>`).join('')}</div>
+    <h2 class="sec">100er-Challenge</h2>
+    <button class="card pg-hund" data-act="pg-hund"><span class="pg-emo">💯</span><span class="pg-t"><b>Eine Bewegung, jeden Tag</b><small>Zum Beispiel das Handtuch hinter den Rücken. Du sammelst über den Tag in kleinen Portionen und steigerst dich auf 100.</small></span>${icon('chev')}</button>
+    <h2 class="sec">Nachschlagen</h2>
+    <button class="card pg-hund" data-go="/mobility"><span class="pg-emo">📚</span><span class="pg-t"><b>${MOBILITY.length} Mobilitätsübungen</b><small>Mit bewegter Figur und kurzer Anleitung, nach Körperbereich</small></span>${icon('chev')}</button>
+    ${fin.length ? `<h2 class="sec">Abgeschlossen</h2><div class="list">${fin.map((p) => `<button class="row" data-go="/program/${p.id}"><span class="pg-emo">${meta(p).icon}</span><span class="row-txt"><b>${esc(title(p))}</b><small>${nDone(p)} von ${DAYS} Tagen</small></span>${icon('chev', 'faint')}</button>`).join('')}</div>` : ''}
+    <p class="fine pg-safe">Bewege dich nur im schmerzfreien Bereich. Bei Verletzungen, Schwangerschaft oder Beschwerden vorher ärztlich abklären.</p>`;
+  },
+  actions: {
+    'pg-back': (el) => back(el.dataset.to),
+    'pg-new': (el) => startSheet(el.dataset.k),
+    'pg-hund': () => hundredSheet(),
+    'pg-add': (el) => addCount(find(el.dataset.id), +el.dataset.n),
+    'pg-quick': (el) => quickSheet(el.dataset.k, el.dataset.n),
+  },
+};
+export const programActions = { 'pg-add': (el) => addCount(find(el.dataset.id), +el.dataset.n) };
+
+function quickSheet(k, name) {
+  if (k === 'ganz') return begin({ title: 'Ganzkörper', color: PROGRAMS.ganz.color, plan: dayPlan('ganz', [1, 2, 3, 5, 6, 7, 9, 10, 11][new Date().getDate() % 9], S().homeLevel ?? 1, skipIds()), met: 7 });
+  let min = 10;
+  const html = () => `<div class="sheet-title">${esc(name)}</div><div class="seg pg-seg">${[5, 10, 15].map((m) => `<button data-act="m" data-v="${m}" class="${m === min ? 'on' : ''}">${m} min</button>`).join('')}</div>
+    <button class="btn btn-primary wide lg" data-act="go">${icon('play')} Starten</button>`;
+  const s = openSheet(html(), { onAction: (a, el, close) => {
+    if (a === 'm') { min = +el.dataset.v; s.el.querySelector('.sheet').innerHTML = html(); }
+    if (a === 'go') { close(); begin({ title: name, color: '#22A6A0', plan: quickPlan(k.split(','), min, new Date().getDate(), skipIds()), met: 3, mob: 1 }); }
+  } });
+}
+
+const levelSeg = (lv) => `<div class="seg pg-seg">${LEVELS.map(([n], i) => `<button data-act="lv" data-v="${i}" class="${i === lv ? 'on' : ''}">${n}</button>`).join('')}</div>`;
+const remField = (t) => `<label class="pg-rem"><span><b>Tägliche Erinnerung</b><small>Legt die Gewohnheit „10 Minuten zu Hause“ an. Leer lassen für keine.</small></span><input class="input" type="time" id="pg-time" value="${esc(t)}" step="300"></label>`;
+
+function startSheet(k) {
+  const m = PROGRAMS[k];
+  let lv = S().homeLevel ?? 1;
+  const time = miniTime();
+  const old = running().find((p) => p.key === k && nextDay(p));
+  if (old) return go('/program/' + old.id);
+  const html = () => { const pl = dayPlan(k, 1, lv, skipIds()); return `<div class="pg-start" style="--c:${m.color}">
+      <div class="pg-emo big">${m.icon}</div><h3>${esc(m.name)}</h3><p>${esc(m.desc)}</p>
+      <div class="pg-facts"><div><b>30</b><small>Tage</small></div><div><b>${mins(pl)}</b><small>Minuten</small></div><div><b>0</b><small>Geräte</small></div></div>
+      ${levelSeg(lv)}
+      <p class="fine">${m.mobility ? 'Jeden Tag ein anderer Bereich. Mit der Stufe wächst nur die Haltezeit.' : `${[25, 30, 35][lv]} s Arbeit, ${[20, 15, 10][lv]} s Pause. Jede Woche etwas mehr Arbeit, die Einheit bleibt gleich lang. Jeder vierte Tag ist zur Erholung.`}</p>
+      ${remField(time)}
+      <button class="btn btn-primary wide lg" data-act="go">30 Tage starten</button>
+      <p class="fine center">Verpasst du einen Tag, geht es einfach dort weiter. Nichts verfällt.</p></div>`; };
+  const s = openSheet(html(), { onAction: (a, el, close) => {
+    const t = s.el.querySelector('#pg-time')?.value || '';
+    if (a === 'lv') { lv = +el.dataset.v; s.el.querySelector('.sheet').innerHTML = html(); s.el.querySelector('#pg-time').value = t; }
+    if (a === 'go') {
+      S().homeLevel = lv;
+      const p = { id: uid(), key: k, level: lv, created: Date.now(), done: {} };
+      list().push(p); save(true); close();
+      if (t !== time) miniReminder(t);
+      go('/program/' + p.id);
+    }
+  } });
+}
+
+function hundredSheet() {
+  let item = 'sh1', lv = 0;
+  const time = miniTime();
+  const html = () => `<div class="pg-start" style="--c:#8B5CF6"><div class="pg-emo big">💯</div><h3>100er-Challenge</h3><p>Such dir eine Bewegung aus. In kleinen Portionen über den Tag, zum Beispiel 10 Stück bei jeder Kaffeepause.</p>
+      <div class="chips pg-chips">${HUNDREDS.map((id) => `<button class="chip ${id === item ? 'on' : ''}" data-act="it" data-v="${id}">${esc(move(id).name)}</button>`).join('')}</div>
+      <div class="field"><span>Start bei</span><div class="seg pg-seg">${[30, 50, 80].map((n, i) => `<button data-act="lv" data-v="${i}" class="${i === lv ? 'on' : ''}">${n} am Tag</button>`).join('')}</div></div>
+      ${remField(time)}
+      <button class="btn btn-primary wide lg" data-act="go">30 Tage starten</button>
+      <p class="fine center">Nur im schmerzfreien Bereich. Zwickt es, mach kleinere Bewegungen oder weniger.</p></div>`;
+  const s = openSheet(html(), { onAction: (a, el, close) => {
+    const t = s.el.querySelector('#pg-time')?.value || '';
+    if (a === 'it' || a === 'lv') { if (a === 'it') item = el.dataset.v; else lv = +el.dataset.v; const y = s.el.querySelector('.sheet').scrollTop; s.el.querySelector('.sheet').innerHTML = html(); s.el.querySelector('.sheet').scrollTop = y; s.el.querySelector('#pg-time').value = t; }
+    if (a === 'go') {
+      const p = { id: uid(), key: 'hundred', item, level: lv, created: Date.now(), done: {}, count: {} };
+      list().push(p); save(true); close();
+      if (t !== time) miniReminder(t);
+      go('/program/' + p.id);
+    }
+  } });
+}
+
+/* ---------- 100er: zählen ---------- */
+/** Tagesziel: solange heute schon erledigt, zählt das Ziel dieses Tages */
+function goalToday(p) {
+  const d = Object.entries(p.done || {}).find(([, t]) => dk(t) === dk());
+  return hundredGoal(d ? +d[0] : nextDay(p) || DAYS, p.level);
+}
+function addCount(p, n) {
+  if (!p) return;
+  const k = dk(), g = goalToday(p), was = p.count?.[k] || 0, now = Math.max(0, was + n);
+  p.count = { ...p.count, [k]: now };
+  buzz(10);
+  const day = nextDay(p);
+  if (was < g && now >= g && !doneToday(p) && day) {
+    p.done = { ...p.done, [day]: Date.now() };
+    state.activities.push({ id: uid(), ts: Date.now(), exId: 'x-mobility', name: `${now}× ${meta(p).name}`, dur: 0, dist: 0, note: `100er-Challenge, Tag ${day} von ${DAYS}`, mob: 1, mini: 1, prog: { id: p.id, day } });
+    invalidate(); pushReminders(); confetti();
+    toast(day === DAYS ? '30 Tage durchgezogen. Stark.' : 'Für heute geschafft 💯');
+  }
+  save(true); refresh();
+}
+
+/* ---------- Programm-Seite ---------- */
+let fig = null, figs = [];
+const loadFig = () => import('./figures.js');
+const grid30 = (p, cur) => `<div class="pg-grid">${Array.from({ length: DAYS }, (_, i) => { const d = i + 1, ok = p.done?.[d], r = p.key !== 'hundred' && isRest(p.key, d); return `<button data-act="pg-day" data-d="${d}" class="${ok ? 'ok' : ''} ${d === cur ? 'cur' : ''} ${r ? 'rest' : ''}" aria-label="Tag ${d}${ok ? ', erledigt' : ''}${r ? ', Erholung' : ''}">${ok ? icon('check') : r ? icon('moon') : d}</button>`; }).join('')}</div>`;
+const planList = (pl) => { let part = ''; return pl.map((s) => { const m = move(s.id); const h = s.part !== part ? `<div class="pg-part">${esc((part = s.part))}</div>` : ''; return `${h}<button class="row" data-act="pg-move" data-m="${s.id}"><span class="pg-sec">${s.sec} s</span><span class="row-txt"><b>${esc(m.name)}</b>${m.side ? '<small>Seite nach der Hälfte wechseln</small>' : m.towel ? '<small>Handtuch bereitlegen</small>' : ''}</span>${icon('info', 'faint')}</button>`; }).join(''); };
+
+export const programView = {
+  render(id) {
+    const p = find(id);
+    if (!p) { setTimeout(() => go('/program', true)); return ''; }
+    const m = meta(p), d = nextDay(p), n = nDone(p);
+    const head = `${bar('', '/program', `<button class="icon-btn" data-act="pg-menu" data-id="${id}" aria-label="Optionen">${icon('more')}</button>`)}
+      <div class="pg-hero" style="--c:${m.color}"><div><h1 class="title">${esc(m.name)}</h1><p>${p.key === 'hundred' ? '100er-Challenge' : LEVELS[p.level][0]} · ${n} von ${DAYS} Tagen</p></div><span class="pg-prog lg">${progRing(n / DAYS, 74, 7, m.color)}<b>${Math.round((n / DAYS) * 100)}<i>%</i></b></span></div>`;
+    if (!d) return `${head}<section class="card pg-fin" style="--c:${m.color}"><div class="pg-emo big">🏆</div><h3>30 Tage geschafft</h3><p>Das haben die wenigsten durchgezogen. Such dir das nächste Ziel aus oder starte eine Stufe höher.</p><button class="btn btn-primary wide" data-act="pg-again" data-id="${id}">Noch einmal${p.level < 2 ? ', eine Stufe höher' : ''}</button><button class="btn btn-ghost wide" data-go="/program">Anderes Programm</button></section>${grid30(p, 0)}`;
+    if (p.key === 'hundred') {
+      const c = p.count?.[dk()] || 0, g = goalToday(p), mv = move(p.item);
+      return `${head}<section class="card pg-count" style="--c:${m.color}">
+        <div class="pg-fig" id="pg-fig"></div>
+        <div class="pg-cnt">${progRing(c / g, 168, 13, m.color)}<div><b>${c}</b><small>von ${g} heute</small></div></div>
+        <div class="pg-plus">${[1, 5, 10, 20].map((x) => `<button class="btn btn-soft" data-act="pg-add" data-id="${id}" data-n="${x}">+${x}</button>`).join('')}</div>
+        ${c ? `<button class="link sm" data-act="pg-add" data-id="${id}" data-n="-5">5 zurücknehmen</button>` : ''}
+        <p class="pg-how">${esc(mv.text)}</p></section>
+        <h2 class="sec">Deine 30 Tage</h2>${grid30(p, d)}<p class="fine">Das Tagesziel steigt alle drei Tage bis auf 100.</p>`;
+    }
+    const pl = planOf(p, d), t = doneToday(p), s = state.session;
+    const open = s && !s.finished && s.prog?.id === id;
+    return `${head}
+      ${grid30(p, d)}
+      <section class="card pg-day" style="--c:${m.color}"><div><b>${t ? 'Für heute geschafft' : `Tag ${d}`}</b><small>${t ? `Morgen: Tag ${d}, ${mins(pl)} Minuten` : `${isRest(p.key, d) ? 'Erholung: locker bewegen' : pl.length + ' Übungen'} · ${mins(pl)} Minuten`}</small></div>
+        <button class="btn ${t ? 'btn-soft' : 'btn-primary'} wide lg" data-act="pg-go" data-id="${id}" data-d="${d}">${icon('play')} ${open ? 'Fortsetzen' : t ? `Tag ${d} schon heute machen` : 'Starten'}</button></section>
+      <h2 class="sec">${t ? `Tag ${d}` : 'Heute'}</h2><div class="list pg-plan">${planList(pl)}</div>`;
+  },
+  async mount(root, id) {
+    const p = find(id), box = root.querySelector('#pg-fig');
+    if (p && box) { const { mountFigure } = await loadFig(); if (box.isConnected) { fig = mountFigure(box, mscl(move(p.item))); fig.play(); } }
+  },
+  unmount() { fig?.stop(); fig = null; },
+  actions: {
+    'pg-back': (el) => back(el.dataset.to),
+    'pg-add': (el) => addCount(find(el.dataset.id), +el.dataset.n),
+    'pg-move': (el) => moveSheet(el.dataset.m),
+    'pg-go': (el) => { const p = find(el.dataset.id), s = state.session; if (s && !s.finished && s.prog?.id === p.id) { unlockAudio(); return go('/session'); } startDay(p, +el.dataset.d); },
+    'pg-again': (el) => { const o = find(el.dataset.id), p = { ...o, id: uid(), level: Math.min(2, o.level + 1), created: Date.now(), done: {}, count: {}, ended: 0 }; list().push(p); save(true); go('/program/' + p.id); },
+    'pg-day': (el) => {
+      const p = find(location.hash.split('/').pop()), d = +el.dataset.d;
+      if (p.key === 'hundred') return toast(`Tag ${d}: Ziel ${hundredGoal(d, p.level)}`);
+      const pl = planOf(p, d);
+      openSheet(`<div class="sh-top"><b>Tag ${d}</b><button class="icon-btn" data-close aria-label="Schließen">${icon('close')}</button></div><p class="muted" style="margin-top:-8px">${isRest(p.key, d) ? 'Erholungstag · ' : ''}${mins(pl)} Minuten${p.done?.[d] ? ' · erledigt am ' + new Date(p.done[d]).toLocaleDateString('de-DE', { day: 'numeric', month: 'long' }) : ''}</p>
+        <button class="btn ${p.done?.[d] ? 'btn-soft' : 'btn-primary'} wide" data-act="go">${icon('play')} ${p.done?.[d] ? 'Wiederholen' : 'Diesen Tag starten'}</button><div class="pg-plan" style="margin-top:12px">${planList(pl)}</div>`,
+      { onAction: (a, e2, close) => { if (a === 'pg-move') return moveSheet(e2.dataset.m); if (a === 'go') { close(); startDay(p, d); } } });
+    },
+    'pg-menu': async (el) => {
+      const p = find(el.dataset.id);
+      const v = await actionSheet(title(p), [
+        ...(p.key === 'hundred' ? [] : LEVELS.map(([n, t], i) => ({ label: `Stufe: ${n} (${t})`, value: 'l' + i, icon: p.level === i ? 'check' : 'bolt' }))),
+        { label: 'Von vorn beginnen', value: 'reset', icon: 'refresh' },
+        ...(p.ended ? [] : [{ label: 'Programm beenden', value: 'end', icon: 'archive' }]),
+        { label: 'Löschen', value: 'del', icon: 'trash', danger: true },
+      ]);
+      if (v?.[0] === 'l') { p.level = +v[1]; S().homeLevel = p.level; }
+      else if (v === 'reset') { if (!(await confirmDialog('Von vorn beginnen?', 'Dein Fortschritt in diesem Programm wird zurückgesetzt. Einträge im Kalender bleiben.', 'Zurücksetzen', true))) return; p.done = {}; p.count = {}; p.ended = 0; }
+      else if (v === 'end') { p.ended = Date.now(); save(true); toast('Beendet – du findest es unter „Abgeschlossen“'); return go('/program', true); }
+      else if (v === 'del') { if (!(await confirmDialog('Programm löschen?', 'Einträge im Kalender bleiben erhalten.', 'Löschen', true))) return; state.programs = list().filter((x) => x.id !== p.id); invalidate(); save(true); return go('/program', true); }
+      else return;
+      invalidate(); save(true); refresh();
+    },
+  },
+};
+function startDay(p, d) {
+  const pl = planOf(p, d), m = meta(p);
+  begin({ title: `${m.name} · Tag ${d}`, color: m.color, plan: pl, prog: { id: p.id, day: d }, mob: m.mobility || isRest(p.key, d) ? 1 : 0, met: m.mobility || isRest(p.key, d) ? 3 : { sanft: 4.5, core: 5, ober: 5, beine: 6, ganz: 7 }[p.key] || 5 });
+}
+
+/* ---------- Übung ansehen ---------- */
+async function moveSheet(id) {
+  const m = move(id);
+  let f = null;
+  const fav = () => (S().favMob || []).includes(id), off = () => skipIds().includes(id);
+  const foot = () => `${m.mob ? `<button class="btn btn-soft" data-act="fav">${icon(fav() ? 'check' : 'star')} ${fav() ? 'In Favoriten' : 'Favorit'}</button>` : ''}<button class="btn btn-soft" data-act="off">${icon(off() ? 'eye' : 'x')} ${off() ? 'Wieder zeigen' : 'Auslassen'}</button>`;
+  const s = openSheet(`<div class="pg-mv"><div class="pg-fig big" id="mv-fig"></div><h3>${esc(m.name)}</h3>
+    <div class="pg-tags">${[AREAS[m.area], m.hold ? 'Halten' : 'In Bewegung', m.side && 'Je Seite', m.towel && 'Handtuch', m.desk && 'Im Büro möglich', m.quiet === false && 'Mit Sprung'].filter(Boolean).map((t) => `<span>${esc(t)}</span>`).join('')}</div>
+    <p>${esc(m.text)}</p>${m.mob && !(state.session && !state.session.finished) ? `<button class="btn btn-primary wide" data-act="one">${icon('play')} 60 Sekunden machen</button>` : ''}<div class="row2 tight" id="mv-foot">${foot()}</div>
+    <p class="fine center">„Auslassen“ nimmt die Übung aus deinen Programmen.</p></div>`, {
+    onClose: () => f?.stop(),
+    onAction: (a, el, close) => {
+      const tog = (k) => { const l = S()[k] || []; S()[k] = l.includes(id) ? l.filter((x) => x !== id) : [...l, id]; save(true); s.el.querySelector('#mv-foot').innerHTML = foot(); };
+      if (a === 'fav') tog('favMob');
+      if (a === 'off') { tog('noMove'); toast(off() ? 'Kommt in deinen Programmen nicht mehr vor' : 'Ist wieder dabei'); if (!document.body.classList.contains('focus')) refresh(); }
+      if (a === 'one') { close(); begin({ title: m.name, color: '#22A6A0', plan: [{ id, sec: 60, rest: 0, part: 'Mobilität' }], met: 3, mob: 1 }); }
+    },
+  });
+  const { mountFigure } = await loadFig();
+  const box = s.el.querySelector('#mv-fig');
+  if (box) { f = mountFigure(box, mscl(m)); f.play(); }
+}
+
+/* ---------- Mobilitäts-Bibliothek ---------- */
+let area = '', query = '';
+const libItems = () => { const q = normalize(query), fv = S().favMob || []; return MOBILITY.filter((m) => (!area || (area === 'fav' ? fv.includes(m.id) : area === 'towel' ? m.towel : area === 'desk' ? m.desk : m.area === area)) && (!q || normalize(m.name + ' ' + AREAS[m.area]).includes(q))); };
+const libHTML = () => { const l = libItems(); return l.length ? l.map((m) => `<button class="card pg-lib" data-act="pg-move" data-m="${m.id}"><div class="pg-fig" data-fig="${m.id}"></div><b>${esc(m.name)}</b><small>${esc(AREAS[m.area])}${m.towel ? ' · Handtuch' : ''}</small></button>`).join('') : `<div class="empty small">${icon('yoga')}<p>${area === 'fav' ? 'Noch keine Favoriten. Öffne eine Übung und tippe auf „Favorit“.' : 'Nichts gefunden.'}</p></div>`; };
+export const mobilityView = {
+  render() {
+    return `${bar(`${MOBILITY.length} Mobilitätsübungen`, '/program')}
+      <label class="pg-search">${icon('search')}<input class="input" id="mb-q" type="search" placeholder="Suchen" value="${esc(query)}" autocomplete="off"></label>
+      <div class="chips scroll pg-chips">${[['', 'Alle'], ['fav', 'Favoriten'], ...Object.entries(AREAS), ['towel', 'Handtuch'], ['desk', 'Büro']].map(([k, n]) => `<button class="chip ${area === k ? 'on' : ''}" data-act="mb-area" data-k="${k}">${esc(n)}</button>`).join('')}</div>
+      <button class="btn btn-soft wide" id="mb-run" data-act="mb-run">${icon('play')} Runde aus dieser Auswahl</button>
+      <div class="pg-libg" id="mb-list">${libHTML()}</div>`;
+  },
+  mount(root) { observe(root); },
+  unmount() { io?.disconnect(); figs = []; },
+  onInput(e) { if (e.target.id === 'mb-q') { query = e.target.value; relist(); } },
+  actions: {
+    'pg-back': (el) => back(el.dataset.to),
+    'pg-move': (el) => moveSheet(el.dataset.m),
+    'mb-area': (el) => { area = el.dataset.k; document.querySelectorAll('[data-act="mb-area"]').forEach((b) => b.classList.toggle('on', b === el)); relist(); },
+    'mb-run': () => {
+      const l = libItems(); if (!l.length) return toast('Wähle zuerst etwas aus');
+      const off = Math.floor(Math.random() * l.length), pickd = Array.from({ length: Math.min(11, l.length) }, (_, i) => l[(off + i * (l.length > 22 ? 2 : 1)) % l.length]);
+      begin({ title: area ? { fav: 'Meine Favoriten', towel: 'Handtuch-Runde', desk: 'Büro-Pause' }[area] || AREAS[area] : 'Mobilität gemischt', color: '#22A6A0', plan: [...new Set(pickd)].map((m) => ({ id: m.id, sec: 44, rest: 6, part: 'Mobilität' })), met: 3, mob: 1 });
+    },
+  },
+};
+function relist() { const el = document.getElementById('mb-list'); if (el) { el.innerHTML = libHTML(); observe(document.getElementById('view')); } }
+// Figuren erst zeichnen, wenn sie ins Bild kommen
+let io = null;
+function observe(root) {
+  io?.disconnect();
+  io = new IntersectionObserver(async (es) => {
+    const { mountFigure } = await loadFig();
+    for (const e of es) if (e.isIntersecting && !e.target.firstChild && e.target.isConnected) { mountFigure(e.target, mscl(move(e.target.dataset.fig))); io.unobserve(e.target); }
+  }, { rootMargin: '300px' });
+  root.querySelectorAll('[data-fig]').forEach((el) => io.observe(el));
+}
+
+/* ====================================================================== */
+/* EINHEIT (Player)                                                        */
+/* ====================================================================== */
+const READY = 8;
+async function begin(o) {
+  unlockAudio();
+  const old = state.session;
+  if (old && !old.finished && !(await confirmDialog('Andere Einheit läuft noch', `„${old.title}“ verwerfen und neu starten?`, 'Neu starten', true))) return;
+  state.session = { ...o, i: 0, phase: 'rest', total: READY, left: READY * 1000, endAt: 0, start: Date.now(), worked: 0, doneIds: [], run: true };
+  save(true);
+  go('/session');
+}
+const voiceOn = () => S().sound && S().voice !== false && 'speechSynthesis' in window;
+function say(t) {
+  if (!voiceOn()) return;
+  try {
+    speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(t);
+    u.lang = 'de-DE'; u.rate = 1.02;
+    const v = speechSynthesis.getVoices().find((x) => x.lang?.startsWith('de')); if (v) u.voice = v;
+    speechSynthesis.speak(u);
+  } catch { /* keine Sprachausgabe */ }
+}
+let iv = null, pfig = null, shown = '', lastSec = -1, root = null;
+const cur = () => state.session?.plan[state.session.i];
+const leftMs = (s) => (s.endAt ? s.endAt - Date.now() : s.left);
+
+function play() { const s = state.session; if (!s || s.endAt || s.finished) return; s.endAt = Date.now() + s.left; s.run = true; save(); keepAwake(true); }
+function pause() { const s = state.session; if (!s || !s.endAt) return; s.left = Math.max(400, s.endAt - Date.now()); s.endAt = 0; save(true); keepAwake(false); try { speechSynthesis?.cancel(); } catch { /* egal */ } }
+function setPhase(phase, sec) { const s = state.session, r = !!s.endAt; s.phase = phase; s.total = sec; s.left = sec * 1000; s.endAt = r ? Date.now() + s.left : 0; s.half = false; lastSec = -1; save(); draw(); }
+function goStep(i, phase = 'rest', sec = 5) { const s = state.session; s.i = Math.max(0, Math.min(s.plan.length - 1, i)); setPhase(phase, sec); announce(); }
+function announce() {
+  const s = state.session, m = move(cur().id);
+  if (!s.endAt) return;
+  if (s.phase === 'rest') say(s.i === 0 && !s.worked ? `Los geht's. Erste Übung: ${m.name}` : `Als Nächstes: ${m.name}`);
+}
+function advance(skipped = false) {
+  const s = state.session;
+  if (s.phase === 'rest') { setPhase('work', cur().sec); if (!skipped || s.endAt) { tone(1180, 0.35, 0.35); buzz(80); } return; }
+  s.worked += Math.round((s.total * 1000 - Math.max(0, leftMs(s))) / 1000);
+  if (!skipped) s.doneIds.push(cur().id);
+  if (s.i >= s.plan.length - 1) return finish();
+  const r = cur().rest;
+  s.i++;
+  if (!skipped) { tone(620, 0.3, 0.3); buzz([60, 60, 60]); }
+  setPhase('rest', skipped ? 5 : Math.max(5, r)); announce();
+}
+function tick() {
+  const s = state.session;
+  if (!s || s.finished || !root?.isConnected) return;
+  let ms = leftMs(s);
+  if (s.endAt && ms < -4000) { // App war im Hintergrund: nicht durchlaufen lassen, sondern warten
+    s.endAt = 0; s.left = s.phase === 'work' ? Math.min(s.total, 10) * 1000 : 5000; save(true); draw(); toast('Pausiert, solange du weg warst'); return;
+  }
+  if (s.endAt && ms <= 0) { advance(); return; }
+  const sec = Math.max(0, Math.ceil(ms / 1000));
+  const T = root.querySelector('#ps-time');
+  if (T && T.textContent !== String(sec)) T.textContent = sec;
+  const C = root.querySelector('#ps-ring .fg');
+  if (C) { const r = +C.getAttribute('r'), L = 2 * Math.PI * r; C.setAttribute('stroke-dasharray', `${(L * Math.max(0, ms / (s.total * 1000))).toFixed(1)} ${L.toFixed(1)}`); }
+  if (!s.endAt || sec === lastSec) return;
+  lastSec = sec;
+  if (sec <= 3 && sec > 0) tone(880, 0.1, 0.2);
+  if (s.phase === 'work' && move(cur().id).side && !s.half && ms <= (s.total * 1000) / 2) { s.half = true; tone(1040, 0.25, 0.3); buzz([40, 50, 40]); say('Seite wechseln'); const h = root.querySelector('#ps-hint'); if (h) h.textContent = 'Jetzt die andere Seite'; }
+}
+function finish() {
+  const s = state.session;
+  s.finished = Date.now(); s.endAt = 0;
+  const min = Math.max(1, Math.round(planSec(s.plan.slice(0, s.i + 1)) / 60));
+  const enough = s.doneIds.length >= Math.ceil(s.plan.length / 2);
+  s.enough = enough;
+  if (enough) {
+    const a = { id: uid(), ts: s.start, exId: s.mob ? 'x-mobility' : 'x-hiit', name: s.title, dur: min, dist: 0, note: '', mini: 1, met: s.met || 5 };
+    if (s.mob) a.mob = 1;
+    if (s.prog) { a.prog = s.prog; const p = find(s.prog.id); if (p && !p.done?.[s.prog.day]) p.done = { ...p.done, [s.prog.day]: Date.now() }; }
+    state.activities.push(a);
+    s.act = a.id; s.min = min;
+    invalidate(); pushReminders();
+    beep(); buzz([120, 80, 120, 80, 260]); confetti(); say('Geschafft. Stark gemacht.');
+  }
+  save(true); keepAwake(false); draw();
+}
+const segs = (s) => `<div class="ps-segs">${s.plan.map((_, i) => `<i class="${i < s.i || s.finished ? 'ok' : i === s.i ? 'on' : ''}"></i>`).join('')}</div>`;
+function html() {
+  const s = state.session;
+  if (s.finished) return doneHTML(s);
+  const m = move(cur().id), work = s.phase === 'work', nx = s.plan[s.i + 1];
+  return `<div class="ps ${s.phase}" style="--c:${esc(s.color)}">
+    <header class="ps-top"><button class="icon-btn" data-act="ps-close" aria-label="Pausieren und schließen">${icon('close')}</button><div><b>${esc(s.title)}</b><small>${s.i + 1} von ${s.plan.length} · ${esc(cur().part)}</small></div><button class="icon-btn ${voiceOn() ? '' : 'mute'}" data-act="ps-voice" aria-label="Ton und Ansage">${icon('sound')}</button></header>
+    ${segs(s)}
+    <div class="ps-fig" id="ps-fig" data-act="ps-info"></div>
+    <div class="ps-txt"><small>${work ? (m.hold ? 'Halten' : 'Los') : s.i === 0 && !s.worked ? 'Mach dich bereit' : 'Pause · als Nächstes'}</small><h2>${esc(m.name)}</h2><p id="ps-hint">${work && s.half ? 'Jetzt die andere Seite' : esc(m.text)}</p></div>
+    <div class="ps-clock" id="ps-ring">${progRing(1, 132, 9, 'var(--c)')}<div><b id="ps-time">${Math.ceil(leftMs(s) / 1000)}</b>${m.side && work ? '<small>je Seite</small>' : ''}</div></div>
+    <div class="ps-ctl"><button class="icon-btn" data-act="ps-prev" aria-label="Vorherige Übung" ${s.i ? '' : 'disabled'}>${icon('back')}</button><button class="ps-play" data-act="ps-toggle" aria-label="${s.endAt ? 'Pause' : 'Weiter'}">${icon(s.endAt ? 'pause' : 'play')}</button><button class="icon-btn" data-act="ps-next" aria-label="${work ? 'Übung überspringen' : 'Pause überspringen'}">${icon('chev')}</button></div>
+    <div class="ps-foot">${work ? `<span>${nx ? `Danach: ${esc(move(nx.id).name)}` : 'Letzte Übung'}</span>` : `<button class="btn btn-soft sm" data-act="ps-more">+15 s Pause</button>`}</div>
+  </div>`;
+}
+function doneHTML(s) {
+  const p = s.prog && find(s.prog.id), a = state.activities.find((x) => x.id === s.act), n = p ? nDone(p) : 0;
+  if (!s.enough) return `<div class="ps done" style="--c:${esc(s.color)}"><div class="ps-end"><div class="pg-emo big">👋</div><h1>Bis bald</h1><p>Du hast weniger als die Hälfte gemacht, deshalb wird nichts eingetragen.</p><button class="btn btn-primary wide lg" data-act="ps-exit">Fertig</button><button class="btn btn-ghost wide" data-act="ps-redo">Noch einmal</button></div></div>`;
+  return `<div class="ps done" style="--c:${esc(s.color)}"><div class="ps-end">
+    ${p ? `<span class="pg-prog xl">${progRing(n / DAYS, 150, 12, s.color)}<b>${n}<i>von ${DAYS}</i></b></span>` : '<div class="pg-emo big">🎉</div>'}
+    <h1>${p && n === DAYS ? '30 Tage geschafft' : 'Geschafft'}</h1><p>${esc(s.title)}</p>
+    <div class="pg-facts"><div><b>${s.min}</b><small>Minuten</small></div><div><b>${s.doneIds.length}</b><small>Übungen</small></div>${a && kcalOf(a) ? `<div><b>${kcalOf(a)}</b><small>kcal, geschätzt</small></div>` : ''}</div>
+    ${p && p.key !== 'hundred' ? `<div class="pg-feel"><small>Wie war's?</small><div class="seg pg-seg">${[['-1', 'Zu schwer'], ['0', 'Passt'], ['1', 'Zu leicht']].map(([v, t]) => `<button data-act="ps-feel" data-v="${v}" class="${String(s.feel ?? '') === v ? 'on' : ''}">${t}</button>`).join('')}</div></div>` : ''}
+    <button class="btn btn-primary wide lg" data-act="ps-exit">Fertig</button>
+    <button class="btn btn-ghost wide" data-act="ps-post">${icon('share')} Teilen</button></div></div>`;
+}
+async function draw() {
+  if (!root?.isConnected) return;
+  root.innerHTML = html();
+  pfig?.stop(); pfig = null;
+  const box = root.querySelector('#ps-fig');
+  if (box) {
+    const id = cur().id;
+    const { mountFigure } = await loadFig();
+    if (box.isConnected) { pfig = mountFigure(box, mscl(move(id))); pfig.play(); shown = id; }
+  }
+  tick();
+}
+const vis = () => { if (document.visibilityState === 'visible' && state.session?.endAt && location.hash === '#/session') keepAwake(true); };
+export const sessionView = {
+  focus: true,
+  render() {
+    if (!state.session) { setTimeout(() => go('/program', true)); return ''; }
+    return '<div id="ps-root"></div>';
+  },
+  mount(v) {
+    root = v.querySelector('#ps-root');
+    if (!root) return;
+    const s = state.session;
+    if (s.run && !s.finished && !s.endAt) { play(); announce(); }
+    draw();
+    clearInterval(iv); iv = setInterval(tick, 200);
+    document.addEventListener('visibilitychange', vis);
+  },
+  unmount() {
+    clearInterval(iv); pfig?.stop(); pfig = null;
+    document.removeEventListener('visibilitychange', vis);
+    if (state.session?.finished) { state.session = null; save(true); } else pause();
+  },
+  actions: {
+    'ps-toggle': () => { unlockAudio(); const s = state.session; if (s.endAt) pause(); else play(); draw(); },
+    'ps-next': () => { unlockAudio(); advance(true); },
+    'ps-prev': () => goStep(state.session.i - 1),
+    'ps-more': () => { const s = state.session; s.total += 15; if (s.endAt) s.endAt += 15000; else s.left += 15000; lastSec = -1; save(); },
+    'ps-info': () => { const id = cur().id; pause(); draw(); moveSheet(id); },
+    'ps-voice': () => { const on = voiceOn(); S().voice = !on; if (!on) S().sound = true; else try { speechSynthesis.cancel(); } catch { /* egal */ } save(true); toast(S().voice ? ('speechSynthesis' in window ? 'Ansage an' : 'Ansage geht auf diesem Gerät nicht – Töne sind an') : 'Ansage aus, Töne bleiben'); root.querySelector('[data-act="ps-voice"]')?.classList.toggle('mute', !voiceOn()); },
+    'ps-close': async () => {
+      pause(); draw();
+      const v = await actionSheet('Einheit pausiert', [{ label: 'Weitermachen', value: 'on', icon: 'play' }, { label: 'Später fortsetzen', value: 'later', icon: 'clock' }, { label: 'Jetzt beenden', value: 'end', icon: 'check' }, { label: 'Verwerfen', value: 'x', icon: 'trash', danger: true }]);
+      if (v === 'on') { play(); draw(); }
+      if (v === 'later') { state.session.run = true; save(true); leave(); }
+      if (v === 'end') finish();
+      if (v === 'x') { const to = state.session.prog; state.session = null; save(true); go(to ? '/program/' + to.id : '/program', true); }
+    },
+    'ps-feel': (el) => {
+      const s = state.session, p = find(s.prog.id), v = +el.dataset.v;
+      p.level = Math.max(0, Math.min(2, p.level - (s.adj || 0))); // vorherige Auswahl zurücknehmen
+      const was = p.level; p.level = Math.max(0, Math.min(2, p.level + v)); s.adj = p.level - was; s.feel = v; S().homeLevel = p.level;
+      save(true); draw();
+      toast(s.adj ? `Ab dem nächsten Tag: Stufe ${LEVELS[p.level][0]}` : v ? 'Du bist schon auf der passenden Grenzstufe' : 'Alles klar, bleibt so');
+    },
+    'ps-exit': () => leave(),
+    'ps-redo': () => { const s = state.session; begin({ title: s.title, color: s.color, plan: s.plan, prog: s.prog, met: s.met, mob: s.mob }); },
+    'ps-post': async () => { const a = state.activities.find((x) => x.id === state.session.act); const { postSheet } = await import('./posts.js'); if (a) postSheet(a, 'activity'); },
+  },
+};
+const leave = () => back('/program');

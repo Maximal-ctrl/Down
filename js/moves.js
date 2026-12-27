@@ -4,10 +4,10 @@ import { athlete, G } from './athlete.js';
 import { exerciseLevels } from './anatomy.js';
 
 const L = { torso: 30, ua: 15, fa: 14, th: 19.5, sh: 19.5 };
-const dir = (a) => { const r = (a * Math.PI) / 180; return [Math.sin(r), -Math.cos(r)]; };
-const add = (p, v, k = 1) => [p[0] + v[0] * k, p[1] + v[1] * k];
+export const dir = (a) => { const r = (a * Math.PI) / 180; return [Math.sin(r), -Math.cos(r)]; };
+export const add = (p, v, k = 1) => [p[0] + v[0] * k, p[1] + v[1] * k];
 
-function ik(root, target, a, b, pref) {
+export function ik(root, target, a, b, pref) {
   let dx = target[0] - root[0], dy = target[1] - root[1];
   let d = Math.hypot(dx, dy) || 0.001;
   const dc = Math.min(Math.max(d, Math.abs(a - b) + 0.5), a + b - 0.05);
@@ -175,7 +175,7 @@ export function howTo(ex) {
 }
 
 /* ---------- Zeichnen ---------- */
-function solve(pose) {
+export function solve(pose) {
   const hip = pose.hip;
   const sh = add(hip, dir(pose.torso), L.torso);
   const head = add(sh, dir(pose.torso), 9);

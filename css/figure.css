@@ -85,3 +85,7 @@
 .move-svg .delt { stroke: rgba(30, 14, 6, .35); stroke-width: .3; }
 .move-svg .shorts { stroke: none; }
 .move-svg .eye { fill: #1a120c; }
+/* 5.7: Handtuch und Wand */
+.move-svg .towel { fill: none; stroke: #6FA8DC; stroke-width: 2.6; stroke-linecap: round; }
+.move-svg .wall { fill: color-mix(in srgb, var(--text) 14%, transparent); }
+.move-svg .wall.soft { fill: color-mix(in srgb, var(--text) 6%, transparent); }
