@@ -82,6 +82,53 @@ export function programCard() {
 }
 
 /* ---------- Übersicht ---------- */
+/* ---------- Beweglichkeits-Check: 6 Selbsttests → schwächste Bereiche → passendes Programm ---------- */
+const TESTS = [
+  ['nacken', 'neckTurn', 'Kopf drehen', 'Aufrecht sitzen oder stehen und den Kopf langsam zur Seite drehen. Wie weit kommst du?', ['Kaum bis zur Hälfte', 'Fast über die Schulter', 'Kinn über der Schulter']],
+  ['schultern', 'towelBack', 'Hände hinter dem Rücken', 'Ein Arm greift von oben, einer von unten. Nimm die schlechtere Seite.', ['Weit auseinander', 'Fingerspitzen berühren sich', 'Hände greifen ineinander']],
+  ['ruecken', 'sitTwist', 'Drehen im Sitzen', 'Setz dich aufrecht hin und dreh den Oberkörper zur Seite, die Hüfte bleibt vorn.', ['Es blockiert früh', 'Ich sehe zur Seite', 'Ich sehe hinter mich']],
+  ['huefte', 'butterfly', 'Schmetterling', 'Im Sitzen die Fußsohlen aneinander, Knie sinken lassen.', ['Knie bleiben weit oben', 'Etwa auf halber Höhe', 'Knie fast am Boden']],
+  ['beine', 'forwardFold', 'Vorbeuge', 'Mit gestreckten Knien langsam nach vorn beugen. Wohin reichen deine Finger?', ['Bis zum Schienbein', 'Bis zu den Füßen', 'Bis zum Boden']],
+  ['fuss', 'deepSquat', 'Tiefe Hocke', 'Füße schulterbreit, so tief wie es geht. Bleiben die Fersen unten?', ['Fersen heben ab', 'Nur mit Festhalten', 'Sitzt locker']],
+];
+const mobTests = () => S().mobTests || [];
+const bars = (r, old) => `<div class="mt-bars">${TESTS.map(([k]) => `<div><span>${AREAS[k]}</span><i class="v${r[k]}"><em style="width:${[28, 62, 100][r[k]]}%"></em></i><small>${['Ausbaufähig', 'Ordentlich', 'Sehr gut'][r[k]]}${old && old[k] !== undefined && old[k] !== r[k] ? (r[k] > old[k] ? ' ↑' : ' ↓') : ''}</small></div>`).join('')}</div>`;
+const weakest = (r) => TESTS.map(([k]) => k).sort((a, b) => r[a] - r[b]).slice(0, 2);
+function testRow() {
+  const l = mobTests(), last = l[l.length - 1], d = last ? Math.floor((Date.now() - last.t) / 864e5) : 0;
+  return `<button class="card pg-hund" data-act="mob-test"><span class="pg-emo">🎯</span><span class="pg-t"><b>Beweglichkeits-Check</b><small>${last ? `${d < 1 ? 'Heute gemacht' : d === 1 ? 'Gestern gemacht' : `Vor ${d} Tagen gemacht`}${d >= 28 ? '. Zeit für einen Vergleich.' : ` · am meisten Luft: ${weakest(last.r).map((k) => AREAS[k]).join(', ')}`}` : 'Sechs kurze Tests zeigen, wo es klemmt, und stellen dir ein Programm zusammen'}</small></span>${icon('chev')}</button>`;
+}
+export function testSheet() {
+  const l = mobTests(), last = l[l.length - 1];
+  let i = last ? -1 : 0, r = last ? last.r : {}, f = null, saved = !!last;
+  const old = () => { const x = mobTests(); return x.length > 1 ? x[x.length - 2].r : null; };
+  const html = () => {
+    if (i >= 0) { const [, , n, t, a] = TESTS[i]; return `<div class="mt"><div class="ps-segs" style="--c:#22A6A0">${TESTS.map((_, j) => `<i class="${j < i ? 'ok' : j === i ? 'on' : ''}"></i>`).join('')}</div><div class="pg-fig big" id="mt-fig"></div><h3>${n}</h3><p>${t}</p>
+      <div class="mt-a">${a.map((x, j) => `<button class="btn btn-soft wide" data-act="ans" data-v="${j}">${x}</button>`).join('')}</div>${i ? '<button class="link sm" data-act="prev">Zurück</button>' : '<p class="fine">Vorher kurz warm machen und nur so weit gehen, wie es ohne Schmerz geht.</p>'}</div>`; }
+    const w = weakest(r), top = TESTS.every(([k]) => r[k] === 2);
+    return `<div class="mt"><h3>Deine Beweglichkeit</h3>${bars(r, old())}<p>${top ? 'Überall sehr gut. Mit etwas Bewegung am Tag bleibt das so.' : `Am meisten Luft: ${w.map((k) => AREAS[k]).join(' und ')}. Darauf ist das Programm ausgelegt.`}</p>
+      <button class="btn btn-primary wide lg" data-act="prog">14 Tage, 10 Minuten starten</button><button class="btn btn-ghost wide" data-act="again">Check wiederholen</button><p class="fine">Grobe Orientierung zum Vergleichen mit dir selbst, kein medizinischer Test.</p></div>`;
+  };
+  const show = async () => {
+    f?.stop(); f = null;
+    const b = s.el.querySelector('.sheet'); b.innerHTML = html(); b.scrollTop = 0;
+    const box = b.querySelector('#mt-fig'), at = i;
+    if (box) { const { mountFigure } = await loadFig(); if (box.isConnected && at === i) { f = mountFigure(box, { p: TESTS[i][1], muscle: 'ganzkoerper', secondary: [], name: TESTS[i][2] }); f.play(); } }
+  };
+  const s = openSheet('', { onClose: () => { f?.stop(); if (location.hash === '#/program') refresh(); }, onAction: (a, el, close) => {
+    if (a === 'ans') { r = { ...r, [TESTS[i][0]]: +el.dataset.v }; i = i === TESTS.length - 1 ? -1 : i + 1; if (i < 0 && !saved) { S().mobTests = [...mobTests(), { t: Date.now(), r }].slice(-12); saved = true; save(true); } show(); }
+    if (a === 'prev') { i--; show(); }
+    if (a === 'again') { i = 0; r = {}; saved = false; show(); }
+    if (a === 'prog') {
+      const mix = weakest(r).map((k) => 'm:' + k), same = running().find((p) => p.key === 'own' && nextDay(p) && p.mix.join() === mix.join());
+      const p = same || { id: uid(), key: 'own', name: 'Beweglicher werden', mix, min: 10, days: 14, level: S().homeLevel ?? 1, created: Date.now(), done: {} };
+      if (!same) { list().push(p); save(true); }
+      close(); go('/program/' + p.id);
+    }
+  } });
+  show();
+}
+
 /** Wer die Übungen vormacht (gilt überall in der App) */
 export async function figureSheet() {
   const c = S().figure || 'm';
@@ -109,7 +156,8 @@ export const programsView = {
     <div class="list pg-progs">${Object.entries(PROGRAMS).map(([k, m]) => `<button class="row" data-act="pg-new" data-k="${k}" style="--c:${m.color}"><span class="pg-emo">${m.icon}</span><span class="row-txt"><b>${esc(m.name)}</b><small>${esc(m.desc)}</small></span>${icon('chev', 'faint')}</button>`).join('')}<button class="row" data-act="pg-own" style="--c:${OWNM.color}"><span class="pg-emo">${OWNM.icon}</span><span class="row-txt"><b>Selbst zusammenstellen</b><small>Bereiche, Minuten und Länge frei wählen</small></span>${icon('chev', 'faint')}</button></div>
     <h2 class="sec">100er-Challenge</h2>
     <button class="card pg-hund" data-act="pg-hund"><span class="pg-emo">💯</span><span class="pg-t"><b>Eine Bewegung, jeden Tag</b><small>Zum Beispiel das Handtuch hinter den Rücken. Du sammelst über den Tag in kleinen Portionen und steigerst dich auf 100.</small></span>${icon('chev')}</button>
-    <h2 class="sec">Nachschlagen</h2>
+    <h2 class="sec">Beweglichkeit</h2>
+    ${testRow()}
     <button class="card pg-hund" data-go="/mobility"><span class="pg-emo">📚</span><span class="pg-t"><b>${MOBILITY.length} Mobilitätsübungen</b><small>Mit bewegter Figur und kurzer Anleitung, nach Körperbereich</small></span>${icon('chev')}</button>
     ${fin.length ? `<h2 class="sec">Abgeschlossen</h2><div class="list">${fin.map((p) => `<button class="row" data-go="/program/${p.id}"><span class="pg-emo">${meta(p).icon}</span><span class="row-txt"><b>${esc(title(p))}</b><small>${nDone(p)} von ${N(p)} Tagen</small></span>${icon('chev', 'faint')}</button>`).join('')}</div>` : ''}
     <p class="fine pg-safe">Bewege dich nur im schmerzfreien Bereich. Bei Verletzungen, Schwangerschaft oder Beschwerden vorher ärztlich abklären.</p>`;
@@ -120,6 +168,7 @@ export const programsView = {
     'pg-new': (el) => startSheet(el.dataset.k),
     'pg-hund': () => hundredSheet(),
     'pg-own': () => ownSheet(),
+    'mob-test': () => testSheet(),
     'pg-figure': () => figureSheet(),
     'pg-add': (el) => addCount(find(el.dataset.id), +el.dataset.n),
     'pg-quick': (el) => quickSheet(el.dataset.k, el.dataset.n),

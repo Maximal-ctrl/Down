@@ -12,21 +12,26 @@
 
 Oldschool-Eisen mit Natur: Berge, Tannenwald, Sonne und Mond in Gold- und Eisentönen. Der Himmel folgt der Uhrzeit (Morgen, Tag, Abend, Nacht), tagsüber hell wie Gym-Plakat-Papier, abends dunkel. Messing ist der Standard-Akzent, Ochsenblut-Rot das Signal. Überschriften in der Systemschrift, der Schriftzug in Anton (SIL Open Font License, in `fonts/`).
 
-## Neu in 5.7
+## Neu in 5.8
 
-- **Zuhause & Mobilität (freiwillig):** Sieben 30-Tage-Programme ohne Geräte – Ganzkörper, Bauch & Core, Beine & Po, Oberkörper, Sanfter Einstieg, Beweglich, Schreibtisch-Pause. Rund 10 Minuten am Tag (Schreibtisch-Pause 5), drei Stufen, wöchentliche Steigerung, Erholungstage. Verpasste Tage verfallen nicht.
-- **Geführte Einheit:** Countdown, bewegte Figur, Ansage auf Deutsch, Seitenwechsel, Pause verlängern oder überspringen. Unterbrechen und später fortsetzen geht jederzeit; danach passt „zu leicht / zu schwer“ die Stufe an.
+- **Beweglichkeits-Check:** Sechs kurze Selbsttests vom Nacken bis zu den Füßen, Vergleich mit dem letzten Mal und ein 14-Tage-Programm für die zwei schwächsten Bereiche.
 - **Länge & Mix frei wählbar:** 7, 14 oder 30 Tage – oder „Mein Programm“ aus Kraft- und Mobilitätsbereichen mit 5, 10 oder 15 Minuten. Freiwilliger Kurz-Check am Anfang, in der Mitte und am Ende zeigt den Unterschied.
 - **Rund ums Krafttraining:** „Aufwärmen, 3 Minuten“ vor dem ersten Satz und „Runterkommen, 5 Minuten“ danach, passend zu den trainierten Muskeln.
 - **Passende Figuren** für 95 Übungen ohne Geräte in der Übungsliste.
-- **100er-Challenge:** Eine Bewegung, z. B. das Handtuch hinter den Rücken, in kleinen Portionen über den Tag – in 30 Tagen bis auf 100.
-- **102 Mobilitätsübungen** nach Körperbereich mit Suche, Favoriten und spontaner Runde.
-- **Gewohnheit „10 Minuten zu Hause“** hakt sich selbst ab und erinnert zur Wunschzeit.
 - **Zusammen:** Programme als Link verschicken, Freunde machen mit einem Tipp mit.
 - **„Heute anpassen“:** Bausteine der Startseite ausblenden und sortieren.
 - **Schneller Verlauf:** lange Verläufe laden beim Scrollen nach.
 - **Figur wählbar:** Eine Frau oder ein Mann macht dir alle Übungen vor (Profil → Aussehen).
 - **Sicherer Abgleich:** Ein zweites Gerät mit älterer App-Version löscht keine neuen Daten mehr.
+- **Querformat & Tablet:** Einheit mit Figur links und Uhr rechts, Berge und Himmel auch auf breiten Bildschirmen.
+
+## Neu in 5.7
+
+- **Zuhause & Mobilität (freiwillig):** Sieben 30-Tage-Programme ohne Geräte – Ganzkörper, Bauch & Core, Beine & Po, Oberkörper, Sanfter Einstieg, Beweglich, Schreibtisch-Pause. Rund 10 Minuten am Tag (Schreibtisch-Pause 5), drei Stufen, wöchentliche Steigerung, Erholungstage. Verpasste Tage verfallen nicht.
+- **Geführte Einheit:** Countdown, bewegte Figur, Ansage auf Deutsch, Seitenwechsel, Pause verlängern oder überspringen. Unterbrechen und später fortsetzen geht jederzeit; danach passt „zu leicht / zu schwer“ die Stufe an.
+- **100er-Challenge:** Eine Bewegung, z. B. das Handtuch hinter den Rücken, in kleinen Portionen über den Tag – in 30 Tagen bis auf 100.
+- **102 Mobilitätsübungen** nach Körperbereich mit Suche, Favoriten und spontaner Runde.
+- **Gewohnheit „10 Minuten zu Hause“** hakt sich selbst ab und erinnert zur Wunschzeit.
 - **Klareres Design:** Systemschrift statt Plakatschrift, größere Rundungen, Kapsel-Knöpfe, weiße bzw. neutrale Flächen; der Naturhintergrund bleibt auf „Heute“ kräftig und tritt sonst zurück.
 
 ## Neu in 5.6

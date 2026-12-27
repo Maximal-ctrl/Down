@@ -1492,7 +1492,7 @@ body:has(.story-modal) #toasts { top: auto; bottom: calc(var(--safe-b, 0px) + 70
 .hb-tools { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 
 .hb-list.cards { display: grid; gap: 12px; }
-.hb-list.cards { grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); }
+.hb-list.cards { grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr)); }
 .hb-card { position: relative; background: color-mix(in srgb, var(--surface) 88%, transparent); -webkit-backdrop-filter: blur(18px) saturate(1.2); backdrop-filter: blur(18px) saturate(1.2);
   border-radius: var(--r); padding: 14px 14px 12px; box-shadow: inset 0 1px 0 var(--hl), inset 0 0 0 1px var(--line); overflow: hidden; }
 .hb-card::before { content: ''; position: absolute; left: 0; top: 14px; bottom: 14px; width: 3px; border-radius: 0 3px 3px 0; background: var(--c); opacity: .9; }
@@ -1908,7 +1908,12 @@ html.winter [data-view="home"] .home-top h1.title { margin-top: 20px; }
 }
 /* Lange Namen, große Schrift, schmale Geräte: nichts läuft aus dem Bild */
 .pg-list, .hb-list { grid-template-columns: minmax(0, 1fr); } .pg-now, .pg-open, .hb-card { min-width: 0; }
-h1.title, .pg-hero h1, .pg-t b, .row-txt b, .wp-t b, .pg-start h3 { overflow-wrap: anywhere; hyphens: auto; hyphenate-limit-chars: 14 5 5; }
+h1.title, .pg-hero h1, .pg-t b, .row-txt b, .wp-t b, .pg-start h3 { overflow-wrap: anywhere; hyphens: auto; hyphenate-limit-chars: 9 4 4; }
 .pg-hero > div { min-width: 0; }
 h2.sec { flex-wrap: wrap; row-gap: 8px; }
 @media (max-width: 340px) { .stats:not(.four) .stat { padding-inline: 8px; } .stats:not(.four) .stat b { font-size: 16px; letter-spacing: -.03em; } .home-top .title { font-size: 38px; } }
+.pg-hund + .pg-hund { margin-top: 10px; }
+.mt { text-align: center; padding-bottom: 4px; } .mt h3 { font: 700 24px/1.15 var(--font); letter-spacing: -.02em; margin: 4px 0 6px; } .mt > p { color: var(--muted); margin: 0 auto 16px; max-width: 400px; } .mt .fine { margin: 12px 0 0; }
+.mt .pg-fig.big { max-width: 230px; min-height: 215px; margin: 10px auto 4px; } .mt-a { display: grid; gap: 8px; margin-bottom: 10px; }
+.mt-bars { display: grid; gap: 14px; margin: 18px 0; text-align: left; } .mt-bars > div { display: grid; grid-template-columns: 1fr auto; gap: 6px 10px; font: 600 15px var(--font); } .mt-bars small { color: var(--muted); font-weight: 500; font-size: 13px; }
+.mt-bars i { grid-column: 1 / -1; height: 8px; border-radius: 4px; background: color-mix(in srgb, var(--text) 8%, transparent); overflow: hidden; } .mt-bars em { display: block; height: 100%; border-radius: 4px; background: #22A6A0; } .mt-bars .v0 em { background: #E0762C; } .mt-bars .v1 em { background: #D9A43B; }
