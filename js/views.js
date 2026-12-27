@@ -1127,6 +1127,10 @@ const statsView = {
     const countItems = weeks.map((ts, i) => ({ value: counts.get(ts) || 0, label: lbl(ts, i), hl: ts === ws0 }));
     const volItems = weeks.map((ts, i) => ({ value: Math.round(volByWeek.get(ts) || 0), label: lbl(ts, i), hl: ts === ws0 }));
 
+    // Wochen vor dem ersten Training zählen nicht in den Schnitt
+    const firstWs = state.workouts.length ? weekStart(Math.min(...state.workouts.map((w) => w.start))) : ws0;
+    const activeWeeks = Math.max(1, Math.min(period, Math.round((ws0 - firstWs) / 6048e5) + 1));
+
     const homeByWeek = new Map();
     for (const a of state.activities || []) if ((a.mini || a.mob) && a.dur && a.ts >= since) { const k = weekStart(a.ts); homeByWeek.set(k, (homeByWeek.get(k) || 0) + a.dur); }
 
@@ -1141,7 +1145,7 @@ const statsView = {
       <div class="seg">${[[4, '4 Wochen'], [12, '3 Monate'], [52, '1 Jahr']].map(([v, l]) => `<button data-act="period" data-v="${v}" class="${period === v ? 'on' : ''}">${l}</button>`).join('')}</div>
       <div class="stats four">
         <div class="stat"><span>Trainings</span><b>${inP.length}</b></div>
-        <div class="stat"><span>Ø pro Woche</span><b>${fmt(inP.length / period, 1)}</b></div>
+        <div class="stat"><span>Ø pro Woche</span><b>${fmt(inP.length / activeWeeks, 1)}</b></div>
         <div class="stat"><span>Volumen</span><b>${fmtVol(totVol)}</b></div>
         <div class="stat"><span>Ø Dauer</span><b>${inP.length ? fmtDur(totDur / inP.length) : '–'}</b></div>
       </div>
@@ -1200,7 +1204,7 @@ const exFilter = (act) => (el) => { if (filterAction(act, el, exF)) { exercisesV
 const exercisesView = {
   render() {
     return `${head('Übungen', { back: '/training', right: `<button class="icon-btn" data-act="new-ex" aria-label="Neue Übung">${icon('plus')}</button>` })}
-      <label class="search">${icon('search')}<input id="ex-q" type="search" value="${esc(exQ)}" placeholder="Suchen – z. B. Seitheben, Squat, Po …" autocomplete="off"></label>
+      <label class="search">${icon('search')}<input id="ex-q" type="search" value="${esc(exQ)}" placeholder="Übung, Muskel oder Gerät" autocomplete="off"></label>
       <div id="ex-fbar"></div><div class="pk-panel" id="ex-panel"></div>
       <div class="list ex-list" id="ex-list"></div>`;
   },
@@ -1424,7 +1428,7 @@ const profile = {
       </div>
       <div class="stats">
         <div class="stat"><span>Trainings</span><b>${total}</b></div>
-        <div class="stat"><span>Volumen</span><b>${fmtVol(vol)}</b></div>
+        <div class="stat"><span>Volumen</span><b>${vol >= 10000 && unit() === 'kg' ? fmt(vol / 1000, vol < 1e5 ? 1 : 0) + ' t' : fmtVol(vol)}</b></div>
         <div class="stat"><span>Rekorde</span><b>${prs}</b></div>
       </div>
 

@@ -24,6 +24,14 @@ function setStatus(mode, msg = '') {
 }
 
 /* ---------- Drei-Wege-Abgleich ---------- */
+/** Programm auf zwei Geräten weitergeführt: kein geschaffter Tag geht verloren, bei der 100er-Zählung gilt der höhere Stand */
+function joinProgress(l, r) {
+  const o = { ...l, done: { ...r.done, ...l.done } };
+  if (l.tests || r.tests) o.tests = { ...r.tests, ...l.tests };
+  if (l.count || r.count) { o.count = { ...r.count }; for (const [k, v] of Object.entries(l.count || {})) o.count[k] = Math.max(+v || 0, +o.count[k] || 0); }
+  if (l.ended || r.ended) o.ended = l.ended || r.ended;
+  return o;
+}
 function mergeList(L = [], R = [], base = {}) {
   const lm = new Map(L.map((x) => [x.id, x])), rm = new Map(R.map((x) => [x.id, x]));
   const out = [];
@@ -32,7 +40,7 @@ function mergeList(L = [], R = [], base = {}) {
     const l = lm.get(id), r = rm.get(id), b = base[id];
     if (l && r) {
       const hl = hash(l), hr = hash(r);
-      out.push(hl === b ? r : hr === b ? l : l); // beide geändert → dieses Gerät gewinnt
+      out.push(hl === b ? r : hr === b ? l : l.done && r.done && !Array.isArray(l.done) && typeof l.done === 'object' ? joinProgress(l, r) : l); // beide geändert → dieses Gerät gewinnt
     } else if (l) {
       if (b === undefined || hash(l) !== b) out.push(l); // neu hier oder hier bearbeitet
     } else if (r) {
