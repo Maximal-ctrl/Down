@@ -859,8 +859,32 @@ function dayOpen(k) {
     onChange: () => refresh(),
   });
 }
+// Lange Verläufe häppchenweise: erst 15 Einträge, der Rest beim Scrollen
+let histN = 15, histIO = null, histLbl = '';
+const histItems = () => [...sortedWorkouts().map((w) => ({ ts: w.start, w })), ...sortedActivities().map((a) => ({ ts: a.ts, a }))].sort((x, y) => y.ts - x.ts);
+function histHTML(items, from, to) {
+  if (!from) histLbl = '';
+  return items.slice(from, to).map((it) => {
+    const label = fmtDate(it.ts, { month: 'long', year: 'numeric' }), h = label !== histLbl ? `<h2 class="sec">${label}</h2>` : '';
+    histLbl = label;
+    return h + (it.w ? workoutCard(it.w) : activityCard(it.a));
+  }).join('');
+}
 const historyView = {
-  mount(root) { showPhotos(root); bindCarousels(root); },
+  mount(root) {
+    showPhotos(root); bindCarousels(root);
+    const end = root.querySelector('#hist-end');
+    if (!end) return;
+    histIO = new IntersectionObserver((es) => {
+      if (!es.some((e) => e.isIntersecting)) return;
+      const items = histItems(), box = document.createElement('div');
+      box.innerHTML = histHTML(items, histN, histN + 15); histN += 15;
+      end.before(box); showPhotos(box); bindCarousels(box);
+      if (histN >= items.length) { histIO.disconnect(); end.remove(); } else { histIO.unobserve(end); histIO.observe(end); }
+    }, { rootMargin: '900px' });
+    histIO.observe(end);
+  },
+  unmount() { histIO?.disconnect(); histIO = null; },
   render(sub) {
     if (sub === 'habits') {
       invalidateHabits();
@@ -890,14 +914,7 @@ const historyView = {
       const fut = dt > now;
       cells += `<${fut ? 'span' : 'button'} class="d ${on ? 'on' : ''} ${ad ? 'act-d' : ''} ${ph ? 'ph-d' : ''} ${je && (je.text || je.mood || je.photo) ? 'jr-d' : ''} ${gl.length ? 'goal-d' : ''} ${dt.toDateString() === now.toDateString() ? 'today' : ''}" ${fut ? '' : `data-act="day" data-d="${k}" aria-label="${dt.toLocaleDateString('de-DE', { day: 'numeric', month: 'long' })}${on ? ', Training' : ''}${jm ? ', ' + jm[2] : ''}"`} ${gl.length ? `title="Ziel: ${esc(gl.map(goalTitle).join(', '))}"` : ''}>${ph ? `<img data-photo="${esc(ph)}" alt="">` : ''}<em>${d}</em>${jm ? `<i class="d-mood">${jm[1]}</i>` : ''}</${fut ? 'span' : 'button'}>`;
     }
-    // Gruppiert nach Monat
-    let groups = '', cur = '';
-    const items = [...ws.map((w) => ({ ts: w.start, w })), ...acts.map((a) => ({ ts: a.ts, a }))].sort((x, y) => y.ts - x.ts);
-    for (const it of items) {
-      const label = fmtDate(it.ts, { month: 'long', year: 'numeric' });
-      if (label !== cur) { cur = label; groups += `<h2 class="sec">${label}</h2>`; }
-      groups += it.w ? workoutCard(it.w) : activityCard(it.a);
-    }
+    const items = histItems(), groups = histHTML(items, 0, histN) + (items.length > histN ? '<div id="hist-end"></div>' : '');
     return `<div class="title-row"><h1 class="title">Verlauf</h1><button class="btn btn-soft sm" data-act="log">${icon('plus')} Nachtragen</button></div>
       ${hvTabs('log')}
       <section class="card cal-card">

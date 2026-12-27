@@ -2,7 +2,6 @@
    DOWN – Oldschool Iron
    Warmes Eisen-Schwarz bei Nacht, Gym-Plakat-Papier bei Tag.
    ===================================================================== */
-@font-face { font-family: 'Oswald'; src: url('../fonts/oswald.woff2') format('woff2'); font-weight: 200 700; font-display: swap; }
 @font-face { font-family: 'Anton'; src: url('../fonts/anton.woff2') format('woff2'); font-weight: 400; font-display: swap; }
 
 :root {
@@ -17,7 +16,7 @@
   --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", "Segoe UI", Roboto, system-ui, sans-serif;
   --font-cond: var(--font);
   --font-display: var(--font);
-  --font-brand: 'Anton', 'Oswald', Impact, 'Arial Narrow', sans-serif;
+  --font-brand: 'Anton', Impact, 'Arial Narrow', sans-serif;
   --safe-t: env(safe-area-inset-top, 0px); --safe-b: env(safe-area-inset-bottom, 0px);
   --tabs-h: 76px;
   --shadow: 0 14px 34px -16px rgba(0, 0, 0, .7);
