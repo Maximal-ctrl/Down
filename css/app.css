@@ -1895,3 +1895,5 @@ h2.sec { flex-wrap: wrap; row-gap: 8px; }
 [data-theme="dark"] .mindset small, [data-theme="dark"] #view > .muted, [data-theme="dark"] #view .muted.center, [data-theme="dark"] #view > p, [data-theme="dark"] h2.sec .count { color: #E4DED2; }
 [data-theme="dark"] .mindset small { color: #fff; text-shadow: 0 0 6px rgba(0, 0, 0, .55), 0 1px 2px rgba(0, 0, 0, .5); }
 [data-theme="dark"] body[data-view]:not([data-view="home"]) :is(.bg-sunwrap, .bg-moonwrap) { filter: opacity(.28); }
+/* Knöpfe direkt auf dem farbigen Hintergrund: deckend */
+#view .btn-danger-soft { background: color-mix(in srgb, var(--red) 12%, var(--surface)); }
