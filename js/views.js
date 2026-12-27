@@ -33,6 +33,7 @@ import { ACCENTS, accentHex, applyAccent } from './theme.js';
 import { openPicker } from './picker.js';
 import { communityView, userView, groupView, friendNews, warmFriendFeed } from './community.js';
 import { circuitView } from './circuit.js';
+import { programCard, programActions, programsView, programView, mobilityView, sessionView } from './program.js';
 import { activitySheet, activityCard, activityMenu, sortedActivities } from './activity.js';
 import { notifySupported, notifyOn, enableNotify, disableNotify, testNotify, APP_VERSION, appOutdated, needsAppUpdate, nativeAllowed, openNotifySettings, APK_DIRECT } from './notify.js';
 import { winterOn, WINTER_QUOTES, applyWinter } from './winter.js';
@@ -468,15 +469,17 @@ const home = {
     </div>
 
     <button class="mindset" data-act="next-quote" aria-label="Nächster Spruch">
-      <p>„${esc(q)}“</p><small>Antippen für den nächsten · Heute zählt.</small></button>
+      <p>„${esc(q)}“</p><small>Antippen für den nächsten</small></button>
 
     ${state.active ? `<button class="card resume" data-go="/active">
       <span class="pulse"></span><div><b>Training läuft</b><small>${esc(state.active.name)} · <span data-elapsed></span></small></div>${icon('chev')}</button>`
       : state.circuit?.phase === 'run' ? `<button class="card resume" data-go="/circuit"><span class="pulse"></span><div><b>Zirkel läuft</b><small>${esc(state.circuit.name)} · Runde ${state.circuit.rounds + 1}</small></div>${icon('chev')}</button>`
       : `<button class="btn btn-primary wide lg start" data-act="quick">${icon('play')} Training starten</button>${nextPlanHint()}`}
+    <div class="pg-list home">${programCard()}</div>
     <div class="quick-row">
       <button class="qk" data-act="activity-new">${icon('run')}<span>Cardio</span></button>
       <button class="qk" data-go="/circuit">${icon('circuit')}<span>Zirkel</span></button>
+      <button class="qk" data-go="/program">${icon('home')}<span>Zuhause</span></button>
       <button class="qk" data-go="/friends">${icon('globe')}<span>Community</span>${newsDot()}</button>
     </div>
 
@@ -518,6 +521,7 @@ const home = {
   },
   actions: {
     ...habitActions(() => refresh()),
+    ...programActions,
     'j-today': () => openDay(dayKey(), { onChange: () => refresh() }),
     quick: () => startWorkout(),
     'recap-x': (el) => { state.settings.recapSeen = weekStart(Date.now()); save(); el.closest('.recap')?.remove(); },
@@ -551,6 +555,8 @@ const training = {
       <button class="card tile" data-go="/circuit">${icon('circuit')}<b>Zirkel</b><small>Stationen & Runden</small></button>
       <button class="card tile" data-act="activity-new">${icon('run')}<b>Cardio & Sport</b><small>Laufen, Schwimmen …</small></button>
     </div>
+    <button class="card pg-entry" data-go="/program"><span class="pg-emo">🏠</span><span class="pg-t"><b>Zuhause & Mobilität</b><small>30 Tage mit rund 10 Minuten, ohne Geräte. Oder einfach eine Runde für heute.</small></span>${icon('chev')}</button>
+    <div class="pg-list">${programCard()}</div>
 
     <h2 class="sec">Meine Pläne <span class="count">${state.routines.length}</span></h2>
     ${state.routines.length ? state.routines.map((r) => `<div class="card rt">
@@ -566,6 +572,7 @@ const training = {
       <span class="row-ic tpl-ic">${miniBodies(planWeights(t.items.map(([id]) => id)))}</span><span class="row-txt"><b>${esc(t.name)}</b><small>${esc(t.desc)} · ${t.items.length} Übungen</small></span>${icon('plus', 'faint')}</button>`).join('')}</div>`;
   },
   actions: {
+    ...programActions,
     quick: () => startWorkout(),
     'new-rt': () => { routineDraft = null; go('/routine/new'); },
     'activity-new': () => activitySheet(),
@@ -1499,5 +1506,5 @@ export const globalActions = {
 
 export const views = {
   home, training, routine: routineView, active, summary, history: historyView,
-  workout: workoutView, workoutEdit, stats: statsView, exercises: exercisesView, exercise: exerciseView, profile, goals: goalsView, friends: communityView, user: userView, group: groupView, circuit: circuitView,
+  workout: workoutView, workoutEdit, stats: statsView, exercises: exercisesView, exercise: exerciseView, profile, goals: goalsView, friends: communityView, user: userView, group: groupView, circuit: circuitView, programs: programsView, program: programView, mobility: mobilityView, session: sessionView,
 };

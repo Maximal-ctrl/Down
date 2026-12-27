@@ -12,6 +12,15 @@
 
 Oldschool-Eisen mit Natur: Berge, Tannenwald, Sonne und Mond in Gold- und Eisentönen. Der Himmel folgt der Uhrzeit (Morgen, Tag, Abend, Nacht), tagsüber hell wie Gym-Plakat-Papier, abends dunkel. Messing ist der Standard-Akzent, Ochsenblut-Rot das Signal. Überschriften in Anton und Oswald (SIL Open Font License, in `fonts/`).
 
+## Neu in 5.7
+
+- **Zuhause & Mobilität (freiwillig):** Sieben 30-Tage-Programme ohne Geräte – Ganzkörper, Bauch & Core, Beine & Po, Oberkörper, Sanfter Einstieg, Beweglich, Schreibtisch-Pause. Rund 10 Minuten am Tag (Schreibtisch-Pause 5), drei Stufen, wöchentliche Steigerung, Erholungstage. Verpasste Tage verfallen nicht.
+- **Geführte Einheit:** Countdown, bewegte Figur, Ansage auf Deutsch, Seitenwechsel, Pause verlängern oder überspringen. Unterbrechen und später fortsetzen geht jederzeit; danach passt „zu leicht / zu schwer“ die Stufe an.
+- **100er-Challenge:** Eine Bewegung, z. B. das Handtuch hinter den Rücken, in kleinen Portionen über den Tag – in 30 Tagen bis auf 100.
+- **102 Mobilitätsübungen** nach Körperbereich mit Suche, Favoriten und spontaner Runde.
+- **Gewohnheit „10 Minuten zu Hause“** hakt sich selbst ab und erinnert zur Wunschzeit.
+- **Klareres Design:** Systemschrift statt Plakatschrift, größere Rundungen, Kapsel-Knöpfe, weiße bzw. neutrale Flächen; der Naturhintergrund bleibt auf „Heute“ kräftig und tritt sonst zurück.
+
 ## Neu in 5.6
 
 - **Tagebuch im Kalender:** Jeden Tag antippen – Foto des Tages, Stimmung (5 Stufen) und ein paar Zeilen mit wechselndem Impuls („Was lief heute gut?“). Privat: Fotos bleiben auf dem Gerät, Text und Stimmung synchronisieren nur in dein eigenes Konto.

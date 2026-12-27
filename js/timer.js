@@ -26,6 +26,15 @@ export function beep() {
   });
 }
 
+/** Kurzer Einzelton (Countdown, Wechsel) */
+export function tone(freq = 880, dur = 0.12, vol = 0.25) {
+  if (!state.settings.sound || !actx) return;
+  const o = actx.createOscillator(), g = actx.createGain(), t = actx.currentTime;
+  o.frequency.value = freq; o.connect(g); g.connect(actx.destination);
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.015); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  o.start(t); o.stop(t + dur + 0.02);
+}
+
 function el() { return document.getElementById('rest'); }
 
 function build() {

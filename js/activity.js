@@ -23,7 +23,7 @@ function bodyKg() {
 /** Grobe Schätzung: MET × kg × Stunden */
 export function kcalOf(a) {
   if (!a.dur) return 0;
-  const met = MET[a.exId] || (/lauf|jogg|sprint/i.test(a.name) ? 9.5 : /rad|cycl|ergo/i.test(a.name) ? 7.5 : /schwimm/i.test(a.name) ? 8 : /geh|spazier/i.test(a.name) ? 3.5 : /yoga|dehn|mobil|pilates/i.test(a.name) ? 3 : 6);
+  const met = a.met || MET[a.exId] || (/lauf|jogg|sprint/i.test(a.name) ? 9.5 : /rad|cycl|ergo/i.test(a.name) ? 7.5 : /schwimm/i.test(a.name) ? 8 : /geh|spazier/i.test(a.name) ? 3.5 : /yoga|dehn|mobil|pilates/i.test(a.name) ? 3 : 6);
   return Math.round(met * bodyKg() * (a.dur / 60));
 }
 export function paceOf(a) {
@@ -103,7 +103,7 @@ export function activityCard(a) {
   const post = state.posts.find((p) => p.activityId === a.id);
   return `<button class="card act-card" data-act="activity" data-id="${esc(a.id)}">
     <span class="act-ic">${icon(QUICK.find((q) => q[1] === a.exId)?.[2] || 'run')}</span>
-    <span class="act-t"><b>${esc(a.name)}</b><small>${relDay(a.ts)} · ${fmtTime(a.ts)} · ${esc(actLine(a))}</small></span>
+    <span class="act-t"><b>${esc(a.name)}</b><small>${[relDay(a.ts), fmtTime(a.ts), esc(actLine(a))].filter(Boolean).join(' · ')}</small></span>
     ${post ? `<span class="badge">${icon('drop')}</span>` : ''}${icon('chev', 'faint')}</button>`;
 }
 
