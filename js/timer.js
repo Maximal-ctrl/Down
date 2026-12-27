@@ -1,6 +1,7 @@
 import { state, save } from './store.js';
 import { fmtClock, icon, toast } from './util.js';
 import { getExercise } from './exercises.js';
+import { MOBILITY } from './homedata.js';
 
 let iv = null, actx = null, built = false;
 
@@ -38,7 +39,7 @@ export function tone(freq = 880, dur = 0.12, vol = 0.25) {
 function el() { return document.getElementById('rest'); }
 
 function build() {
-  el().innerHTML = `<div class="rest-card">
+  el().innerHTML = `<button class="rest-mob" data-act="rest-mob" hidden></button><div class="rest-card">
     <div class="rest-bar"><i></i></div>
     <button class="rest-btn" data-act="rest-minus">−15</button>
     <div class="rest-mid"><small>Pause</small><b class="rest-time">0:00</b><small class="rest-next"></small></div>
@@ -80,6 +81,25 @@ function run() {
   iv = setInterval(tick, 250);
 }
 
+/** Mobilität in der Satzpause (freiwillig): im Stehen, für einen Bereich, der gerade nicht arbeitet */
+const UPPER = /brust|ruecken|schulter|bizeps|trizeps|unterarm|nacken|trapez|lat/;
+function restMove(r) {
+  if (!state.settings.restMob || r.free || r.total < 60) return null;
+  const last = [...(state.active?.exercises || [])].reverse().find((e) => e.sets.some((s) => s.done));
+  const up = last && UPPER.test(getExercise(last.exId).muscle || '') && getExercise(last.exId).muscle !== 'unterer_ruecken';
+  const no = state.settings.noMove || [], areas = up ? ['huefte', 'beine', 'fuss'] : ['schultern', 'nacken', 'hand'];
+  const pool = MOBILITY.filter((m) => m.desk && !m.towel && areas.includes(m.area) && !no.includes(m.id));
+  const n = (state.active?.exercises || []).reduce((a, e) => a + e.sets.filter((s) => s.done).length, 0);
+  return pool.length ? pool[n % pool.length] : null;
+}
+let lastMob = '';
+function showMob(r) {
+  const b = el().querySelector('.rest-mob'), left = r.free ? 0 : (r.end - Date.now()) / 1000, m = left > 15 ? restMove(r) : null, id = m?.id || '';
+  if (id === lastMob) return;
+  lastMob = id; b.hidden = !m; b.dataset.id = id;
+  if (m) b.innerHTML = `${icon('yoga')}<span>Nebenbei: <b>${m.name}</b></span>${icon('chev')}`;
+}
+
 /** Nächster offener Satz – damit man in der Pause weiß, was kommt */
 function nextUp() {
   for (const e of state.active?.exercises || []) {
@@ -98,6 +118,7 @@ function tick() {
   if (!r) return stopRest();
   const card = el().querySelector('.rest-card');
   card.classList.toggle('free', !!r.free);
+  showMob(r);
   if (r.free) {
     const sec = (Date.now() - r.start) / 1000;
     if (sec >= FREE_MAX) return stopRest();
