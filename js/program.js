@@ -81,7 +81,11 @@ export function programCard() {
 }
 
 /* ---------- Übersicht ---------- */
+/** Jeden Tag eine andere, ohne Matte machbare Übung */
+const moveOfDay = () => { const l = MOBILITY.filter((m) => m.desk && !skipIds().includes(m.id)), p = l.length ? l : MOBILITY; return p[(Math.floor((Date.now() - new Date().getTimezoneOffset() * 6e4) / 864e5) * 7) % p.length]; };
 export const programsView = {
+  mount(root) { observe(root); },
+  unmount() { io?.disconnect(); },
   render() {
     const run = running().filter(nextDay), fin = list().filter((p) => p.ended || !nextDay(p));
     return `${bar('Zuhause & Mobilität', '/training')}
@@ -91,6 +95,7 @@ export const programsView = {
     <div class="pg-quick">
       ${[['Ganzkörper', 'ganz', '#E0762C', 'bolt', '10 min Kraft'], ['Rücken', 'ruecken', '#3B82F6', 'yoga', 'Mobilität'], ['Nacken & Schultern', 'nacken,schultern', '#8B5CF6', 'yoga', 'Mobilität'], ['Hüfte & Beine', 'huefte,beine', '#22A6A0', 'yoga', 'Mobilität']].map(([n, k, c, ic, t]) => `<button class="card" data-act="pg-quick" data-k="${k}" data-n="${esc(n)}" style="--c:${c}"><span class="pg-ic">${icon(ic)}</span><b>${esc(n)}</b><small>${t}</small></button>`).join('')}
     </div>
+    ${(() => { const m = moveOfDay(); return `<button class="card pg-hund pg-daily" data-act="pg-move" data-m="${m.id}"><span class="pg-fig sm" data-fig="${m.id}"></span><span class="pg-t"><small>Übung des Tages · 1 Minute</small><b>${esc(m.name)}</b></span>${icon('chev')}</button>`; })()}
     ${(() => { const w = weekMob(); return w ? `<div class="card pg-week"><span class="pg-prog">${progRing(w / 10, 46, 5, '#22A6A0')}<b>${w}</b></span><span class="pg-t"><b>Mobilität diese Woche</b><small>${w >= 10 ? 'Gut 10 Minuten pro Woche reichen für mehr Beweglichkeit. Hast du.' : `Noch ${10 - w} Minuten bis 10. So viel reicht laut Studien pro Woche schon.`}</small></span></div>` : ''; })()}
     <h2 class="sec">Programme, rund 10 Minuten</h2>
     <div class="list pg-progs">${Object.entries(PROGRAMS).map(([k, m]) => `<button class="row" data-act="pg-new" data-k="${k}" style="--c:${m.color}"><span class="pg-emo">${m.icon}</span><span class="row-txt"><b>${esc(m.name)}</b><small>${esc(m.desc)}</small></span>${icon('chev', 'faint')}</button>`).join('')}<button class="row" data-act="pg-own" style="--c:${OWNM.color}"><span class="pg-emo">${OWNM.icon}</span><span class="row-txt"><b>Selbst zusammenstellen</b><small>Bereiche, Minuten und Länge frei wählen</small></span>${icon('chev', 'faint')}</button></div>
@@ -103,6 +108,7 @@ export const programsView = {
   },
   actions: {
     'pg-back': (el) => back(el.dataset.to),
+    'pg-move': (el) => moveSheet(el.dataset.m),
     'pg-new': (el) => startSheet(el.dataset.k),
     'pg-hund': () => hundredSheet(),
     'pg-own': () => ownSheet(),
@@ -444,7 +450,8 @@ function finish() {
   const enough = s.doneIds.length >= Math.ceil(s.plan.length / 2);
   s.enough = enough;
   if (enough) {
-    const a = { id: uid(), ts: s.start, exId: s.mob ? 'x-mobility' : 'x-hiit', name: s.title, dur: min, dist: 0, note: '', mini: 1, met: s.met || 5 };
+    const a = { id: uid(), ts: s.start, exId: s.mob ? 'x-mobility' : 'x-hiit', name: s.title, dur: min, dist: 0, note: '', met: s.met || 5 };
+    if (s.prog || min >= 5) a.mini = 1; // Aufwärmen & Einzelübungen haken „10 Minuten zu Hause“ nicht ab
     if (s.mob) a.mob = 1;
     if (s.prog) { a.prog = s.prog; const p = find(s.prog.id); if (p && !p.done?.[s.prog.day]) p.done = { ...p.done, [s.prog.day]: Date.now() }; }
     state.activities.push(a);

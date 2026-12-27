@@ -1087,6 +1087,9 @@ const statsView = {
     const countItems = weeks.map((ts, i) => ({ value: counts.get(ts) || 0, label: lbl(ts, i), hl: ts === ws0 }));
     const volItems = weeks.map((ts, i) => ({ value: Math.round(volByWeek.get(ts) || 0), label: lbl(ts, i), hl: ts === ws0 }));
 
+    const homeByWeek = new Map();
+    for (const a of state.activities || []) if ((a.mini || a.mob) && a.dur && a.ts >= since) { const k = weekStart(a.ts); homeByWeek.set(k, (homeByWeek.get(k) || 0) + a.dur); }
+
     // Top-Übungen
     const usage = usageCount();
     const top = Object.entries(usage).sort((a, b) => b[1] - a[1]).slice(0, 6).map(([id]) => getExercise(id)).filter((e) => !e.missing);
@@ -1108,6 +1111,9 @@ const statsView = {
 
       <section class="card chart-card"><div class="cc-head"><b>Volumen pro Woche</b><small>Gewicht × Wiederholungen, ohne Aufwärmsätze</small></div>
         ${barChart(volItems, { fmtY: (v) => (v >= 1000 ? fmt(v / 1000, 1) + 'k' : v) })}</section>
+
+      ${homeByWeek.size ? `<section class="card chart-card"><div class="cc-head"><b>Zuhause & Mobilität</b><small>Minuten pro Woche</small></div>
+        ${barChart(weeks.map((ts, i) => ({ value: homeByWeek.get(ts) || 0, label: lbl(ts, i), hl: ts === ws0 })))}</section>` : ''}
 
       ${muscleAnalysis()}
 
