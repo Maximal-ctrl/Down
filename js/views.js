@@ -36,7 +36,6 @@ import { circuitView } from './circuit.js';
 import { programCard, programActions, programsView, programView, mobilityView, sessionView, extraRow, startExtra, figureSheet } from './program.js';
 import { activitySheet, activityCard, activityMenu, sortedActivities } from './activity.js';
 import { notifySupported, notifyOn, enableNotify, disableNotify, testNotify, APP_VERSION, appOutdated, needsAppUpdate, nativeAllowed, openNotifySettings, APK_DIRECT } from './notify.js';
-import { winterOn, WINTER_QUOTES, applyWinter } from './winter.js';
 import { postSection, postSheet, postOf, showPhotos, moodTag } from './posts.js';
 import { cloudReady, isLoggedIn, currentUser, signIn, signUp, signOut, resetPassword } from './cloud.js';
 import { syncNow, statusText, status as syncStatus, clearCloudCache } from './sync.js';
@@ -67,7 +66,7 @@ const QUOTES = [
   'Die anderen schlafen. Gut. Dann hast du die Hantelbank für dich.',
 ];
 const quoteOfDay = (n = 0) => {
-  const list = winterOn() ? [...WINTER_QUOTES, ...QUOTES] : QUOTES;
+  const list = QUOTES;
   return list[(Math.floor(Date.now() / 864e5) + n) % list.length];
 };
 let quoteShift = 0;
@@ -918,9 +917,9 @@ const historyView = {
     return `<div class="title-row"><h1 class="title">Verlauf</h1><button class="btn btn-soft sm" data-act="log">${icon('plus')} Nachtragen</button></div>
       ${hvTabs('log')}
       <section class="card cal-card">
-        <div class="cal-head"><button class="icon-btn" data-act="m-prev">${icon('back')}</button>
+        <div class="cal-head"><button class="icon-btn" data-act="m-prev" aria-label="Voriger Monat">${icon('back')}</button>
           <div><b>${m.toLocaleDateString('de-DE', { month: 'long', year: 'numeric' })}</b><small>${monthCount} ${monthCount === 1 ? 'Training' : 'Trainings'}</small></div>
-          <button class="icon-btn" data-act="m-next">${icon('chev')}</button></div>
+          <button class="icon-btn" data-act="m-next" aria-label="Nächster Monat">${icon('chev')}</button></div>
         <div class="cal">${['M', 'D', 'M', 'D', 'F', 'S', 'S'].map((d) => `<span class="dh">${d}</span>`).join('')}${cells}</div>
         ${(() => { const gm = (state.goals || []).filter((g) => !g.achievedAt && new Date(g.deadline).getMonth() === m.getMonth() && new Date(g.deadline).getFullYear() === m.getFullYear()); return gm.length ? `<div class="cal-goals">${gm.map((g) => `<button class="cal-goal" data-go="/goals"><i></i>${fmtDate(g.deadline, { day: 'numeric', month: 'short' })} · ${esc(goalTitle(g))}</button>`).join('')}</div>` : `<div class="cal-legend"><span><i class="lg-on"></i>Training</span><span><i class="lg-act"></i>Cardio</span><span><i class="lg-goal"></i>Ziel-Frist</span></div>`; })()}
         ${moodStrip(m)}
@@ -1084,10 +1083,10 @@ function muscleAnalysis() {
     const ks = FINE_KEYS.filter((k) => (fs[k] || 0) >= 0.5).sort((a, b) => fs[b] - fs[a]);
     const f14 = fineSets(state.workouts.filter((w) => now - w.start < 14 * 864e5));
     const miss = FINE_KEYS.filter((k) => !RARE.has(k) && !(f14[k] >= 0.5));
-    body = `<div class="cc-head"><b>Letzte 7 Tage</b><small>Harte Sätze je Muskel · Ziel 10–20 · tippe einen Muskel an</small></div>
+    body = `<div class="cc-head"><b>Letzte 7 Tage</b><small>Harte Sätze je Muskel, Ziel 10–20</small></div>
       <div class="bm-wrap">${bodyMap(lv)}<div class="bm-tip"></div></div>${heatLegend('0', '14+ Sätze')}
       ${ks.length ? `<div class="musc-list">${ks.slice(0, 10).map((k) => { const r = rateWeek(fs[k]); return `<div class="musc-row"><b>${fineName(k)}</b><span class="dots ${r.cls}"><i></i><i></i><i></i></span><small>${r.label}</small><small>${fmt(fs[k], 1)} S.</small></div>`; }).join('')}</div>` : '<div class="chart-empty">Diese Woche noch nichts. Das Eisen wartet.</div>'}
-      ${miss.length && state.workouts.length ? `<div class="neglect"><b>Seit 14 Tagen nicht getroffen:</b> ${miss.map(fineName).join(', ')}</div>` : ''}`;
+      ${miss.length && state.workouts.length ? `<div class="neglect"><b>Seit 14 Tagen nicht getroffen:</b> ${miss.slice(0, 5).map(fineName).join(', ')}${miss.length > 5 ? `<details><summary>${miss.length - 5} weitere</summary>${miss.slice(5).map(fineName).join(', ')}</details>` : ''}</div>` : ''}`;
   } else if (amode === 'rec') {
     const rc = recovery(state.workouts, now);
     const lv = Object.fromEntries(FINE_KEYS.map((k) => [k, 1 - rc[k]]));
@@ -1161,7 +1160,7 @@ const statsView = {
 
       ${muscleAnalysis()}
 
-      <h2 class="sec">Körpergewicht <button class="btn btn-soft sm" data-act="add-bw">${icon('plus')} Eintragen</button></h2>
+      <h2 class="sec">Körpergewicht <button class="btn sm sec-b" data-act="add-bw">${icon('plus')} Eintragen</button></h2>
       <section class="card chart-card">
         ${body.length ? `<div class="cc-head"><b>${fmt(body[body.length - 1].weight, 1)} ${unit()}</b><small>${body.length > 1 ? `${fmt(body[body.length - 1].weight - body[0].weight, 1).replace(/^(?!-)/, '+')} ${unit()} seit ${fmtDate(body[0].date, { day: 'numeric', month: 'short' })}` : 'Erster Eintrag'}</small></div>` : ''}
         ${body.length ? lineChart(body.map((b) => ({ x: b.date, y: b.weight })), { fmtY: (v) => fmt(v, 1), fmtX: (x) => fmtDate(x, { day: 'numeric', month: 'short' }) }) : `<div class="chart-empty">Trag dein Gewicht regelmäßig ein, um deinen Verlauf zu sehen.</div>`}
@@ -1417,7 +1416,8 @@ const profile = {
     const vol = state.workouts.reduce((a, w) => a + workoutStats(w).vol, 0);
     const prs = state.workouts.reduce((a, w) => a + (w.prs?.length || 0), 0);
     const first = sortedWorkouts().at(-1);
-    const sw = (on, act) => `<button class="switch ${on ? 'on' : ''}" data-act="${act}" role="switch" aria-checked="${on}"></button>`;
+    const SWN = { 'tg-sound': 'Töne', 'tg-vib': 'Vibration', 'tg-awake': 'Bildschirm anlassen', 'tg-notify': 'Benachrichtigungen' };
+    const sw = (on, act) => `<button class="switch ${on ? 'on' : ''}" data-act="${act}" aria-label="${SWN[act] || 'Schalter'}" role="switch" aria-checked="${on}"></button>`;
     const row = (ic, label, value, act) => `<button class="row" data-act="${act}"><span class="row-ic">${icon(ic)}</span><span class="row-txt"><b>${label}</b></span><span class="row-val">${value}</span>${icon('chev', 'faint')}</button>`;
     const theme = { sky: 'Nach Tageszeit', dark: 'Dunkel', light: 'Hell', auto: 'System' }[s.theme] || 'Dunkel';
     const acc = accentHex();
@@ -1461,7 +1461,6 @@ const profile = {
         ${row('sun', 'Licht', theme, 'theme')}
         <button class="row" data-act="accent"><span class="row-ic">${icon('drop')}</span><span class="row-txt"><b>Akzentfarbe</b></span><span class="row-val"><i class="swatch-dot" style="background:${acc}"></i></span>${icon('chev', 'faint')}</button>
         ${row('user', 'Figur in den Übungen', s.figure === 'w' ? 'Frau' : 'Mann', 'figure')}
-        ${winterOn() ? `<div class="row"><span class="row-ic">${icon('snow')}</span><span class="row-txt"><b>Schneefall</b><small>Winter-Edition – bis Silvester</small></span>${sw(s.snow !== false, 'tg-snow')}</div>` : ''}
       </div>
 
       <h2 class="sec">Daten</h2>
@@ -1506,7 +1505,6 @@ const profile = {
     'acc-info': () => openSheet(`<div class="dlg"><h3>Konto & Sync</h3><p>Für Konten braucht Down einen Server. Der Betreiber dieser Seite trägt dazu einmalig die Supabase-Zugangsdaten in <b>js/config.js</b> ein (Anleitung in der README). Bis dahin speichert Down alles sicher auf diesem Gerät.</p><button class="btn btn-soft wide" data-close>Alles klar</button></div>`),
     'tg-sound': () => { state.settings.sound = !state.settings.sound; save(); refresh(); },
     'tg-awake': () => { state.settings.keepAwake = !state.settings.keepAwake; save(); refresh(); },
-    'tg-snow': () => { state.settings.snow = state.settings.snow === false; save(); applyWinter(); refresh(); },
     'tg-public': () => { state.settings.publicProfile = state.settings.publicProfile === false; save(); refresh(); syncNow(); },
     'tg-notify': async () => { if (notifyOn()) await disableNotify(); else if (await enableNotify()) toast('Benachrichtigungen an. Wir melden uns, wenn du nachlässt.'); refresh(); },
     'test-notify': () => testNotify(),

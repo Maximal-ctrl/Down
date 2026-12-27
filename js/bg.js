@@ -1,6 +1,5 @@
 // Natur-Hintergrund im Gold/Eisen-Look: Berge, Tannen, Sonne & Mond folgen der Tageszeit.
 import { state } from './store.js';
-import { winterOn } from './winter.js';
 
 const W = 400, H = 900;
 
@@ -82,7 +81,7 @@ function meadow(r) {
     const h = 6 + r() * 16, lean = (r() - 0.5) * 8, y = G + 3 - r() * 6;
     blades += `M${(x - 1).toFixed(1)},${y.toFixed(1)}Q${(x + lean * 0.4).toFixed(1)},${(y - h * 0.6).toFixed(1)} ${(x + lean).toFixed(1)},${(y - h).toFixed(1)}Q${(x + lean * 0.3 + 0.6).toFixed(1)},${(y - h * 0.5).toFixed(1)} ${(x + 1.2).toFixed(1)},${y.toFixed(1)}Z`;
   }
-  const flowers = Array.from({ length: 9 }, () => { const x = 10 + r() * (W - 20), y = G - 6 - r() * 14; return `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${(1.3 + r()).toFixed(1)}"/>`; }).join('');
+  const flowers = Array.from({ length: 16 }, () => { const x = 10 + r() * (W - 20), y = G - 6 - r() * 14; return `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${(1.5 + r() * 1.4).toFixed(1)}"/>`; }).join('');
   return `<path d="${d}${blades}" class="bg-grass"/><g class="bg-flowers">${flowers}</g>`;
 }
 
@@ -98,36 +97,6 @@ function clouds(r) {
 function birds(r) {
   const b = Array.from({ length: 5 }, (_, i) => { const x = i * 13 + r() * 6, y = (i % 2) * 7 + r() * 5, k = 0.7 + r() * 0.5; return `<path d="M${(x - 5 * k).toFixed(1)},${(y - 2 * k).toFixed(1)}q${(2.5 * k).toFixed(1)},${(-2.4 * k).toFixed(1)} ${(5 * k).toFixed(1)},${(2 * k).toFixed(1)}q${(2.5 * k).toFixed(1)},${(-4.4 * k).toFixed(1)} ${(5 * k).toFixed(1)},${(-2 * k).toFixed(1)}"/>`; }).join('');
   return `<g class="bg-birds"><g class="bg-flock">${b}</g></g>`;
-}
-
-/** Weihnachtsbaum mit Stern, Kugeln und Lichterkette (nur in der Winter-Edition) */
-function xmasTree(x, y) {
-  const h = 230, tiers = 6;
-  let body = '', snow = '', balls = '', lights = '';
-  const r = rng(77);
-  for (let k = 0; k < tiers; k++) {
-    const t = k / (tiers - 1);
-    const top = y - h + k * h * 0.13, bw = 34 + t * 100, by = top + 46 + t * 16;
-    body += `M${x},${top}L${x - bw / 2},${by}Q${x},${by + 7} ${x + bw / 2},${by}Z`;
-    snow += `M${x - bw / 2 + 2},${by - 1}Q${x - bw / 4},${by + 3} ${x},${by + 2}Q${x + bw / 4},${by + 4} ${x + bw / 2 - 2},${by - 1}`;
-    for (let i = 0; i < 2 + k; i++) {
-      const bx = x + (r() - 0.5) * bw * 0.75, byy = by - 4 - r() * 10;
-      balls += `<circle cx="${bx.toFixed(1)}" cy="${byy.toFixed(1)}" r="${(3.2 + r() * 1.8).toFixed(1)}" class="xm-ball ${r() > 0.5 ? 'g' : ''}"/>`;
-    }
-    for (let i = 0; i <= 6; i++) {
-      const u = i / 6, lx = x - bw * 0.42 + u * bw * 0.84, ly = by - 8 + Math.sin(u * Math.PI) * 6;
-      lights += `<circle cx="${lx.toFixed(1)}" cy="${ly.toFixed(1)}" r="2" style="animation-delay:${(r() * 2).toFixed(2)}s"/>`;
-    }
-  }
-  const sy = y - h - 4;
-  const star = Array.from({ length: 10 }, (_, i) => { const a = -Math.PI / 2 + (i * Math.PI) / 5, rr = i % 2 ? 5.5 : 13; return `${(x + Math.cos(a) * rr).toFixed(1)},${(sy + Math.sin(a) * rr).toFixed(1)}`; }).join(' ');
-  return `<g class="bg-xmas">
-    <ellipse cx="${x}" cy="${y + 4}" rx="80" ry="9" class="xm-ground"/>
-    <rect x="${x - 9}" y="${y - 18}" width="18" height="22" rx="2" class="xm-trunk"/>
-    <path d="${body}" class="xm-body"/><path d="${snow}" class="xm-snow"/>
-    <g class="xm-lights">${lights}</g>${balls}
-    <circle cx="${x}" cy="${sy}" r="34" class="xm-glow"/><polygon points="${star}" class="xm-star"/>
-  </g>`;
 }
 
 function scene() {
@@ -156,7 +125,7 @@ function scene() {
     ${birds(r)}
     <g class="bg-l2"><path d="${smooth(mid)}" style="fill:var(--m2)"/><path d="${trees(r, mid, 14, 26, 9)}" style="fill:var(--m2)"/><path d="${leafy(r, mid, 16, 26, 22, 120, 260)}" style="fill:var(--m2)"/>
       <g class="bg-lake"><path d="M-10,${lakeY}C90,${lakeY - 6} 300,${lakeY - 6} 410,${lakeY}L410,${lakeY + 40}L-10,${lakeY + 40}Z" class="bg-water"/>${Array.from({ length: 7 }, (_, i) => `<rect x="${(20 + r() * 330).toFixed(0)}" y="${(lakeY + 4 + i * 4).toFixed(0)}" width="${(16 + r() * 50).toFixed(0)}" height=".8" rx=".4" class="bg-glint" style="animation-delay:${(r() * 4).toFixed(2)}s"/>`).join('')}</g></g>
-    <g class="bg-l3"><path d="${smooth(front)}" style="fill:var(--m3)"/><path d="${trees(r, front, 26, 58, 13)}" style="fill:var(--m3)"/><path d="${leafy(r, front, 34, 52, 40, 30, 300)}" style="fill:var(--m3)"/>${winterOn() ? xmasTree(332, yAt(front, 332) + 6) : ''}</g>
+    <g class="bg-l3"><path d="${smooth(front)}" style="fill:var(--m3)"/><path d="${trees(r, front, 26, 58, 13)}" style="fill:var(--m3)"/><path d="${leafy(r, front, 34, 52, 40, 30, 300)}" style="fill:var(--m3)"/></g>
     <g class="bg-l4">${meadow(r)}</g>
   </svg>`;
 }
@@ -176,16 +145,16 @@ function parallax() {
 /* ---------- Tag-Nacht-Zyklus (Gold & Eisen) ---------- */
 const PAL = {
   // dunkel: kräftige Naturfarben je Tageszeit – Nachtblau, Morgenrot, Tagesblau, Abendglut
-  night: { sky1: '#040817', sky2: '#0C1A36', sky3: '#1F3B66', sun: '#F3E6C4', mist: '#2A4570', m1: '#1A2A44', m2: '#0F2219', m3: '#07120D', stars: 1 },
-  dawn: { sky1: '#1A1838', sky2: '#6E3260', sky3: '#F08A44', sun: '#FFD58A', mist: '#E59A6E', m1: '#5A4370', m2: '#24402F', m3: '#0F1D14', stars: 0.2 },
-  day: { sky1: '#0D2A4A', sky2: '#2D6E9A', sky3: '#9FCBD8', sun: '#FFF1C2', mist: '#B5D6DE', m1: '#3C6180', m2: '#1F4C30', m3: '#0D2416', stars: 0 },
-  dusk: { sky1: '#1E1238', sky2: '#93305A', sky3: '#FF8A3D', sun: '#FFB25E', mist: '#D0603E', m1: '#4C2A4E', m2: '#22351F', m3: '#10170D', stars: 0.1 },
-  dusk2: { sky1: '#0A0A20', sky2: '#2C1A44', sky3: '#7A3050', sun: '#FF9A5E', mist: '#4C2C50', m1: '#251E3A', m2: '#12221A', m3: '#08110C', stars: 0.6 },
+  night: { sky1: '#081033', sky2: '#1B2A6B', sky3: '#4A4FA3', sun: '#F3E6C4', mist: '#4A5CA8', m1: '#2A3570', m2: '#12392F', m3: '#0A2019', stars: 1 },
+  dawn: { sky1: '#2A1F5C', sky2: '#A03F7E', sky3: '#FF9A4A', sun: '#FFD58A', mist: '#F5A070', m1: '#6E4A92', m2: '#27573A', m3: '#12301E', stars: 0.2 },
+  day: { sky1: '#0C3A70', sky2: '#2480BE', sky3: '#8FD6E8', sun: '#FFF1C2', mist: '#A8DDEA', m1: '#3A6FA0', m2: '#1F6A3A', m3: '#0F3A20', stars: 0 },
+  dusk: { sky1: '#2C1660', sky2: '#C03A72', sky3: '#FF8F3A', sun: '#FFB25E', mist: '#E8694A', m1: '#6A3272', m2: '#2A4F2E', m3: '#152A17', stars: 0.1 },
+  dusk2: { sky1: '#10103A', sky2: '#4A2374', sky3: '#C24A78', sun: '#FF9A5E', mist: '#7A3E80', m1: '#3A2A68', m2: '#164034', m3: '#0B231C', stars: 0.6 },
   // hell: Himmel, Wiesen, Wald – idyllisch, aber Text bleibt lesbar
-  lnight: { sky1: '#9AA8D0', sky2: '#C3CCE6', sky3: '#E6EAF3', sun: '#FFF8E6', mist: '#EEF1F8', m1: '#8E9AB8', m2: '#6F8F78', m3: '#4F6F58', stars: 0.3 },
-  ldawn: { sky1: '#C0A6DA', sky2: '#F4BCA2', sky3: '#FCE5C8', sun: '#FFD98E', mist: '#FFF1E2', m1: '#A898BE', m2: '#7FA272', m3: '#5A8150', stars: 0 },
-  lday: { sky1: '#86BFEA', sky2: '#BFE0F4', sky3: '#EEF7F2', sun: '#FFF4CC', mist: '#F6FBF8', m1: '#8AA8C8', m2: '#6AA460', m3: '#3F7F3C', stars: 0 },
-  ldusk: { sky1: '#9C8FD2', sky2: '#F2A47C', sky3: '#FBDAB0', sun: '#FFC27A', mist: '#FCE8D4', m1: '#A08AB2', m2: '#7A9A62', m3: '#557A44', stars: 0 },
+  lnight: { sky1: '#8FA6F0', sky2: '#C6B6F2', sky3: '#FBD3DE', sun: '#FFF3D0', mist: '#F6E4F2', m1: '#8E93D6', m2: '#62AE8C', m3: '#3F8C68', stars: 0.3 },
+  ldawn: { sky1: '#B795EC', sky2: '#FFAE9C', sky3: '#FFE2AE', sun: '#FFD27A', mist: '#FFEBD6', m1: '#A889D2', m2: '#7DB865', m3: '#4F9848', stars: 0 },
+  lday: { sky1: '#5CB4F5', sky2: '#A6DCFB', sky3: '#E6F8EE', sun: '#FFE99A', mist: '#EEFAF6', m1: '#74A4DC', m2: '#62BC58', m3: '#36963A', stars: 0 },
+  ldusk: { sky1: '#9A80EA', sky2: '#FF9A7C', sky3: '#FFD48E', sun: '#FFB45C', mist: '#FFE0C4', m1: '#A47CC8', m2: '#7CB458', m3: '#4C963E', stars: 0 },
 };
 const KEYS_D = [[0, 'night'], [5, 'night'], [6.5, 'dawn'], [9, 'day'], [16.5, 'day'], [18.5, 'dusk'], [20.5, 'dusk2'], [22, 'night'], [24, 'night']];
 const KEYS_L = [[0, 'lnight'], [5, 'lnight'], [6.5, 'ldawn'], [9, 'lday'], [16.5, 'lday'], [18.5, 'ldusk'], [20.5, 'lnight'], [24, 'lnight']];
@@ -226,7 +195,7 @@ export function applySky() {
   if (sun) {
     const ps = (t - 6) / 14;
     const sy = 460 - Math.sin(Math.PI * Math.max(-0.1, Math.min(1.1, ps))) * 250;
-    sun.setAttribute('transform', `translate(${(30 + 340 * ps).toFixed(1)} ${sy.toFixed(1)})`);
+    sun.setAttribute('transform', `translate(${(130 + 240 * ps).toFixed(1)} ${sy.toFixed(1)})`);
     sun.style.opacity = ps > -0.08 && ps < 1.08 ? 1 : 0;
     const pm = (((t - 20) % 24) + 24) % 24 / 10;
     const my = 460 - Math.sin(Math.PI * Math.max(-0.1, Math.min(1.1, pm))) * 220;
