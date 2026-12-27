@@ -1,3 +1,4 @@
+import { setFigure } from './athlete.js';
 import './android.js';
 import { state, save } from './store.js';
 import { views, globalActions, showOnboarding } from './views.js';
@@ -143,6 +144,7 @@ function renderMini() {
 
 /* ---------- Design ---------- */
 function applyTheme() {
+  setFigure(state.settings.figure);
   applySky();
   applyAccent();
   applyWinter();

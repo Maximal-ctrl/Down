@@ -63,7 +63,7 @@ function seg(A, B, prof, { from = 0, to = 1, side = 0, inset = 0, steps = 9, gro
 }
 
 // Körperprofile (Halbbreiten in Einheiten ≈ 2 cm)
-const PROF = {
+const PROF_M = {
   torso: [[0, 7.6, 6.6], [0.12, 8.6, 6.2], [0.3, 6.1, 5.6], [0.52, 7.2, 7.0], [0.72, 8.4, 9.8], [0.88, 8.0, 8.2], [1, 5.6, 5.2]],
   thigh: [[0, 6.6, 6.8], [0.22, 7.8, 6.8], [0.55, 6.8, 5.6], [0.85, 4.9, 4.3], [1, 4.1, 3.8]],
   shin: [[0, 3.9, 3.9], [0.22, 3.4, 5.6], [0.45, 3.1, 5.1], [0.8, 2.2, 2.6], [1, 2, 2.2]],
@@ -72,6 +72,18 @@ const PROF = {
   neck: [[0, 3.8, 3.9], [1, 3.0, 3.1]],
   delt: [[0, 3.2, 3.4], [0.35, 6.0, 6.4], [0.75, 5.6, 6.0], [1, 4.4, 4.8]],
 };
+const PROF_W = {
+  torso: [[0, 7.7, 6.2], [0.12, 8.4, 5.8], [0.32, 5.1, 4.8], [0.52, 5.6, 5.6], [0.72, 6.3, 7.7], [0.88, 6.1, 6.5], [1, 4.4, 4.2]],
+  thigh: [[0, 6.6, 6.6], [0.22, 7.3, 6.5], [0.55, 6.0, 5.2], [0.85, 4.3, 3.9], [1, 3.7, 3.4]],
+  shin: [[0, 3.5, 3.5], [0.22, 3.0, 4.8], [0.45, 2.7, 4.4], [0.8, 1.9, 2.3], [1, 1.8, 2.0]],
+  upper: [[0, 3.9, 4.2], [0.18, 4.0, 4.4], [0.55, 3.7, 3.9], [0.85, 2.8, 3.0], [1, 2.5, 2.6]],
+  fore: [[0, 2.8, 2.9], [0.25, 3.1, 2.9], [0.7, 2.1, 2.0], [1, 1.6, 1.6]],
+  neck: [[0, 3.0, 3.1], [1, 2.4, 2.5]],
+  delt: [[0, 2.4, 2.6], [0.35, 4.4, 4.7], [0.75, 4.1, 4.3], [1, 3.3, 3.5]],
+};
+// Welche Figur gezeichnet wird (Profil → Aussehen): 'm' oder 'w'
+let PROF = PROF_M, W = false;
+export function setFigure(v) { W = v === 'w'; PROF = W ? PROF_W : PROF_M; }
 
 // Wo welcher Muskel sitzt: [Segment, Seite(1=N/-1=M), von, bis, Muskeln]
 const ZONES = [
@@ -160,6 +172,7 @@ export function athlete(j, { lv = {}, tension = 0.5, uid = 'a', gearBack = '', g
   const torso = part('torso', j.hip, addv(j.sh, torsoDir, 2.2), PROF.torso, 'skin', { bend: j.bend || 0 });
   const neck = part('neck', addv(j.sh, torsoDir, -0.5), neckTop, PROF.neck);
   const shortsT = shorts ? part('torso', j.hip, j.sh, PROF.torso, 'shorts', { from: -0.02, to: 0.24, grow: 0.4, bend: j.bend || 0 }) : null;
+  const top = W ? part('torso', j.hip, j.sh, PROF.torso, 'shorts', { from: 0.56, to: 0.95, grow: 0.35, bend: j.bend || 0 }).svg : '';
   const shortsN = shorts ? part('thigh', j.hip, j.knee, PROF.thigh, 'shorts', { from: -0.12, to: 0.36, grow: 0.45 }) : null;
   const shortsF = shorts ? part('thigh', j.hip, j.knee2, PROF.thigh, 'shorts', { from: -0.12, to: 0.36, grow: 0.45 }) : null;
 
@@ -171,7 +184,7 @@ export function athlete(j, { lv = {}, tension = 0.5, uid = 'a', gearBack = '', g
   const joint = (p, r) => `<circle cx="${f(p[0])}" cy="${f(p[1])}" r="${r}" class="joint"/>`;
 
   // Kopf (lokal gezeichnet, Gesicht nach rechts)
-  const head = `<g transform="translate(${f(headC[0])} ${f(headC[1])}) rotate(${f(headAng)})${flip ? ' scale(-1 1)' : ''}">
+  const head = `<g transform="translate(${f(headC[0])} ${f(headC[1])}) rotate(${f(headAng)})${flip ? ' scale(-1 1)' : ''}">${W ? '<path d="M-3.6 -6C-9 -8 -11.8 -2.4 -9.8 5.4C-8.8 3.8 -7.2 2 -6.2 -.4C-5.4 -2 -4.4 -3.6 -3.6 -6Z" class="hair"/>' : ''}
     <path d="M-5.2 -1.5 C-5.6 -6.4 -2 -8.2 1 -7.9 C4.6 -7.6 6 -4.6 5.8 -1.4 C6.6 -0.6 6.8 0.6 6 1.2 C5.8 3.4 4.8 5.6 2.6 6.4 C0.6 7 -1.6 6.6 -3.2 5.6 C-5.2 4 -5.6 1.4 -5.2 -1.5Z" fill="url(#${uid}hd)" class="skin"/>
     <path d="M-5.4 -0.6 C-6 -6 -2.6 -8.6 1.2 -8.3 C4.4 -8.1 6.2 -6 6 -3.2 C4.6 -4.8 2 -5 0 -4.4 C-1.6 -3.2 -2.6 -1.4 -3.4 0.4 Z" class="hair"/>
     <ellipse cx="-2.2" cy="0.8" rx="1.3" ry="1.9" class="ear"/>
@@ -190,19 +203,23 @@ export function athlete(j, { lv = {}, tension = 0.5, uid = 'a', gearBack = '', g
     body: `${gearBack}
       <g class="far">${legFar.map((p) => p.svg).join('')}${shorts ? shortsF.svg : ''}${foot(j.ankle2, j.knee2)}
         ${delt(j.sh, j.elbow2)}${armFar.map((p) => p.svg).join('')}${fist(j.hand2, j.elbow2)}</g>
-      ${neck.svg}${torso.svg}${glow(torso)}${torsoLines}
+      ${neck.svg}${torso.svg}${top}${glow(torso)}${W ? '' : torsoLines}
       ${head}
-      ${legNear.map((p) => p.svg + glow(p)).join('')}${joint(j.knee, 3.7)}${thighLines}${shinLines}${shorts ? shortsT.svg + shortsN.svg : ''}${foot(j.ankle, j.knee)}
+      ${legNear.map((p) => p.svg + glow(p)).join('')}${joint(j.knee, W ? 3.2 : 3.7)}${thighLines}${shinLines}${shorts ? shortsT.svg + shortsN.svg : ''}${foot(j.ankle, j.knee)}
       ${gearHand}
-      ${armNear.map((p) => p.svg + glow(p)).join('')}${joint(j.elbow, 3.2)}${upperLines}${delt(j.sh, j.elbow)}${fist(j.hand, j.elbow)}
+      ${armNear.map((p) => p.svg + glow(p)).join('')}${joint(j.elbow, W ? 2.5 : 3.2)}${upperLines}${delt(j.sh, j.elbow)}${fist(j.hand, j.elbow)}
       ${gearFront}`,
   };
 }
 
 /* ---------------- Vorderansicht ---------------- */
-const FP = {
+const FP_M = {
   torso: [[0, 8.6, 8.6], [0.14, 9.2, 9.2], [0.38, 7.6, 7.6], [0.6, 9.2, 9.2], [0.84, 11.2, 11.2], [1, 8.6, 8.6]],
   neck: [[0, 4.4, 4.4], [1, 3.2, 3.2]],
+};
+const FP_W = {
+  torso: [[0, 8.8, 8.8], [0.14, 9.2, 9.2], [0.4, 6.2, 6.2], [0.6, 7.2, 7.2], [0.84, 8.9, 8.9], [1, 6.9, 6.9]],
+  neck: [[0, 3.4, 3.4], [1, 2.5, 2.5]],
 };
 const FZ = [
   ['thigh', 0.12, 0.88, ['quad', 'adduktoren', 'beinbeuger', 'gesaess', 'gesaess_m']], ['shin', 0.08, 0.6, ['waden', 'tibialis']],
@@ -210,7 +227,8 @@ const FZ = [
 ];
 /** Athlet von vorn (bzw. hinten). j: c = Becken, lean, hands/ankles [links, rechts] … bereits gelöste Gelenke */
 export function athleteFront(j, { lv = {}, tension = 0.5, uid = 'a', back = false, gearBack = '', gearFront = '' } = {}) {
-  const defs = [];
+  const defs = [], FP = W ? FP_W : FP_M;
+  if (W) j = { ...j, shs: j.shs.map((p) => addv(j.sh, sub(p, j.sh), 0.84)) }; // schmalere Schultern
   let gi = 0;
   const part = (name, A, B, prof, cls = 'skin', opt = {}) => {
     const s = seg(A, B, prof, opt), id = `${uid}g${gi++}`;
@@ -233,23 +251,24 @@ export function athleteFront(j, { lv = {}, tension = 0.5, uid = 'a', back = fals
     const sh = part('thigh', j.hips[i], j.knees[i], PROF.thigh, 'shorts', { from: -0.12, to: 0.4, grow: 0.45 });
     const a = j.ankles[i], o = i ? 1 : -1, y = Math.min(a[1] + 1.6, 100.4);
     const foot = `<path d="M${f(a[0] - 2.4)} ${f(a[1] - 1)}Q${f(a[0] - 3 + o)} ${f(y + 0.6)} ${f(a[0] - 2.6 + o * 1.5)} ${f(y + 0.6)}H${f(a[0] + 2.6 + o * 1.5)}Q${f(a[0] + 3 + o)} ${f(y + 0.6)} ${f(a[0] + 2.4)} ${f(a[1] - 1)}Z" class="shoe"/>`;
-    return thigh.svg + glow(thigh) + shin.svg + glow(shin) + `<circle cx="${f(j.knees[i][0])}" cy="${f(j.knees[i][1])}" r="3.6" class="joint"/>` + foot + sh.svg;
+    return thigh.svg + glow(thigh) + shin.svg + glow(shin) + `<circle cx="${f(j.knees[i][0])}" cy="${f(j.knees[i][1])}" r="${W ? 3.1 : 3.6}" class="joint"/>` + foot + sh.svg;
   };
   const arm = (i) => {
     const S = j.shs[i], E = j.elbows[i], H = j.hands[i], d = unit(sub(E, S)), hd2 = unit(sub(H, E));
     const u = part('upper', S, E, PROF.upper), fo = part('fore', E, H, PROF.fore), de = part('delt', addv(S, d, -3), addv(S, d, 7), PROF.delt);
     const c = addv(H, hd2, 1.2);
-    return u.svg + glow(u) + fo.svg + glow(fo) + `<circle cx="${f(E[0])}" cy="${f(E[1])}" r="3.1" class="joint"/>` + de.svg + glow(de) + `<circle cx="${f(c[0])}" cy="${f(c[1])}" r="2.4" class="hand"/>`;
+    return u.svg + glow(u) + fo.svg + glow(fo) + `<circle cx="${f(E[0])}" cy="${f(E[1])}" r="${W ? 2.4 : 3.1}" class="joint"/>` + de.svg + glow(de) + `<circle cx="${f(c[0])}" cy="${f(c[1])}" r="2.4" class="hand"/>`;
   };
   defs.push(`<radialGradient id="${uid}hd" cx=".35" cy=".3" r=".8"><stop offset="0" class="sk-hi"/><stop offset=".55" class="sk-mid"/><stop offset="1" class="sk-lo"/></radialGradient>`);
-  const head = `<g transform="translate(${f(hc[0])} ${f(hc[1])}) rotate(${f((hr * 180) / Math.PI)})">
+  const head = `<g transform="translate(${f(hc[0])} ${f(hc[1])}) rotate(${f((hr * 180) / Math.PI)})">${W && !back ? '<circle cx="0" cy="-9" r="2.9" class="hair"/>' : ''}
     <ellipse cx="-5.5" cy=".6" rx="1.1" ry="1.8" class="ear"/><ellipse cx="5.5" cy=".6" rx="1.1" ry="1.8" class="ear"/>
     <path d="M-5.4 -1.6C-5.6 -6.6 -2.6 -8 0 -8S5.6 -6.6 5.4 -1.6C5.4 2.6 3 6.6 0 6.6S-5.4 2.6 -5.4 -1.6Z" fill="url(#${uid}hd)" class="skin"/>
+    ${W && back ? '<path d="M-2 -5C-3 2 -2.4 8 0 11C2.4 8 3 2 2 -5Z" class="hair tail"/>' : ''}
     ${back ? '<path d="M-5.7 0C-6 -6.8 -2.8 -8.6 0 -8.6S6 -6.8 5.7 0C5 3 3 4.6 0 4.6S-5 3 -5.7 0Z" class="hair"/>'
     : `<path d="M-5.7 -1C-6.2 -6.8 -2.8 -8.6 0 -8.6S6.2 -6.8 5.7 -1C4.8 -3.6 3.4 -4.6 0 -4.6S-4.8 -3.6 -5.7 -1Z" class="hair"/>
     <ellipse cx="${f(-2 + tx)}" cy="0" rx=".55" ry=".5" class="eye"/><ellipse cx="${f(2 + tx)}" cy="0" rx=".55" ry=".5" class="eye"/><path d="M${f(-1.3 + tx)} 3.6Q${f(tx)} 4.1 ${f(1.3 + tx)} 3.6" class="mdef"/>`}</g>`;
   const armsFront = j.armsBack ? '' : arm(0) + arm(1);
-  const body = `${gearBack}${j.armsBack && !back ? arm(0) + arm(1) : ''}${neck.svg}${limb(0)}${limb(1)}${torso.svg}
+  const body = `${gearBack}${j.armsBack && !back ? arm(0) + arm(1) : ''}${neck.svg}${limb(0)}${limb(1)}${torso.svg}${W ? part('torso', j.c, j.sh, FP.torso, 'shorts', { from: 0.5, to: 0.93, grow: 0.3 }).svg : ''}
       ${act(torso, 0.62, 0.9, back ? ['lat', 'trapez_m', 'trapez_o'] : ['brust_m', 'brust_o'], -1.8)}${act(torso, 0.1, 0.52, back ? ['ruecken_u'] : ['bauch', 'obliques'], -2)}
       ${part('torso', j.c, j.sh, FP.torso, 'shorts', { from: -0.06, to: 0.2, grow: 0.3 }).svg}${head}${back && j.armsBack ? arm(0) + arm(1) : armsFront}${gearFront}`;
   return { defs: defs.join(''), body };
