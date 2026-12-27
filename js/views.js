@@ -922,7 +922,7 @@ const historyView = {
           <div><b>${m.toLocaleDateString('de-DE', { month: 'long', year: 'numeric' })}</b><small>${monthCount} ${monthCount === 1 ? 'Training' : 'Trainings'}</small></div>
           <button class="icon-btn" data-act="m-next">${icon('chev')}</button></div>
         <div class="cal">${['M', 'D', 'M', 'D', 'F', 'S', 'S'].map((d) => `<span class="dh">${d}</span>`).join('')}${cells}</div>
-        ${(() => { const gm = (state.goals || []).filter((g) => !g.achievedAt && new Date(g.deadline).getMonth() === m.getMonth() && new Date(g.deadline).getFullYear() === m.getFullYear()); return gm.length ? `<div class="cal-goals">${gm.map((g) => `<button class="cal-goal" data-go="/goals"><i></i>${fmtDate(g.deadline, { day: 'numeric', month: 'short' })} · ${esc(goalTitle(g))}</button>`).join('')}</div>` : `<div class="cal-legend"><span><i class="lg-on"></i>Training</span><span><i class="lg-act"></i>Cardio</span><span><i class="lg-goal"></i>Ziel-Frist</span><span>Tag antippen = Tagebuch</span></div>`; })()}
+        ${(() => { const gm = (state.goals || []).filter((g) => !g.achievedAt && new Date(g.deadline).getMonth() === m.getMonth() && new Date(g.deadline).getFullYear() === m.getFullYear()); return gm.length ? `<div class="cal-goals">${gm.map((g) => `<button class="cal-goal" data-go="/goals"><i></i>${fmtDate(g.deadline, { day: 'numeric', month: 'short' })} · ${esc(goalTitle(g))}</button>`).join('')}</div>` : `<div class="cal-legend"><span><i class="lg-on"></i>Training</span><span><i class="lg-act"></i>Cardio</span><span><i class="lg-goal"></i>Ziel-Frist</span></div>`; })()}
         ${moodStrip(m)}
       </section>
       ${journalBlock()}

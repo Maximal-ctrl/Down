@@ -102,7 +102,7 @@ export function activitySheet(existing = null) {
 export function activityCard(a) {
   const post = state.posts.find((p) => p.activityId === a.id);
   return `<button class="card act-card" data-act="activity" data-id="${esc(a.id)}">
-    <span class="act-ic">${icon(QUICK.find((q) => q[1] === a.exId)?.[2] || 'run')}</span>
+    <span class="act-ic">${icon(QUICK.find((q) => q[1] === a.exId)?.[2] || (a.mob ? 'yoga' : a.mini ? 'bolt' : 'run'))}</span>
     <span class="act-t"><b>${esc(a.name)}</b><small>${[relDay(a.ts), fmtTime(a.ts), esc(actLine(a))].filter(Boolean).join(' · ')}</small></span>
     ${post ? `<span class="badge">${icon('drop')}</span>` : ''}${icon('chev', 'faint')}</button>`;
 }

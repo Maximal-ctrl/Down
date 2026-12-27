@@ -1,7 +1,7 @@
 /* ============ Down – Athlet & Anatomie ============ */
 :root {
   --skin-hi: #E9B58C; --skin: #C98A5E; --skin-lo: #7A4A2C;
-  --hair: #2A1A10; --shorts: #8E1F1A; --shorts-hi: #B8352C; --shorts-lo: #4E0F0C;
+  --hair: #3B2517; --shorts: #8E1F1A; --shorts-hi: #B8352C; --shorts-lo: #4E0F0C;
   --iron-hi: #6B665F; --iron: #34312D; --iron-lo: #121110;
   --steel: #B9B4AA; --pad: #6E1E19; --pad-hi: #95302A;
   --floor-a: #2A2520; --floor-b: #14110E;
@@ -25,6 +25,7 @@
 .move-svg .delt, .move-svg circle.skin { fill: var(--skin); }
 .move-svg .far { filter: brightness(.62) saturate(.9); }
 .move-svg .hair { fill: var(--hair); }
+[data-theme="dark"] .move-svg .hair { stroke: rgba(255, 225, 190, .22); stroke-width: .3; }
 .move-svg .ear { fill: var(--skin); stroke: var(--skin-lo); stroke-width: .3; }
 .move-svg .brow { stroke: var(--hair); stroke-width: .7; stroke-linecap: round; }
 .move-svg .mdef { fill: none; stroke: var(--skin-lo); stroke-width: .4; stroke-linecap: round; opacity: .75; }

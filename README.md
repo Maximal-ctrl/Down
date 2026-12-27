@@ -18,7 +18,7 @@ Oldschool-Eisen mit Natur: Berge, Tannenwald, Sonne und Mond in Gold- und Eisent
 - **Länge & Mix frei wählbar:** 7, 14 oder 30 Tage – oder „Mein Programm“ aus Kraft- und Mobilitätsbereichen mit 5, 10 oder 15 Minuten. Freiwilliger Kurz-Check am Anfang, in der Mitte und am Ende zeigt den Unterschied.
 - **Rund ums Krafttraining:** „Aufwärmen, 3 Minuten“ vor dem ersten Satz und „Runterkommen, 5 Minuten“ danach, passend zu den trainierten Muskeln.
 - **Passende Figuren** für 95 Übungen ohne Geräte in der Übungsliste.
-- **Zusammen:** Programme als Link verschicken, Freunde machen mit einem Tipp mit.
+- **Zusammen:** Programme als Link verschicken; geteilte Einheiten haben im Feed einen Knopf „Mitmachen“.
 - **„Heute anpassen“:** Bausteine der Startseite ausblenden und sortieren.
 - **Schneller Verlauf:** lange Verläufe laden beim Scrollen nach.
 - **Figur wählbar:** Eine Frau oder ein Mann macht dir alle Übungen vor (Profil → Aussehen).

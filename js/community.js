@@ -1,5 +1,6 @@
 // Community: öffentlicher Feed, Profile, Freunde und Gruppen.
 // Alles läuft über das Konto (Supabase); ohne Konto bleibt das Freunde-per-Link-System.
+import { parseJoin } from './program.js';
 import { state, save, uid } from './store.js';
 import { getExercise, MUSCLES } from './exercises.js';
 import { weekStart } from './stats.js';
@@ -14,6 +15,7 @@ import { miniBodies } from './minibody.js';
 
 import { QUICK } from './activity.js';
 const KIND = { workout: ['Krafttraining', 'dumbbell'], activity: ['Cardio & Sport', 'run'], circuit: ['Zirkel', 'circuit'] };
+const kindIcon = (p) => (p.kind === 'activity' && (QUICK.find(([n, id]) => n.toLowerCase() === String(p.stats?.name || '').toLowerCase() || id === p.detail?.exId)?.[2] || (p.detail?.exId === 'x-mobility' ? 'yoga' : ''))) || (KIND[p.kind] || KIND.workout)[1];
 const LIFTS = ['Bankdrücken', 'Kniebeuge', 'Kreuzheben', 'Schulterdrücken'];
 const fromKg = (v) => (state.settings.unit === 'lbs' ? v * 2.20462 : v);
 const meId = () => currentUser()?.id || '';
@@ -80,8 +82,7 @@ export function feedCard(p, { head = true, add = true, fresh = false } = {}) {
   const mine = p.user_id === meId();
   const key = mine ? 'p:' + p.id : 'c:' + p.id;
   const ff = funFact(p.stats, p.detail);
-  const [label, kic0] = KIND[p.kind] || KIND.workout;
-  const kic = p.kind === 'activity' ? (QUICK.find(([n]) => n.toLowerCase() === String(p.stats?.name || '').toLowerCase())?.[2] || kic0) : kic0;
+  const [label] = KIND[p.kind] || KIND.workout, kic = kindIcon(p);
   const name = p.name || users[p.user_id]?.name || 'Athlet';
   const canAdd = !mine && !p.friend && head && add;
   const mood = moodOf(p.stats?.mood);
@@ -106,6 +107,7 @@ export function feedCard(p, { head = true, add = true, fresh = false } = {}) {
     ${p.text ? `<p class="fp-text"><b>${esc(name)}</b> ${esc(p.text)}</p>` : ''}
     <div class="fp-foot">
       <button class="fp-like ${p.liked ? 'on' : ''}" data-act="c-like" data-id="${esc(p.id)}" aria-label="Feuer geben" aria-pressed="${p.liked ? 'true' : 'false'}">${icon('flame')}<b>${p.likes || ''}</b><span>${p.liked ? 'Feuer gegeben' : 'Feuer'}</span></button>
+      ${!mine && p.kind === 'activity' && p.detail?.join && parseJoin(p.detail.join) ? `<button class="fp-imp" data-go="/program/${esc(p.detail.join)}">${icon('bolt')}<span>Mitmachen</span></button>` : ''}
       ${canImport ? `<button class="fp-imp" data-act="c-import" data-id="${esc(p.id)}" aria-label="Training übernehmen">${icon('download')}<span>Übernehmen</span></button>` : ''}
     </div>
   </article>`;
@@ -577,7 +579,7 @@ function profileHTML(pr, id) {
       ${posts.length ? `<span class="u-view"><button data-act="u-view" data-v="feed" class="${uMode === 'feed' ? 'on' : ''}" aria-label="Feed">${icon('list')}</button><button data-act="u-view" data-v="grid" class="${uMode === 'grid' ? 'on' : ''}" aria-label="Raster">${icon('grid')}</button></span>` : ''}</h2>
     ${posts.length && uMode === 'feed' ? posts.slice(0, 15).map((p) => feedCard(p, { add: false })).join('') : posts.length ? `<div class="u-grid">${posts.map((p) => {
       const key = mine ? 'p:' + p.id : 'c:' + p.id;
-      const [, ic] = KIND[p.kind] || KIND.workout;
+      const ic = kindIcon(p);
       return `<button class="u-cell" data-act="u-post" data-id="${esc(p.id)}">${p.photo ? `<img data-photo="${esc(key)}" alt="">` : `<span class="k-${esc(p.kind || 'workout')}">${icon(ic)}<small>${esc(p.stats?.name || '')}</small></span>`}</button>`;
     }).join('')}</div>` : `<div class="empty small"><p>${mine ? 'Noch nichts gepostet. Nach dem nächsten Training: „Posten“.' : 'Noch keine Beiträge.'}</p></div>`}`;
 }

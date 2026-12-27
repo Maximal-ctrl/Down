@@ -303,6 +303,7 @@ function addCount(p, n) {
 /* ---------- Gemeinsam: Programm als Link weitergeben (steckt komplett im Link, kein Server nötig) ---------- */
 export const joinCode = (p) => ['mit-' + p.key, N(p), p.level, ...(p.key === 'hundred' ? [p.item] : p.key === 'own' ? [p.min, p.mix.map((x) => x[0] + x.slice(2)).join('-')] : [])].join('_');
 export function parseJoin(code) {
+  if (!/^mit-[\w-]{1,120}$/.test(code)) return null;
   const [k, days, level, a, b] = String(code).replace(/^mit-/, '').split('_');
   const p = { key: k, days: +days, level: +level };
   if (![7, 14, 30].includes(p.days) || ![0, 1, 2].includes(p.level)) return null;
