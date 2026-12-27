@@ -2,7 +2,6 @@
    DOWN – Oldschool Iron
    Warmes Eisen-Schwarz bei Nacht, Gym-Plakat-Papier bei Tag.
    ===================================================================== */
-@font-face { font-family: 'Oswald'; src: url('../fonts/oswald.woff2') format('woff2'); font-weight: 200 700; font-display: swap; }
 @font-face { font-family: 'Anton'; src: url('../fonts/anton.woff2') format('woff2'); font-weight: 400; font-display: swap; }
 
 :root {
@@ -17,7 +16,7 @@
   --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", "Segoe UI", Roboto, system-ui, sans-serif;
   --font-cond: var(--font);
   --font-display: var(--font);
-  --font-brand: 'Anton', 'Oswald', Impact, 'Arial Narrow', sans-serif;
+  --font-brand: 'Anton', Impact, 'Arial Narrow', sans-serif;
   --safe-t: env(safe-area-inset-top, 0px); --safe-b: env(safe-area-inset-bottom, 0px);
   --tabs-h: 76px;
   --shadow: 0 14px 34px -16px rgba(0, 0, 0, .7);
@@ -30,7 +29,7 @@
 }
 [data-theme="light"] {
   --bg: #F3F1EC; --surface: #FFFFFF; --surface-2: #F1EFEA; --surface-3: #E3E0D9;
-  --text: #1B1916; --muted: rgba(27, 25, 22, .62); --faint: rgba(27, 25, 22, .42);
+  --text: #1B1916; --muted: rgba(27, 25, 22, .62); --faint: rgba(27, 25, 22, .54);
   --line: rgba(27, 25, 22, .09); --line-2: rgba(27, 25, 22, .18);
   --red: #9E2A20; --ok: #4E7A3A; --warn: #A96F0E; --danger: #B23A26; --violet: #6E4FA8; --blue: #355F82;
   --ink: #1B1916; --paper: #FFFFFF;
@@ -1877,7 +1876,7 @@ body[data-view]:not([data-view="home"]) #bg { opacity: .3; }
 .pg-check { margin-top: 12px; } .pg-ch { display: flex; flex-direction: column; margin-bottom: 12px; } .pg-ch b { font: 650 16px var(--font); } .pg-ch small, .pg-check p { color: var(--muted); font-size: 13.5px; } .pg-check p { margin: 0; }
 .pg-check .pg-facts { margin-bottom: 10px; } .pg-check .pg-facts button { flex: 1; padding: 12px 6px; border-radius: 16px; background: color-mix(in srgb, var(--text) 6%, transparent); display: flex; flex-direction: column; align-items: center; gap: 1px; } .pg-check .pg-facts button:disabled { opacity: .45; }
 /* Verknüpfungen neben Überschriften und Text direkt auf dem Bild: immer lesbar */
-h2.sec > .link, h2.sec .sec-r > .link { padding: 6px 13px; border-radius: 99px; background: var(--surface); font-size: 14px; }
+h2.sec > .link, h2.sec .sec-r > .link { position: relative; padding: 7px 14px; border-radius: 99px; background: var(--surface); font-size: 14px; }
 .hb-private, #view > .fine { color: color-mix(in srgb, var(--text) 74%, transparent); }
 .hb-tools .btn-soft { background: var(--surface); }
 [data-theme="light"] #bg::before { background: linear-gradient(180deg, rgba(243, 241, 236, .16), rgba(243, 241, 236, .04) 30%, rgba(243, 241, 236, .5) 78%) !important; }
@@ -1892,3 +1891,8 @@ h2.sec > .link, h2.sec .sec-r > .link { padding: 6px 13px; border-radius: 99px; 
 #view .pk-fbtn:not(.on) { background: var(--surface); }
 /* Schwebende Leisten: Glas, aber der Text darunter schimmert nicht mehr lesbar durch */
 .mini { background: color-mix(in srgb, var(--surface) 90%, transparent) !important; }
+.home-edit { display: flex; margin: 26px auto 6px; background: var(--surface) !important; color: var(--muted); }
+.no-quote { height: 10px; }
+.he-p { margin: -6px 0 14px; } .he-list { background: color-mix(in srgb, var(--text) 5%, transparent); box-shadow: none; margin-bottom: 14px; }
+.he-row { padding: 8px 14px 8px 18px; gap: 6px; } .he-row .switch { margin-left: 6px; } .he-row .icon-btn { background: none; width: 40px; height: 44px; } .he-row .icon-btn:disabled { opacity: .25; } .he-row .up svg { transform: rotate(-90deg); } .he-row .down svg { transform: rotate(90deg); }
+h2.sec > .link::after, .switch::before, .exs-title::after { content: ''; position: absolute; inset: -8px; } .exs-title { position: relative; }

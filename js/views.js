@@ -123,7 +123,7 @@ function prCard() {
   if (!pick) return '';
   const d = dayDiff(pick.since);
   return `<button class="card pr-card idle" data-go="/exercise/${esc(pick.id)}">
-    <div class="pr-head"><span class="pr-tag">${icon('target')} Rekord wartet</span><small>seit ${d} ${d === 1 ? 'Tag' : 'Tagen'}</small></div>
+    <div class="pr-head"><span class="pr-tag">${icon('target')} Rekord wartet</span><small>${d ? `seit ${d} ${d === 1 ? 'Tag' : 'Tagen'}` : 'seit heute'}</small></div>
     <div class="pr-row"><span><b>${esc(pick.ex.name)}</b><small>Bestwert: ${esc(pick.best || '–')}</small></span>${icon('chev')}</div>
     <p class="pr-line">${d < 7 ? 'Der nächste Rekord liegt schon bereit. Hol ihn dir.' : `${d} Tage ohne neuen Rekord. Zeit, ihn zu brechen.`}</p>
   </button>`;
@@ -455,35 +455,17 @@ function nextPlanHint() {
 
 const newsDot = () => { const n = friendNews(); return n ? `<i class="qk-dot" aria-label="${n} neue Beiträge von Freunden">${n > 9 ? '9+' : n}</i>` : ''; };
 
-const home = {
-  render() {
-    const s = state.settings;
-    const wk = thisWeekCount(), goal = s.weeklyGoal, st = streak();
-    const q = quoteOfDay(quoteShift);
-    const routines = state.routines.slice(0, 4);
-    return `
-    <div class="home-top">
-      <div><div class="eyebrow">${fmtDate(Date.now(), { weekday: 'long', day: 'numeric', month: 'long' })}</div>
-      <h1 class="title">${s.name ? esc(s.name) : greeting()}</h1></div>
-      <button class="ava-btn" data-go="/profile" aria-label="Profil">${avatarHTML(s.name, myAvatar(), '', icon('user'))}</button>
-    </div>
-
-    <button class="mindset" data-act="next-quote" aria-label="Nächster Spruch">
-      <p>„${esc(q)}“</p><small>Antippen für den nächsten</small></button>
-
-    ${state.active ? `<button class="card resume" data-go="/active">
-      <span class="pulse"></span><div><b>Training läuft</b><small>${esc(state.active.name)} · <span data-elapsed></span></small></div>${icon('chev')}</button>`
-      : state.circuit?.phase === 'run' ? `<button class="card resume" data-go="/circuit"><span class="pulse"></span><div><b>Zirkel läuft</b><small>${esc(state.circuit.name)} · Runde ${state.circuit.rounds + 1}</small></div>${icon('chev')}</button>`
-      : `<button class="btn btn-primary wide lg start" data-act="quick">${icon('play')} Training starten</button>${nextPlanHint()}`}
-    <div class="pg-list home">${programCard()}</div>
-    <div class="quick-row">
+/* Bausteine von „Heute“ – Reihenfolge und Sichtbarkeit wählt jeder selbst (settings.homeOrder / homeHide) */
+const HOME = {
+  quick: ['Schnellzugriff', () => `<div class="quick-row">
       <button class="qk" data-act="activity-new">${icon('run')}<span>Cardio</span></button>
       <button class="qk" data-go="/circuit">${icon('circuit')}<span>Zirkel</span></button>
       <button class="qk" data-go="/program">${icon('home')}<span>Zuhause</span></button>
       <button class="qk" data-go="/friends">${icon('globe')}<span>Community</span>${newsDot()}</button>
-    </div>
-
-    <section class="card hero">
+    </div>`],
+  week: ['Diese Woche', () => {
+    const wk = thisWeekCount(), goal = state.settings.weeklyGoal, st = streak();
+    return `<section class="card hero">
       <div class="hero-row">
         <div class="hero-ring">${ring(wk / goal, 96, 9)}<div class="ring-txt"><b>${wk}</b><span>von ${goal}</span></div></div>
         <div class="hero-txt">
@@ -493,24 +475,64 @@ const home = {
         </div>
       </div>
       ${weekStrip()}
-    </section>
-
-    ${eveningCard()}
-    ${habitsCard()}
-    ${recapCard()}
-    ${appOutdated() ? `<a class="card empty-cta app-upd" href="${APK_DIRECT}" rel="noopener">${icon('download')}<div><b>Neue App-Version</b><small>Mit Gewohnheits-Erinnerungen zur Wunschzeit. Tippen zum Laden – Daten bleiben.</small></div>${icon('chev')}</a>` : ''}
-    ${prCard()}
-
-    ${goalsSection()}
-
-    <h2 class="sec">Pläne <button class="link" data-go="/training">Alle</button></h2>
+    </section>${recapCard()}`;
+  }],
+  diary: ['Tagebuch am Abend', () => eveningCard()],
+  habits: ['Gewohnheiten', () => habitsCard()],
+  record: ['Rekord wartet', () => prCard()],
+  goals: ['Ziele', () => goalsSection()],
+  plans: ['Pläne', () => {
+    const routines = state.routines.slice(0, 4);
+    return `<h2 class="sec">Pläne <button class="link" data-go="/training">Alle</button></h2>
     ${routines.length ? `<div class="rt-scroll">${routines.map((r) => `<div class="card rt-mini">
-        <b>${esc(r.name)}</b><small>${r.exercises.length} ${r.exercises.length === 1 ? "Übung" : "Übungen"}</small>
+        <b>${esc(r.name)}</b><small>${r.exercises.length} ${r.exercises.length === 1 ? 'Übung' : 'Übungen'}</small>
         <button class="btn btn-soft sm" data-act="start-rt" data-id="${r.id}">${icon('play')} Start</button></div>`).join('')}
         <button class="card rt-mini add" data-go="/training">${icon('plus')}<small>Neu</small></button></div>`
-      : `<button class="card empty-cta" data-go="/training">${icon('list')}<div><b>Ersten Plan anlegen</b><small>Oder eine Vorlage nehmen – Push, Pull, Beine.</small></div>${icon('chev')}</button>`}
+      : `<button class="card empty-cta" data-go="/training">${icon('list')}<div><b>Ersten Plan anlegen</b><small>Oder eine Vorlage nehmen – Push, Pull, Beine.</small></div>${icon('chev')}</button>`}`;
+  }],
+};
+const homeOff = (k) => (state.settings.homeHide || []).includes(k);
+function homeOrder() { const all = Object.keys(HOME), o = (state.settings.homeOrder || []).filter((k) => HOME[k]); return [...new Set([...o, ...all])]; }
+function homeEditSheet() {
+  const line = (k, name, i, n) => `<div class="row he-row"><span class="row-txt"><b>${name}</b></span>${i == null ? '' : `<button class="icon-btn sm up" data-act="he-up" data-k="${k}" aria-label="${name} nach oben" ${i ? '' : 'disabled'}>${icon('chev')}</button><button class="icon-btn sm down" data-act="he-down" data-k="${k}" aria-label="${name} nach unten" ${i < n - 1 ? '' : 'disabled'}>${icon('chev')}</button>`}<button class="switch ${homeOff(k) ? '' : 'on'}" role="switch" aria-checked="${!homeOff(k)}" aria-label="${name}" data-act="he-tg" data-k="${k}"></button></div>`;
+  const html = () => { const o = homeOrder(); return `<div class="sheet-title">Heute anpassen</div><p class="muted center he-p">Blende aus, was du nicht brauchst, und sortiere den Rest.</p>
+    <div class="list he-list">${line('quote', 'Spruch')}${o.map((k, i) => line(k, HOME[k][0], i, o.length)).join('')}</div>
+    <button class="btn btn-primary wide" data-act="ok">Fertig</button><button class="btn btn-ghost wide" data-act="he-reset">Zurücksetzen</button>`; };
+  const s = openSheet(html(), { onClose: () => { if (location.hash === '' || location.hash.startsWith('#/home')) refresh(); }, onAction: (a, el, close) => {
+    const S = state.settings, k = el.dataset.k;
+    if (a === 'ok') return close();
+    if (a === 'he-tg') S.homeHide = homeOff(k) ? S.homeHide.filter((x) => x !== k) : [...(S.homeHide || []), k];
+    if (a === 'he-up' || a === 'he-down') { const o = homeOrder(), i = o.indexOf(k), j = i + (a === 'he-up' ? -1 : 1); [o[i], o[j]] = [o[j], o[i]]; S.homeOrder = o; }
+    if (a === 'he-reset') { S.homeOrder = []; S.homeHide = []; }
+    save(true);
+    const b = s.el.querySelector('.sheet'), y = b.scrollTop; b.innerHTML = html(); b.scrollTop = y;
+  } });
+}
+
+const home = {
+  render() {
+    const s = state.settings;
+    const q = quoteOfDay(quoteShift);
+    return `
+    <div class="home-top">
+      <div><div class="eyebrow">${fmtDate(Date.now(), { weekday: 'long', day: 'numeric', month: 'long' })}</div>
+      <h1 class="title">${s.name ? esc(s.name) : greeting()}</h1></div>
+      <button class="ava-btn" data-go="/profile" aria-label="Profil">${avatarHTML(s.name, myAvatar(), '', icon('user'))}</button>
+    </div>
+
+    ${homeOff('quote') ? '<div class="no-quote"></div>' : `<button class="mindset" data-act="next-quote" aria-label="Nächster Spruch">
+      <p>„${esc(q)}“</p><small>Antippen für den nächsten</small></button>`}
+
+    ${state.active ? `<button class="card resume" data-go="/active">
+      <span class="pulse"></span><div><b>Training läuft</b><small>${esc(state.active.name)} · <span data-elapsed></span></small></div>${icon('chev')}</button>`
+      : state.circuit?.phase === 'run' ? `<button class="card resume" data-go="/circuit"><span class="pulse"></span><div><b>Zirkel läuft</b><small>${esc(state.circuit.name)} · Runde ${state.circuit.rounds + 1}</small></div>${icon('chev')}</button>`
+      : `<button class="btn btn-primary wide lg start" data-act="quick">${icon('play')} Training starten</button>${nextPlanHint()}`}
+    <div class="pg-list home">${programCard()}</div>
+    ${appOutdated() ? `<a class="card empty-cta app-upd" href="${APK_DIRECT}" rel="noopener">${icon('download')}<div><b>Neue App-Version</b><small>Mit Gewohnheits-Erinnerungen zur Wunschzeit. Tippen zum Laden – Daten bleiben.</small></div>${icon('chev')}</a>` : ''}
+    ${homeOrder().filter((k) => !homeOff(k)).map((k) => HOME[k][1]()).join('')}
 
     ${backupDue() ? `<button class="card empty-cta" data-act="backup" style="margin-top:12px">${icon('download')}<div><b>Zeit für eine Sicherung</b><small>${state.workouts.length} Trainings – mit einem Tipp sichern.</small></div>${icon('chev')}</button>` : ''}
+    <button class="btn btn-soft sm home-edit" data-act="home-edit">${icon('edit')} Heute anpassen</button>
     `;
   },
   mount() {
@@ -524,6 +546,7 @@ const home = {
     ...programActions,
     'j-today': () => openDay(dayKey(), { onChange: () => refresh() }),
     quick: () => startWorkout(),
+    'home-edit': () => homeEditSheet(),
     'recap-x': (el) => { state.settings.recapSeen = weekStart(Date.now()); save(); el.closest('.recap')?.remove(); },
     'next-quote': () => { quoteShift++; const p = document.querySelector('.mindset p'); if (p) { p.classList.remove('in'); void p.offsetWidth; p.textContent = `„${quoteOfDay(quoteShift)}“`; p.classList.add('in'); } },
     'activity-new': () => activitySheet(),
@@ -836,8 +859,32 @@ function dayOpen(k) {
     onChange: () => refresh(),
   });
 }
+// Lange Verläufe häppchenweise: erst 15 Einträge, der Rest beim Scrollen
+let histN = 15, histIO = null, histLbl = '';
+const histItems = () => [...sortedWorkouts().map((w) => ({ ts: w.start, w })), ...sortedActivities().map((a) => ({ ts: a.ts, a }))].sort((x, y) => y.ts - x.ts);
+function histHTML(items, from, to) {
+  if (!from) histLbl = '';
+  return items.slice(from, to).map((it) => {
+    const label = fmtDate(it.ts, { month: 'long', year: 'numeric' }), h = label !== histLbl ? `<h2 class="sec">${label}</h2>` : '';
+    histLbl = label;
+    return h + (it.w ? workoutCard(it.w) : activityCard(it.a));
+  }).join('');
+}
 const historyView = {
-  mount(root) { showPhotos(root); bindCarousels(root); },
+  mount(root) {
+    showPhotos(root); bindCarousels(root);
+    const end = root.querySelector('#hist-end');
+    if (!end) return;
+    histIO = new IntersectionObserver((es) => {
+      if (!es.some((e) => e.isIntersecting)) return;
+      const items = histItems(), box = document.createElement('div');
+      box.innerHTML = histHTML(items, histN, histN + 15); histN += 15;
+      end.before(box); showPhotos(box); bindCarousels(box);
+      if (histN >= items.length) { histIO.disconnect(); end.remove(); } else { histIO.unobserve(end); histIO.observe(end); }
+    }, { rootMargin: '900px' });
+    histIO.observe(end);
+  },
+  unmount() { histIO?.disconnect(); histIO = null; },
   render(sub) {
     if (sub === 'habits') {
       invalidateHabits();
@@ -867,14 +914,7 @@ const historyView = {
       const fut = dt > now;
       cells += `<${fut ? 'span' : 'button'} class="d ${on ? 'on' : ''} ${ad ? 'act-d' : ''} ${ph ? 'ph-d' : ''} ${je && (je.text || je.mood || je.photo) ? 'jr-d' : ''} ${gl.length ? 'goal-d' : ''} ${dt.toDateString() === now.toDateString() ? 'today' : ''}" ${fut ? '' : `data-act="day" data-d="${k}" aria-label="${dt.toLocaleDateString('de-DE', { day: 'numeric', month: 'long' })}${on ? ', Training' : ''}${jm ? ', ' + jm[2] : ''}"`} ${gl.length ? `title="Ziel: ${esc(gl.map(goalTitle).join(', '))}"` : ''}>${ph ? `<img data-photo="${esc(ph)}" alt="">` : ''}<em>${d}</em>${jm ? `<i class="d-mood">${jm[1]}</i>` : ''}</${fut ? 'span' : 'button'}>`;
     }
-    // Gruppiert nach Monat
-    let groups = '', cur = '';
-    const items = [...ws.map((w) => ({ ts: w.start, w })), ...acts.map((a) => ({ ts: a.ts, a }))].sort((x, y) => y.ts - x.ts);
-    for (const it of items) {
-      const label = fmtDate(it.ts, { month: 'long', year: 'numeric' });
-      if (label !== cur) { cur = label; groups += `<h2 class="sec">${label}</h2>`; }
-      groups += it.w ? workoutCard(it.w) : activityCard(it.a);
-    }
+    const items = histItems(), groups = histHTML(items, 0, histN) + (items.length > histN ? '<div id="hist-end"></div>' : '');
     return `<div class="title-row"><h1 class="title">Verlauf</h1><button class="btn btn-soft sm" data-act="log">${icon('plus')} Nachtragen</button></div>
       ${hvTabs('log')}
       <section class="card cal-card">

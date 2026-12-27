@@ -10,7 +10,7 @@
 
 ## Design
 
-Oldschool-Eisen mit Natur: Berge, Tannenwald, Sonne und Mond in Gold- und Eisentönen. Der Himmel folgt der Uhrzeit (Morgen, Tag, Abend, Nacht), tagsüber hell wie Gym-Plakat-Papier, abends dunkel. Messing ist der Standard-Akzent, Ochsenblut-Rot das Signal. Überschriften in Anton und Oswald (SIL Open Font License, in `fonts/`).
+Oldschool-Eisen mit Natur: Berge, Tannenwald, Sonne und Mond in Gold- und Eisentönen. Der Himmel folgt der Uhrzeit (Morgen, Tag, Abend, Nacht), tagsüber hell wie Gym-Plakat-Papier, abends dunkel. Messing ist der Standard-Akzent, Ochsenblut-Rot das Signal. Überschriften in der Systemschrift, der Schriftzug in Anton (SIL Open Font License, in `fonts/`).
 
 ## Neu in 5.7
 
@@ -22,6 +22,9 @@ Oldschool-Eisen mit Natur: Berge, Tannenwald, Sonne und Mond in Gold- und Eisent
 - **100er-Challenge:** Eine Bewegung, z. B. das Handtuch hinter den Rücken, in kleinen Portionen über den Tag – in 30 Tagen bis auf 100.
 - **102 Mobilitätsübungen** nach Körperbereich mit Suche, Favoriten und spontaner Runde.
 - **Gewohnheit „10 Minuten zu Hause“** hakt sich selbst ab und erinnert zur Wunschzeit.
+- **Zusammen:** Programme als Link verschicken, Freunde machen mit einem Tipp mit.
+- **„Heute anpassen“:** Bausteine der Startseite ausblenden und sortieren.
+- **Schneller Verlauf:** lange Verläufe laden beim Scrollen nach.
 - **Klareres Design:** Systemschrift statt Plakatschrift, größere Rundungen, Kapsel-Knöpfe, weiße bzw. neutrale Flächen; der Naturhintergrund bleibt auf „Heute“ kräftig und tritt sonst zurück.
 
 ## Neu in 5.6
