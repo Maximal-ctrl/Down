@@ -31,7 +31,7 @@ const bar = (t, to, right = '') => `<header class="bar"><button class="icon-btn"
 export function programCard() {
   const s = state.session;
   const resume = s && !s.finished ? `<button class="card pg-now" data-go="/session" style="--c:${esc(s.color || '#22A6A0')}"><span class="pg-ic">${icon('play')}</span><span class="pg-t"><b>${esc(s.title)}</b><small>Unterbrochen bei ${s.i + 1} von ${s.plan.length} – weitermachen</small></span>${icon('chev')}</button>` : '';
-  const cards = running().slice(0, 3).map((p) => {
+  const cards = running().filter((p) => !resume || s.prog?.id !== p.id).slice(0, 3).map((p) => {
     const m = meta(p), d = nextDay(p), t = doneToday(p);
     if (!d) return '';
     if (p.key === 'hundred') {

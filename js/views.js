@@ -469,7 +469,7 @@ const home = {
     </div>
 
     <button class="mindset" data-act="next-quote" aria-label="Nächster Spruch">
-      <p>„${esc(q)}“</p><small>Antippen für den nächsten · Heute zählt.</small></button>
+      <p>„${esc(q)}“</p><small>Antippen für den nächsten</small></button>
 
     ${state.active ? `<button class="card resume" data-go="/active">
       <span class="pulse"></span><div><b>Training läuft</b><small>${esc(state.active.name)} · <span data-elapsed></span></small></div>${icon('chev')}</button>`
