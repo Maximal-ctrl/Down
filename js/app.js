@@ -11,7 +11,6 @@ import { initSync } from './sync.js';
 import { takeAuthRedirect, updatePassword } from './cloud.js';
 import { circuitMini, tickMini } from './circuit.js';
 import { initNotify } from './notify.js';
-import { applyWinter } from './winter.js';
 
 const viewEl = document.getElementById('view');
 let current = null, currentName = '';
@@ -147,7 +146,6 @@ function applyTheme() {
   setFigure(state.settings.figure);
   applySky();
   applyAccent();
-  applyWinter();
 }
 onThemeChange(() => applyAccent());
 window.addEventListener('down:theme', applyTheme);

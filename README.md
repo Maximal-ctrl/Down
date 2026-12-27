@@ -12,8 +12,9 @@
 
 Oldschool-Eisen mit Natur: Berge, Tannenwald, Sonne und Mond in Gold- und Eisentönen. Der Himmel folgt der Uhrzeit (Morgen, Tag, Abend, Nacht), tagsüber hell wie Gym-Plakat-Papier, abends dunkel. Messing ist der Standard-Akzent, Ochsenblut-Rot das Signal. Überschriften in der Systemschrift, der Schriftzug in Anton (SIL Open Font License, in `fonts/`).
 
-## Neu in 5.8
+## Neu in 5.8 und 5.9
 
+- **Farbenfroher Hintergrund:** Kräftigere Himmel, Berge und Wiesen auf allen Seiten; die Weihnachtsdeko ist raus.
 - **Beckenboden:** Achtes Programm, rund 8 Minuten mit Taktansage „Anspannen / Loslassen“; die Haltezeit wächst bis 10 Sekunden.
 - **Mobilität in der Satzpause:** Auf Wunsch schlägt der Pausentimer eine Übung im Stehen für einen Bereich vor, der gerade nicht arbeitet.
 - **Beweglichkeits-Check:** Sechs kurze Selbsttests vom Nacken bis zu den Füßen, Vergleich mit dem letzten Mal und ein 14-Tage-Programm für die zwei schwächsten Bereiche.
@@ -72,7 +73,7 @@ Oldschool-Eisen mit Natur: Berge, Tannenwald, Sonne und Mond in Gold- und Eisent
 - Mini-Körper bei Plänen, Vorlagen und im Verlauf, **Trainings-Fokus** im Profil, Alternativen auf jeder Übungsseite.
 - **Hyrox-Vorlage** und neue Übungen: Yoga, Pilates, Maschinen, Tibialis Raises, Eselstritte, Lat Prayer, Sandsack-Ausfallschritte u. a. – jetzt über 1.600. Die Suche versteht mehr englische Begriffe (z. B. „Hanging Leg Raise“, „Sled Push“, „Wall Sit“).
 - Weiche **Seitenübergänge**, Zurück springt an die alte Scroll-Position, Ziehen zum Aktualisieren im Feed.
-- **Schneller & sicherer:** Module laden vorab, Fotos erst beim Hinscrollen, Schnee braucht weniger Akku, tägliche Zweitkopie deiner Daten als Rettungsanker.
+- **Schneller & sicherer:** Module laden vorab, Fotos erst beim Hinscrollen, tägliche Zweitkopie deiner Daten als Rettungsanker.
 - Viele Feinschliffe: Avatare mittig, Muskelnamen nicht mehr abgeschnitten, richtige Sport-Symbole, „Bahnen“ statt „Schritte“ beim Schwimmen u. v. m.
 
 ## Neu in 5.2
@@ -96,7 +97,6 @@ Oldschool-Eisen mit Natur: Berge, Tannenwald, Sonne und Mond in Gold- und Eisent
 - **Training übernehmen:** Bei Beiträgen anderer „Übernehmen“ tippen → als Plan speichern, sofort genau so trainieren oder einen Zirkel übernehmen (Gewichte werden in deine Einheit umgerechnet).
 - **Profil-Feed:** Auf jedem Profil siehst du, wie die Person zuletzt trainiert hat – mit Fotos, Übungen und Stimmung (umschaltbar auf Raster).
 - **Stimmung beim Posten:** 🔥 Brutal gut, 💪 Stark, 🙂 Solide, 🏆 Stolz, 😮‍💨 Zäh, 😴 Müde, 🤕 Angeschlagen, 💩 Mies.
-- **Weihnachten:** Lichterkette, geschmückter Baum und Zipfelmütze – bis Silvester, danach automatisch weg.
 
 ## Neu in 5.0
 
@@ -107,7 +107,7 @@ Oldschool-Eisen mit Natur: Berge, Tannenwald, Sonne und Mond in Gold- und Eisent
 - **Zirkel:** Stationen mit Gewicht/Wiederholungen, Zeit wählen (z. B. 20 min), Uhr läuft runter, am Ende Runden eintragen. In der Android-App mit Countdown in der Benachrichtigung und **Homescreen-Widget**.
 - **Körper-Auswahl:** In der Übungsauswahl „Körper“ antippen, Muskel auf der Figur wählen → passende Übungen.
 - **Benachrichtigungen:** Erinnerung nach 7, 10, 14, 21, 30 … Tagen ohne Training (mit harter Ansage) und Hinweis bei neuen Updates.
-- **Startseite:** klarer, großer Tagesspruch, Himmel deutlicher sichtbar. Winter-Edition mit Schnee bis Silvester – ab 1.1.2027 automatisch wieder normal.
+- **Startseite:** klarer, großer Tagesspruch, Himmel deutlicher sichtbar.
 - **Android-App 2.0** (gleicher Download-Link).
 
 ### Einmalig einrichten
