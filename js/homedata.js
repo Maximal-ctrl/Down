@@ -172,6 +172,15 @@ k7|Burpees|cardio|burpee|3|j|ganzkoerper|Hände auf den Boden, Beine zurück, vo
 k8|Raupe|cardio|inchworm|1|l|bauch,beinbeuger|Mit den Händen in den Stütz laufen und zurück.
 k9|Boxen & Knie|cardio|shadowBox|1|l|schultern,bauch|Schnelle Schläge, dazwischen ein Knie hoch.
 `;
+// Beckenboden: eigene Liste, gehört nur zum gleichnamigen Programm (nicht in Suche und Zufallsrunden)
+const B = `
+bb1|Kurz anspannen|becken|pelvicTilt|d|bauch|Rückenlage, Knie angewinkelt. Beckenboden nach innen oben ziehen, als wolltest du Wasser halten. Bauch und Po bleiben locker.
+bb2|Lang halten|becken|breath|d b|bauch|Aufrecht sitzen. Sanft nach innen oben ziehen, weiteratmen, danach genauso lange ganz loslassen.
+bb3|Brücke mit Beckenboden|becken|bridge|d|gesaess,bauch|Erst anspannen, dann das Becken heben. Oben ruhig atmen, unten ganz loslassen.
+bb4|Vierfüßler mit Beckenboden|becken|catcow|d|bauch|Beim Rundwerden ausatmen und anspannen, beim Zurückkommen loslassen.
+bb5|Aufstehen mit Beckenboden|becken|chairSquat|d b w|quadrizeps,gesaess|Anspannen und ausatmen, dann aufstehen. Beim Hinsetzen loslassen. Hilft später beim Heben und Tragen.
+bb6|Im Stand anspannen|becken|calf|d b|waden,bauch|Beim Hochgehen auf die Zehenspitzen anspannen, unten loslassen. Ruhig weiteratmen.
+`;
 const parse = (txt, home) => txt.trim().split('\n').map((l) => {
   const p = l.split('|');
   const [id, name, area, fig] = p, m = (home ? p[6] : p[5]).split(','), fl = (home ? p[5] : p[4]).split(' ');
@@ -179,7 +188,7 @@ const parse = (txt, home) => txt.trim().split('\n').map((l) => {
 });
 export const MOBILITY = parse(M, false);
 export const HOME = parse(H, true);
-const BY = new Map([...MOBILITY, ...HOME].map((x) => [x.id, x]));
+const BY = new Map([...MOBILITY, ...HOME, ...parse(B, false)].map((x) => [x.id, x]));
 export const move = (id) => BY.get(id);
 
 /* ---------- Programme ---------- */
@@ -191,6 +200,7 @@ export const PROGRAMS = {
   ober: { name: 'Oberkörper', icon: '💪', color: '#3B82F6', desc: 'Brust, Arme, Schultern und Rücken – ein Handtuch genügt.', slots: ['cardio', 'druck', 'rueck', 'core', 'druck', 'rueck', 'core', 'druck', 'rueck'], rest: ['schultern', 'ruecken', 'nacken'] },
   sanft: { name: 'Sanfter Einstieg', icon: '🌱', color: '#3FA96B', desc: 'Ohne Sprünge, leise, gelenkschonend. Gut nach einer Pause.', soft: true, slots: ['cardio', 'beine', 'druck', 'po', 'core', 'rueck', 'cardio', 'beine', 'po'], rest: ['ruecken', 'huefte', 'schultern'] },
   mob: { name: 'Beweglich', icon: '🧘', color: '#22A6A0', desc: 'Jeden Tag ein anderer Schwerpunkt, vom Nacken bis zu den Füßen.', mobility: true, areas: [['huefte', 'beine'], ['schultern', 'nacken'], ['ruecken', 'ganz'], ['beine', 'fuss'], ['huefte', 'ruecken'], ['schultern', 'hand', 'nacken'], ['ganz', 'ruecken', 'huefte']] },
+  boden: { name: 'Beckenboden', icon: '🌸', color: '#B0709A', desc: 'Rund 8 ruhige Minuten mit Taktansage. Für Frauen und Männer.', mobility: true, floor: true, note: 'Kurz und lang anspannen, dann ganz loslassen. Die Haltezeit wächst jede Woche bis höchstens 10 Sekunden. In der Schwangerschaft, nach einer Geburt oder bei Beschwerden am besten mit Physiotherapie.' },
   buero: { name: 'Schreibtisch-Pause', icon: '🪑', color: '#7A8CA5', desc: 'Nacken, Schultern, Handgelenke. Im Stehen oder Sitzen, ohne Matte.', mobility: true, desk: true, areas: [['nacken', 'schultern'], ['hand', 'ruecken', 'nacken'], ['schultern', 'huefte'], ['ruecken', 'beine', 'fuss']] },
 };
 /** 100er-Challenge: eine Bewegung, viele kleine Portionen über den Tag */
@@ -210,6 +220,16 @@ export function dayPlan(key, day, level = 1, skip = []) {
     if (!pools.length) pools.push(MOBILITY.filter((x) => x.area === areas[0]));
     for (let i = 0; i < n; i++) { const pool = pools[i % pools.length], x = pick(pool, seed + Math.floor(i / pools.length) * 3 + i); out.push({ id: x.id, sec: x.side ? Math.max(40, sec) : sec, rest: 6, part }); }
   };
+  if (P.floor) {
+    const hold = Math.min(10, [3, 5, 6][level] + Math.min(4, Math.floor((day - 1) / 7)) * (level ? 2 : 1)), reps = hold > 6 ? 5 : 7;
+    const add = (id, sec, part, pulse) => out.push({ id, sec, rest: 6, part, ...(pulse ? { pulse } : {}) });
+    const var2 = [['bb3', 'bb4'], ['bb5', 'bb3'], ['bb4', 'bb6'], ['bb3', 'bb5']][(day - 1) % 4];
+    add('gz1', 40, 'Ankommen'); add('bb1', 40, 'Kurz', [2, 2]); add('bb2', hold * 2 * reps, 'Lang', [hold, hold]);
+    add('rk15', 40, 'Lockern'); var2.forEach((id) => add(id, 48, 'In Bewegung', [3, 3]));
+    add('bb1', 40, 'Kurz', [2, 2]); add(day % 2 ? 'rk2' : 'hf6', 40, 'Lockern'); add('gz1', 40, 'Runterkommen');
+    out[out.length - 1].rest = 0;
+    return out;
+  }
   if (P.mobility) {
     const sec = [35, 42, 50][level], n = P.desk ? 7 : [12, 12, 11][level];
     mob(P.areas[(day - 1) % P.areas.length], n - 1, sec, 'Mobilität', day * 2);
