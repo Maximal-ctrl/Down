@@ -1,5 +1,6 @@
 // Beiträge: Foto + Text zum Training, zur Aktivität oder zum Zirkel. Tagebuch im Kalender und –
 // mit Konto – öffentlich im Community-Feed (oder nur für Freunde).
+import { joinCode } from './program.js';
 import { state, save, uid } from './store.js';
 import { workoutStats, bestOf, bestSetText } from './stats.js';
 import { getExercise } from './exercises.js';
@@ -65,7 +66,7 @@ export function funFact(st, detail) {
   if (st.rounds) return { big: `${st.rounds} Runden`, text: `${st.rounds} Runden. Jede einzelne davon wollte dein Kopf abbrechen. Hat er nicht.`, icon: 'repeat' };
   const reps = detail?.reps || 0;
   if (reps >= 20) return { big: `${reps} Wdh.`, text: `${reps} Wiederholungen – ${reps >= 300 ? 'eine ganze Armee an Bewegungen' : 'jede einzelne ein Argument gegen Ausreden'}.`, icon: 'repeat' };
-  if (st.dur >= 10 * 60000) { const m = Math.round(st.dur / 60000); return { big: `${m} min`, text: `${m} Minuten nur für dich. Länger als ${m >= 90 ? 'ein ganzes Fußballspiel' : m >= 45 ? 'eine Halbzeit' : 'die meisten durchhalten'}.`, icon: 'clock' }; }
+  if (st.dur >= 15 * 60000) { const m = Math.round(st.dur / 60000); return { big: `${m} min`, text: `${m} Minuten nur für dich. Länger als ${m >= 90 ? 'ein ganzes Fußballspiel' : m >= 45 ? 'eine Halbzeit' : 'die meisten durchhalten'}.`, icon: 'clock' }; }
   return null;
 }
 
@@ -112,7 +113,7 @@ export function postSheet(item, kind = 'workout') {
   const acc = isLoggedIn();
   const html = `<div class="sh-top"><b>${existing ? 'Beitrag' : 'Posten'}</b><button class="icon-btn" data-close>${icon('close')}</button></div>
     <div class="post-pick">
-      <div class="ph big" id="pp-prev">${existing?.photo ? `<img data-photo="p:${esc(existing.id)}" alt="">` : `<span>${icon('camera')}<small>${isAct ? 'Strecke, Aussicht, Medaille – zeig, was du gemacht hast.' : 'Pump-Foto, Spiegel-Selfie, Trainingsplan – zeig, was du geleistet hast.'}</small></span>`}</div>
+      <div class="ph big" id="pp-prev">${existing?.photo ? `<img data-photo="p:${esc(existing.id)}" alt="">` : `<span>${icon('camera')}<small>${item.mini || item.mob ? 'Matte, Wohnzimmer, Handtuch – zeig, wo du es gemacht hast.' : isAct ? 'Strecke, Aussicht, Medaille – zeig, was du gemacht hast.' : 'Pump-Foto, Spiegel-Selfie, Trainingsplan – zeig, was du geleistet hast.'}</small></span>`}</div>
       <div class="row2 tight">
         <label class="btn btn-soft">${icon('camera')} Kamera<input type="file" accept="image/*" capture="environment" hidden id="pp-cam"></label>
         <label class="btn btn-soft">${icon('upload')} Galerie<input type="file" accept="image/*" hidden id="pp-file"></label>
@@ -121,7 +122,7 @@ export function postSheet(item, kind = 'workout') {
     </div>
     <div class="field" style="margin-top:14px"><span>Wie war's?</span><div class="moods" id="pp-moods">${moods()}</div></div>
     <label class="field"><span>Dein Satz dazu</span>
-      <textarea class="input area" id="pp-text" maxlength="500" placeholder="${isAct ? 'z. B. 5 km vor der Arbeit. Kopf frei.' : 'z. B. Bank endlich über 100. Nächste Woche 105.'}">${esc(existing?.text || '')}</textarea></label>
+      <textarea class="input area" id="pp-text" maxlength="500" placeholder="${item.mini || item.mob ? 'z. B. Zehn Minuten, bevor der Tag losgeht.' : isAct ? 'z. B. 5 km vor der Arbeit. Kopf frei.' : 'z. B. Bank endlich über 100. Nächste Woche 105.'}">${esc(existing?.text || '')}</textarea></label>
     <div class="field"><span>Wer sieht es?</span>
       <div class="seg vis-seg" id="pp-vis">
         <button data-act="pp-vis" data-v="public" class="${vis === 'public' ? 'on' : ''}">${icon('globe')} Öffentlich</button>
@@ -153,7 +154,8 @@ export function postSheet(item, kind = 'workout') {
           p.kind = 'activity';
           p.stats = { name: item.name, dur: (item.dur || 0) * 60000, dist: item.dist || 0 };
           const { kcalOf, paceOf } = await import('./activity.js');
-          p.detail = { exId: item.exId || '', kcal: kcalOf(item), pace: paceOf(item), note: item.note || '' };
+          const pg = item.prog && state.programs.find((x) => x.id === item.prog.id), join = pg ? joinCode(pg) : existing?.detail?.join;
+          p.detail = { exId: item.exId || '', kcal: kcalOf(item), pace: paceOf(item), note: item.note || '', ...(join ? { join } : {}) };
         } else {
           const st = workoutStats(item);
           p.kind = item.circuit ? 'circuit' : 'workout';
