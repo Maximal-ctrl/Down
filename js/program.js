@@ -2,30 +2,65 @@
 // Freiwillig: Auf „Heute“ erscheint nur etwas, wenn ein Programm läuft. Verpasste Tage verfallen nicht –
 // es geht einfach mit dem nächsten Tag weiter.
 import { state, save, uid } from './store.js';
-import { esc, icon, toast, openSheet, actionSheet, confirmDialog, confetti, normalize } from './util.js';
+import { esc, icon, toast, openSheet, actionSheet, confirmDialog, promptDialog, confetti, normalize, num, fmt } from './util.js';
 import { unlockAudio, keepAwake, tone, beep } from './timer.js';
 import { go, refresh, back } from './nav.js';
 import { kcalOf } from './activity.js';
 import { dk, invalidate, miniReminder, miniTime, pushReminders } from './habits.js';
-import { AREAS, MOBILITY, PROGRAMS, HUNDREDS, LEVELS, move, dayPlan, quickPlan, planSec, isRest, hundredGoal } from './homedata.js';
+import { getExercise } from './exercises.js';
+import { AREAS, MOBILITY, PROGRAMS, HUNDREDS, LEVELS, move, dayPlan, quickPlan, planSec, isRest, hundredGoal, OWN, ownPlan, ownKind } from './homedata.js';
 
-const DAYS = 30;
+const N = (p) => p?.days || 30;
+const OWNM = { name: 'Mein Programm', icon: '✨', color: '#5B6CF0', desc: '' };
+const rest = (p, d) => (p.key === 'own' ? ownKind(p.mix, d) !== 'kraft' : isRest(p.key, d));
+const restName = (p, d) => (p.key === 'own' && ownKind(p.mix, d) === 'mob' ? 'Mobilität' : 'Erholung');
 const S = () => state.settings;
 const list = () => (state.programs ||= []);
 const running = () => list().filter((p) => !p.ended).sort((a, b) => b.created - a.created);
 const find = (id) => list().find((p) => p.id === id);
-const nextDay = (p) => { for (let d = 1; d <= DAYS; d++) if (!p.done?.[d]) return d; return 0; };
+const nextDay = (p) => { for (let d = 1; d <= N(p); d++) if (!p.done?.[d]) return d; return 0; };
 const nDone = (p) => Object.keys(p.done || {}).length;
 const doneToday = (p) => Object.values(p.done || {}).some((t) => dk(t) === dk());
 const skipIds = () => S().noMove || [];
-const planOf = (p, d) => dayPlan(p.key, d, p.level, skipIds());
+const planOf = (p, d) => p.key === 'own' ? ownPlan(p.mix, p.min, d, p.level, skipIds()) : dayPlan(p.key, d, p.level, skipIds());
 const mins = (pl) => Math.max(1, Math.round(planSec(pl) / 60));
-const meta = (p) => (p.key === 'hundred' ? { name: move(p.item)?.name || '100er-Challenge', icon: '💯', color: '#8B5CF6', desc: '' } : PROGRAMS[p.key] || PROGRAMS.ganz);
+const meta = (p) => (p.key === 'hundred' ? { name: move(p.item)?.name || '100er-Challenge', icon: '💯', color: '#8B5CF6', desc: '' } : p.key === 'own' ? OWNM : PROGRAMS[p.key] || PROGRAMS.ganz);
 const mscl = (m) => ({ p: m.p, muscle: m.muscle, secondary: m.secondary, name: m.name });
 const title = (p) => (p.key === 'hundred' ? `100er: ${meta(p).name}` : meta(p).name);
 const buzz = (v) => { if (S().vibrate) navigator.vibrate?.(v); };
 const progRing = (v, size, stroke, c) => { const r = (size - stroke) / 2, C = 2 * Math.PI * r; return `<svg class="pg-ring" width="${size}" height="${size}" viewBox="0 0 ${size} ${size}" aria-hidden="true"><circle cx="${size / 2}" cy="${size / 2}" r="${r}" stroke-width="${stroke}" class="bg"/><circle cx="${size / 2}" cy="${size / 2}" r="${r}" stroke-width="${stroke}" class="fg" style="stroke:${c}" stroke-dasharray="${(C * Math.min(1, v)).toFixed(1)} ${C.toFixed(1)}"/></svg>`; };
 const bar = (t, to, right = '') => `<header class="bar"><button class="icon-btn" data-act="pg-back" data-to="${to}" aria-label="Zurück">${icon('back')}</button><h2 class="bar-title">${esc(t)}</h2><div class="bar-right">${right}</div></header>`;
+
+/* ---------- Kurz-Check: Vorher/Nachher am Anfang, in der Mitte, am Ende ---------- */
+const CHECK = {
+  ganz: ['Kniebeugen in 60 Sekunden', 'Stück'], core: ['Unterarmstütz, so lange es sauber geht', 'Sekunden'], beine: ['Kniebeugen in 60 Sekunden', 'Stück'], ober: ['Liegestütze am Stück, auch auf Knien', 'Stück'],
+  sanft: ['Vom Stuhl aufstehen in 30 Sekunden', 'Mal'], mob: ['Vorbeuge: Abstand Fingerspitzen zum Boden', 'cm', 1], buero: ['Hände hinter dem Rücken: Abstand der Finger', 'cm', 1],
+};
+const cDays = (p) => (N(p) === 30 ? [1, 15, 30] : N(p) === 14 ? [1, 7, 14] : [1, N(p)]);
+/** Welcher Check gerade ansteht (der jüngste erreichte, noch ohne Wert) */
+const checkDue = (p) => { const d = nextDay(p) || N(p) + 1; const c = cDays(p).filter((x) => d >= x).pop(); return CHECK[p.key] && c && p.tests?.[c] == null ? c : 0; };
+function checkCard(p) {
+  const c = CHECK[p.key];
+  if (!c) return '';
+  const t = p.tests || {}, due = checkDue(p), have = cDays(p).filter((d) => t[d] != null);
+  if (!have.length && !due) return '';
+  const a = t[have[0]], b = t[have[have.length - 1]], diff = have.length > 1 ? b - a : 0, good = c[2] ? diff < 0 : diff > 0;
+  return `<section class="card pg-check"><div class="pg-ch"><b>Kurz-Check</b><small>${esc(c[0])}</small></div>
+    <div class="pg-facts">${cDays(p).map((d) => `<button data-act="pg-check" data-id="${p.id}" data-d="${d}" ${(nextDay(p) || 99) < d ? 'disabled' : ''}><b>${t[d] != null ? fmt(t[d], 1) : '–'}</b><small>Tag ${d}</small></button>`).join('')}</div>
+    ${diff ? `<p>${good ? `${fmt(Math.abs(diff), 1)} ${c[1]} besser als an Tag ${have[0]}.` : 'Schwankt von Tag zu Tag. Bleib einfach dran.'}</p>` : due ? `<p>Freiwillig: Trag heute einen Wert ein, dann siehst du am Ende den Unterschied.</p>` : ''}</section>`;
+}
+async function askCheck(p, d) {
+  const c = CHECK[p.key], v = await promptDialog(`${c[0]} (${c[1]})`, { value: p.tests?.[d] ?? '', inputmode: 'decimal', placeholder: 'Wert eintragen' });
+  if (v == null) return;
+  const n = num(v), t = { ...p.tests };
+  if (String(v).trim() === '' || n == null || Number.isNaN(n) || n < 0) delete t[d]; else t[d] = Math.min(9999, n);
+  p.tests = t; save(true); refresh();
+}
+/** Mobilitäts-Minuten dieser Woche (Mo–So) */
+function weekMob() {
+  const m = new Date(); m.setHours(0, 0, 0, 0); m.setDate(m.getDate() - ((m.getDay() + 6) % 7));
+  return (state.activities || []).filter((a) => a.mob && a.ts >= m.getTime()).reduce((x, a) => x + (a.dur || 0), 0);
+}
 
 /* ---------- Karte auf „Heute“ ---------- */
 export function programCard() {
@@ -36,11 +71,11 @@ export function programCard() {
     if (!d) return '';
     if (p.key === 'hundred') {
       const c = p.count?.[dk()] || 0, g = goalToday(p);
-      return `<div class="card pg-now" style="--c:${m.color}"><button class="pg-open" data-go="/program/${p.id}"><span class="pg-prog">${progRing(c / g, 46, 5, m.color)}<b>${c}</b></span><span class="pg-t"><b>${esc(m.name)}</b><small>${c >= g ? 'Für heute geschafft' : `noch ${g - c} · Tag ${d} von ${DAYS}`}</small></span></button>${c >= g ? `<span class="pg-ok">${icon('check')}</span>` : `<button class="btn btn-soft sm" data-act="pg-add" data-id="${p.id}" data-n="10">+10</button>`}</div>`;
+      return `<div class="card pg-now" style="--c:${m.color}"><button class="pg-open" data-go="/program/${p.id}"><span class="pg-prog">${progRing(c / g, 46, 5, m.color)}<b>${c}</b></span><span class="pg-t"><b>${esc(m.name)}</b><small>${c >= g ? 'Für heute geschafft' : `noch ${g - c} · Tag ${d} von ${N(p)}`}</small></span></button>${c >= g ? `<span class="pg-ok">${icon('check')}</span>` : `<button class="btn btn-soft sm" data-act="pg-add" data-id="${p.id}" data-n="10">+10</button>`}</div>`;
     }
     const pl = planOf(p, d);
-    return `<button class="card pg-now" data-go="/program/${p.id}" style="--c:${m.color}"><span class="pg-prog">${progRing(nDone(p) / DAYS, 46, 5, m.color)}<b>${t ? icon('check') : d}</b></span>
-      <span class="pg-t"><b>${esc(m.name)}</b><small>${t ? `Für heute geschafft · ${nDone(p)} von ${DAYS}` : `Tag ${d}${isRest(p.key, d) ? ' · Erholung' : ''} · ${mins(pl)} min`}</small></span>${icon('chev')}</button>`;
+    return `<button class="card pg-now" data-go="/program/${p.id}" style="--c:${m.color}"><span class="pg-prog">${progRing(nDone(p) / N(p), 46, 5, m.color)}<b>${t ? icon('check') : d}</b></span>
+      <span class="pg-t"><b>${esc(m.name)}</b><small>${t ? `Für heute geschafft · ${nDone(p)} von ${N(p)}` : `Tag ${d}${rest(p, d) ? ` · ${restName(p, d)}` : ''} · ${mins(pl)} min`}</small></span>${icon('chev')}</button>`;
   }).join('');
   return resume + cards;
 }
@@ -56,19 +91,21 @@ export const programsView = {
     <div class="pg-quick">
       ${[['Ganzkörper', 'ganz', '#E0762C', 'bolt', '10 min Kraft'], ['Rücken', 'ruecken', '#3B82F6', 'yoga', 'Mobilität'], ['Nacken & Schultern', 'nacken,schultern', '#8B5CF6', 'yoga', 'Mobilität'], ['Hüfte & Beine', 'huefte,beine', '#22A6A0', 'yoga', 'Mobilität']].map(([n, k, c, ic, t]) => `<button class="card" data-act="pg-quick" data-k="${k}" data-n="${esc(n)}" style="--c:${c}"><span class="pg-ic">${icon(ic)}</span><b>${esc(n)}</b><small>${t}</small></button>`).join('')}
     </div>
-    <h2 class="sec">30 Tage, rund 10 Minuten</h2>
-    <div class="list pg-progs">${Object.entries(PROGRAMS).map(([k, m]) => `<button class="row" data-act="pg-new" data-k="${k}" style="--c:${m.color}"><span class="pg-emo">${m.icon}</span><span class="row-txt"><b>${esc(m.name)}</b><small>${esc(m.desc)}</small></span>${icon('chev', 'faint')}</button>`).join('')}</div>
+    ${(() => { const w = weekMob(); return w ? `<div class="card pg-week"><span class="pg-prog">${progRing(w / 10, 46, 5, '#22A6A0')}<b>${w}</b></span><span class="pg-t"><b>Mobilität diese Woche</b><small>${w >= 10 ? 'Gut 10 Minuten pro Woche reichen für mehr Beweglichkeit. Hast du.' : `Noch ${10 - w} Minuten bis 10. So viel reicht laut Studien pro Woche schon.`}</small></span></div>` : ''; })()}
+    <h2 class="sec">Programme, rund 10 Minuten</h2>
+    <div class="list pg-progs">${Object.entries(PROGRAMS).map(([k, m]) => `<button class="row" data-act="pg-new" data-k="${k}" style="--c:${m.color}"><span class="pg-emo">${m.icon}</span><span class="row-txt"><b>${esc(m.name)}</b><small>${esc(m.desc)}</small></span>${icon('chev', 'faint')}</button>`).join('')}<button class="row" data-act="pg-own" style="--c:${OWNM.color}"><span class="pg-emo">${OWNM.icon}</span><span class="row-txt"><b>Selbst zusammenstellen</b><small>Bereiche, Minuten und Länge frei wählen</small></span>${icon('chev', 'faint')}</button></div>
     <h2 class="sec">100er-Challenge</h2>
     <button class="card pg-hund" data-act="pg-hund"><span class="pg-emo">💯</span><span class="pg-t"><b>Eine Bewegung, jeden Tag</b><small>Zum Beispiel das Handtuch hinter den Rücken. Du sammelst über den Tag in kleinen Portionen und steigerst dich auf 100.</small></span>${icon('chev')}</button>
     <h2 class="sec">Nachschlagen</h2>
     <button class="card pg-hund" data-go="/mobility"><span class="pg-emo">📚</span><span class="pg-t"><b>${MOBILITY.length} Mobilitätsübungen</b><small>Mit bewegter Figur und kurzer Anleitung, nach Körperbereich</small></span>${icon('chev')}</button>
-    ${fin.length ? `<h2 class="sec">Abgeschlossen</h2><div class="list">${fin.map((p) => `<button class="row" data-go="/program/${p.id}"><span class="pg-emo">${meta(p).icon}</span><span class="row-txt"><b>${esc(title(p))}</b><small>${nDone(p)} von ${DAYS} Tagen</small></span>${icon('chev', 'faint')}</button>`).join('')}</div>` : ''}
+    ${fin.length ? `<h2 class="sec">Abgeschlossen</h2><div class="list">${fin.map((p) => `<button class="row" data-go="/program/${p.id}"><span class="pg-emo">${meta(p).icon}</span><span class="row-txt"><b>${esc(title(p))}</b><small>${nDone(p)} von ${N(p)} Tagen</small></span>${icon('chev', 'faint')}</button>`).join('')}</div>` : ''}
     <p class="fine pg-safe">Bewege dich nur im schmerzfreien Bereich. Bei Verletzungen, Schwangerschaft oder Beschwerden vorher ärztlich abklären.</p>`;
   },
   actions: {
     'pg-back': (el) => back(el.dataset.to),
     'pg-new': (el) => startSheet(el.dataset.k),
     'pg-hund': () => hundredSheet(),
+    'pg-own': () => ownSheet(),
     'pg-add': (el) => addCount(find(el.dataset.id), +el.dataset.n),
     'pg-quick': (el) => quickSheet(el.dataset.k, el.dataset.n),
   },
@@ -86,33 +123,74 @@ function quickSheet(k, name) {
   } });
 }
 
+const daySeg = (d) => `<div class="seg pg-seg">${[7, 14, 30].map((n) => `<button data-act="days" data-v="${n}" class="${n === d ? 'on' : ''}">${n} Tage</button>`).join('')}</div>`;
+const redraw = (s, html, t) => { const b = s.el.querySelector('.sheet'), y = b.scrollTop; b.innerHTML = html(); b.scrollTop = y; const i = b.querySelector('#pg-time'); if (i) i.value = t; };
+/** Passend zum Krafttraining: aufwärmen davor, runterkommen danach (freiwillig) */
+const BODY = { brust: ['schultern'], ruecken: ['ruecken'], unterer_ruecken: ['ruecken', 'huefte'], trapez: ['nacken'], schultern: ['schultern'], bizeps: ['schultern', 'hand'], trizeps: ['schultern'], unterarme: ['hand'], bauch: ['ruecken'], quadrizeps: ['huefte', 'beine'], beinbeuger: ['beine'], gesaess: ['huefte'], adduktoren: ['huefte'], waden: ['fuss', 'beine'], ganzkoerper: ['ganz'], cardio: ['beine', 'huefte'] };
+const areasOf = (w) => { const n = {}; for (const e of w.exercises || []) for (const a of BODY[getExercise(e.exId)?.muscle] || []) n[a] = (n[a] || 0) + 1; const l = Object.keys(n).sort((a, b) => n[b] - n[a]).slice(0, 3); return l.length ? l : ['ganz', 'huefte']; };
+export const extraRow = (w, kind) => `<button class="card pg-hund pg-extra" data-act="pg-extra" data-k="${kind}" data-id="${w.id}"><span class="pg-emo">${kind === 'warm' ? '🔥' : '🧘'}</span><span class="pg-t"><b>${kind === 'warm' ? 'Aufwärmen, 3 Minuten' : 'Runterkommen, 5 Minuten'}</b><small>${areasOf(w).map((a) => AREAS[a]).join(', ')}</small></span>${icon('chev')}</button>`;
+export function startExtra(w, kind) {
+  const ar = areasOf(w), seed = new Date().getDate();
+  if (kind === 'warm') {
+    const pools = [...ar, 'ganz'].map((a) => MOBILITY.filter((m) => m.area === a && !m.hold && !skipIds().includes(m.id))).filter((l) => l.length), ids = new Set();
+    for (let i = 0; ids.size < 5 && i < 24; i++) { const l = pools[i % pools.length]; ids.add(l[(seed + i) % l.length].id); }
+    return begin({ title: 'Aufwärmen', color: '#E0762C', plan: [...ids].map((id) => ({ id, sec: 32, rest: 5, part: 'Aufwärmen' })), met: 3.5, mob: 1 });
+  }
+  return begin({ title: 'Runterkommen', color: '#22A6A0', plan: quickPlan(ar, 5, seed, skipIds()), met: 2.5, mob: 1 });
+}
 const levelSeg = (lv) => `<div class="seg pg-seg">${LEVELS.map(([n], i) => `<button data-act="lv" data-v="${i}" class="${i === lv ? 'on' : ''}">${n}</button>`).join('')}</div>`;
 const remField = (t) => `<label class="pg-rem"><span><b>Tägliche Erinnerung</b><small>Legt die Gewohnheit „10 Minuten zu Hause“ an. Leer lassen für keine.</small></span><input class="input" type="time" id="pg-time" value="${esc(t)}" step="300"></label>`;
 
 function startSheet(k) {
   const m = PROGRAMS[k];
-  let lv = S().homeLevel ?? 1;
+  let lv = S().homeLevel ?? 1, days = 30;
   const time = miniTime();
   const old = running().find((p) => p.key === k && nextDay(p));
   if (old) return go('/program/' + old.id);
   const html = () => { const pl = dayPlan(k, 1, lv, skipIds()); return `<div class="pg-start" style="--c:${m.color}">
       <div class="pg-emo big">${m.icon}</div><h3>${esc(m.name)}</h3><p>${esc(m.desc)}</p>
-      <div class="pg-facts"><div><b>30</b><small>Tage</small></div><div><b>${mins(pl)}</b><small>Minuten</small></div><div><b>0</b><small>Geräte</small></div></div>
-      ${levelSeg(lv)}
+      <div class="pg-facts"><div><b>${days}</b><small>Tage</small></div><div><b>${mins(pl)}</b><small>Minuten</small></div><div><b>0</b><small>Geräte</small></div></div>
+      ${daySeg(days)}${levelSeg(lv)}
       <p class="fine">${m.mobility ? 'Jeden Tag ein anderer Bereich. Mit der Stufe wächst nur die Haltezeit.' : `${[25, 30, 35][lv]} s Arbeit, ${[20, 15, 10][lv]} s Pause. Jede Woche etwas mehr Arbeit, die Einheit bleibt gleich lang. Jeder vierte Tag ist zur Erholung.`}</p>
       ${remField(time)}
-      <button class="btn btn-primary wide lg" data-act="go">30 Tage starten</button>
+      <button class="btn btn-primary wide lg" data-act="go">${days} Tage starten</button>
       <p class="fine center">Verpasst du einen Tag, geht es einfach dort weiter. Nichts verfällt.</p></div>`; };
   const s = openSheet(html(), { onAction: (a, el, close) => {
     const t = s.el.querySelector('#pg-time')?.value || '';
-    if (a === 'lv') { lv = +el.dataset.v; s.el.querySelector('.sheet').innerHTML = html(); s.el.querySelector('#pg-time').value = t; }
+    if (a === 'lv' || a === 'days') { if (a === 'lv') lv = +el.dataset.v; else days = +el.dataset.v; redraw(s, html, t); }
     if (a === 'go') {
       S().homeLevel = lv;
-      const p = { id: uid(), key: k, level: lv, created: Date.now(), done: {} };
+      const p = { id: uid(), key: k, level: lv, days, created: Date.now(), done: {} };
       list().push(p); save(true); close();
       if (t !== time) miniReminder(t);
       go('/program/' + p.id);
     }
+  } });
+}
+
+/** Eigenes Programm zusammenstellen */
+function ownSheet() {
+  let lv = S().homeLevel ?? 1, days = 30, min = 10, mix = ['k:core', 'm:ruecken'];
+  const time = miniTime();
+  const chips = (o, c) => `<div class="chips pg-chips">${Object.entries(o).map(([k, n]) => `<button class="chip ${mix.includes(c + k) ? 'on' : ''}" data-act="mix" data-v="${c + k}">${esc(n)}</button>`).join('')}</div>`;
+  const html = () => { const f = mix.some((x) => x[0] === 'k'), m = mix.some((x) => x[0] === 'm'); return `<div class="pg-start" style="--c:${OWNM.color}"><div class="pg-emo big">${OWNM.icon}</div><h3>Mein Programm</h3>
+      <div class="field"><span>Kraft</span>${chips(OWN, 'k:')}</div>
+      <div class="field"><span>Mobilität</span>${chips(AREAS, 'm:')}</div>
+      <div class="seg pg-seg">${[5, 10, 15].map((n) => `<button data-act="min" data-v="${n}" class="${n === min ? 'on' : ''}">${n} min</button>`).join('')}</div>
+      ${daySeg(days)}${f ? levelSeg(lv) : ''}
+      <p class="fine">${f && m ? 'Kraft und Mobilität wechseln sich Tag für Tag ab.' : f ? 'Jeder vierte Tag ist zur Erholung.' : m ? 'Jeden Tag lockere Bewegung, immer etwas anders gemischt.' : 'Wähle mindestens einen Bereich aus.'}</p>
+      ${remField(time)}
+      <button class="btn btn-primary wide lg" data-act="go" ${mix.length ? '' : 'disabled'}>${days} Tage starten</button></div>`; };
+  const s = openSheet(html(), { onAction: (a, el, close) => {
+    const t = s.el.querySelector('#pg-time')?.value || '', v = el.dataset.v;
+    if (a === 'mix') mix = mix.includes(v) ? mix.filter((x) => x !== v) : [...mix, v];
+    if (a === 'min') min = +v; if (a === 'days') days = +v; if (a === 'lv') lv = +v;
+    if (a !== 'go') return redraw(s, html, t);
+    if (!mix.length) return;
+    const p = { id: uid(), key: 'own', mix, min, level: lv, days, created: Date.now(), done: {} };
+    list().push(p); save(true); close();
+    if (t !== time) miniReminder(t);
+    go('/program/' + p.id);
   } });
 }
 
@@ -141,7 +219,7 @@ function hundredSheet() {
 /** Tagesziel: solange heute schon erledigt, zählt das Ziel dieses Tages */
 function goalToday(p) {
   const d = Object.entries(p.done || {}).find(([, t]) => dk(t) === dk());
-  return hundredGoal(d ? +d[0] : nextDay(p) || DAYS, p.level);
+  return hundredGoal(d ? +d[0] : nextDay(p) || N(p), p.level);
 }
 function addCount(p, n) {
   if (!p) return;
@@ -151,9 +229,9 @@ function addCount(p, n) {
   const day = nextDay(p);
   if (was < g && now >= g && !doneToday(p) && day) {
     p.done = { ...p.done, [day]: Date.now() };
-    state.activities.push({ id: uid(), ts: Date.now(), exId: 'x-mobility', name: `${now}× ${meta(p).name}`, dur: 0, dist: 0, note: `100er-Challenge, Tag ${day} von ${DAYS}`, mob: 1, mini: 1, prog: { id: p.id, day } });
+    state.activities.push({ id: uid(), ts: Date.now(), exId: 'x-mobility', name: `${now}× ${meta(p).name}`, dur: 0, dist: 0, note: `100er-Challenge, Tag ${day} von ${N(p)}`, mob: 1, mini: 1, prog: { id: p.id, day } });
     invalidate(); pushReminders(); confetti();
-    toast(day === DAYS ? '30 Tage durchgezogen. Stark.' : 'Für heute geschafft 💯');
+    toast(day === N(p) ? `${N(p)} Tage durchgezogen. Stark.` : 'Für heute geschafft 💯');
   }
   save(true); refresh();
 }
@@ -161,7 +239,7 @@ function addCount(p, n) {
 /* ---------- Programm-Seite ---------- */
 let fig = null, figs = [];
 const loadFig = () => import('./figures.js');
-const grid30 = (p, cur) => `<div class="pg-grid">${Array.from({ length: DAYS }, (_, i) => { const d = i + 1, ok = p.done?.[d], r = p.key !== 'hundred' && isRest(p.key, d); return `<button data-act="pg-day" data-d="${d}" class="${ok ? 'ok' : ''} ${d === cur ? 'cur' : ''} ${r ? 'rest' : ''}" aria-label="Tag ${d}${ok ? ', erledigt' : ''}${r ? ', Erholung' : ''}">${ok ? icon('check') : r ? icon('moon') : d}</button>`; }).join('')}</div>`;
+const grid30 = (p, cur) => `<div class="pg-grid">${Array.from({ length: N(p) }, (_, i) => { const d = i + 1, ok = p.done?.[d], r = p.key !== 'hundred' && rest(p, d) && !(p.key === 'own' && ownKind(p.mix, 1) === 'mob'); return `<button data-act="pg-day" data-d="${d}" class="${ok ? 'ok' : ''} ${d === cur ? 'cur' : ''} ${r ? 'rest' : ''}" aria-label="Tag ${d}${ok ? ', erledigt' : ''}${r ? ', Erholung' : ''}">${ok ? icon('check') : r ? icon(p.key === 'own' && ownKind(p.mix, d) === 'mob' ? 'yoga' : 'moon') : d}</button>`; }).join('')}</div>`;
 const planList = (pl) => { let part = ''; return pl.map((s) => { const m = move(s.id); const h = s.part !== part ? `<div class="pg-part">${esc((part = s.part))}</div>` : ''; return `${h}<button class="row" data-act="pg-move" data-m="${s.id}"><span class="pg-sec">${s.sec} s</span><span class="row-txt"><b>${esc(m.name)}</b>${m.side ? '<small>Seite nach der Hälfte wechseln</small>' : m.towel ? '<small>Handtuch bereitlegen</small>' : ''}</span>${icon('info', 'faint')}</button>`; }).join(''); };
 
 export const programView = {
@@ -170,8 +248,8 @@ export const programView = {
     if (!p) { setTimeout(() => go('/program', true)); return ''; }
     const m = meta(p), d = nextDay(p), n = nDone(p);
     const head = `${bar('', '/program', `<button class="icon-btn" data-act="pg-menu" data-id="${id}" aria-label="Optionen">${icon('more')}</button>`)}
-      <div class="pg-hero" style="--c:${m.color}"><div><h1 class="title">${esc(m.name)}</h1><p>${p.key === 'hundred' ? '100er-Challenge' : LEVELS[p.level][0]} · ${n} von ${DAYS} Tagen</p></div><span class="pg-prog lg">${progRing(n / DAYS, 74, 7, m.color)}<b>${Math.round((n / DAYS) * 100)}<i>%</i></b></span></div>`;
-    if (!d) return `${head}<section class="card pg-fin" style="--c:${m.color}"><div class="pg-emo big">🏆</div><h3>30 Tage geschafft</h3><p>Das haben die wenigsten durchgezogen. Such dir das nächste Ziel aus oder starte eine Stufe höher.</p><button class="btn btn-primary wide" data-act="pg-again" data-id="${id}">Noch einmal${p.level < 2 ? ', eine Stufe höher' : ''}</button><button class="btn btn-ghost wide" data-go="/program">Anderes Programm</button></section>${grid30(p, 0)}`;
+      <div class="pg-hero" style="--c:${m.color}"><div><h1 class="title">${esc(m.name)}</h1><p>${p.key === 'hundred' ? '100er-Challenge' : LEVELS[p.level][0]} · ${n} von ${N(p)} Tagen</p></div><span class="pg-prog lg">${progRing(n / N(p), 74, 7, m.color)}<b>${Math.round((n / N(p)) * 100)}<i>%</i></b></span></div>`;
+    if (!d) return `${head}<section class="card pg-fin" style="--c:${m.color}"><div class="pg-emo big">🏆</div><h3>${N(p)} Tage geschafft</h3><p>Du hast es durchgezogen. Such dir das nächste Ziel aus oder starte eine Stufe höher.</p><button class="btn btn-primary wide" data-act="pg-again" data-id="${id}">Noch einmal${p.level < 2 ? ', eine Stufe höher' : ''}</button><button class="btn btn-ghost wide" data-go="/program">Anderes Programm</button></section>${checkCard(p)}${grid30(p, 0)}`;
     if (p.key === 'hundred') {
       const c = p.count?.[dk()] || 0, g = goalToday(p), mv = move(p.item);
       return `${head}<section class="card pg-count" style="--c:${m.color}">
@@ -180,14 +258,15 @@ export const programView = {
         <div class="pg-plus">${[1, 5, 10, 20].map((x) => `<button class="btn btn-soft" data-act="pg-add" data-id="${id}" data-n="${x}">+${x}</button>`).join('')}</div>
         ${c ? `<button class="link sm" data-act="pg-add" data-id="${id}" data-n="-5">5 zurücknehmen</button>` : ''}
         <p class="pg-how">${esc(mv.text)}</p></section>
-        <h2 class="sec">Deine 30 Tage</h2>${grid30(p, d)}<p class="fine">Das Tagesziel steigt alle drei Tage bis auf 100.</p>`;
+        <h2 class="sec">Deine ${N(p)} Tage</h2>${grid30(p, d)}<p class="fine">Das Tagesziel steigt alle drei Tage bis auf 100.</p>`;
     }
     const pl = planOf(p, d), t = doneToday(p), s = state.session;
     const open = s && !s.finished && s.prog?.id === id;
     return `${head}
       ${grid30(p, d)}
-      <section class="card pg-day" style="--c:${m.color}"><div><b>${t ? 'Für heute geschafft' : `Tag ${d}`}</b><small>${t ? `Morgen: Tag ${d}, ${mins(pl)} Minuten` : `${isRest(p.key, d) ? 'Erholung: locker bewegen' : pl.length + ' Übungen'} · ${mins(pl)} Minuten`}</small></div>
+      <section class="card pg-day" style="--c:${m.color}"><div><b>${t ? 'Für heute geschafft' : `Tag ${d}`}</b><small>${t ? `Morgen: Tag ${d}, ${mins(pl)} Minuten` : `${rest(p, d) ? `${restName(p, d)}: locker bewegen` : pl.length + ' Übungen'} · ${mins(pl)} Minuten`}</small></div>
         <button class="btn ${t ? 'btn-soft' : 'btn-primary'} wide lg" data-act="pg-go" data-id="${id}" data-d="${d}">${icon('play')} ${open ? 'Fortsetzen' : t ? `Tag ${d} schon heute machen` : 'Starten'}</button></section>
+      ${checkCard(p)}
       <h2 class="sec">${t ? `Tag ${d}` : 'Heute'}</h2><div class="list pg-plan">${planList(pl)}</div>`;
   },
   async mount(root, id) {
@@ -199,13 +278,14 @@ export const programView = {
     'pg-back': (el) => back(el.dataset.to),
     'pg-add': (el) => addCount(find(el.dataset.id), +el.dataset.n),
     'pg-move': (el) => moveSheet(el.dataset.m),
+    'pg-check': (el) => askCheck(find(el.dataset.id), +el.dataset.d),
     'pg-go': (el) => { const p = find(el.dataset.id), s = state.session; if (s && !s.finished && s.prog?.id === p.id) { unlockAudio(); return go('/session'); } startDay(p, +el.dataset.d); },
-    'pg-again': (el) => { const o = find(el.dataset.id), p = { ...o, id: uid(), level: Math.min(2, o.level + 1), created: Date.now(), done: {}, count: {}, ended: 0 }; list().push(p); save(true); go('/program/' + p.id); },
+    'pg-again': (el) => { const o = find(el.dataset.id), p = { ...o, id: uid(), level: Math.min(2, o.level + 1), created: Date.now(), done: {}, count: {}, tests: {}, ended: 0 }; list().push(p); save(true); go('/program/' + p.id); },
     'pg-day': (el) => {
       const p = find(location.hash.split('/').pop()), d = +el.dataset.d;
       if (p.key === 'hundred') return toast(`Tag ${d}: Ziel ${hundredGoal(d, p.level)}`);
       const pl = planOf(p, d);
-      openSheet(`<div class="sh-top"><b>Tag ${d}</b><button class="icon-btn" data-close aria-label="Schließen">${icon('close')}</button></div><p class="muted" style="margin-top:-8px">${isRest(p.key, d) ? 'Erholungstag · ' : ''}${mins(pl)} Minuten${p.done?.[d] ? ' · erledigt am ' + new Date(p.done[d]).toLocaleDateString('de-DE', { day: 'numeric', month: 'long' }) : ''}</p>
+      openSheet(`<div class="sh-top"><b>Tag ${d}</b><button class="icon-btn" data-close aria-label="Schließen">${icon('close')}</button></div><p class="muted" style="margin-top:-8px">${rest(p, d) ? `${restName(p, d)} · ` : ''}${mins(pl)} Minuten${p.done?.[d] ? ' · erledigt am ' + new Date(p.done[d]).toLocaleDateString('de-DE', { day: 'numeric', month: 'long' }) : ''}</p>
         <button class="btn ${p.done?.[d] ? 'btn-soft' : 'btn-primary'} wide" data-act="go">${icon('play')} ${p.done?.[d] ? 'Wiederholen' : 'Diesen Tag starten'}</button><div class="pg-plan" style="margin-top:12px">${planList(pl)}</div>`,
       { onAction: (a, e2, close) => { if (a === 'pg-move') return moveSheet(e2.dataset.m); if (a === 'go') { close(); startDay(p, d); } } });
     },
@@ -218,7 +298,7 @@ export const programView = {
         { label: 'Löschen', value: 'del', icon: 'trash', danger: true },
       ]);
       if (v?.[0] === 'l') { p.level = +v[1]; S().homeLevel = p.level; }
-      else if (v === 'reset') { if (!(await confirmDialog('Von vorn beginnen?', 'Dein Fortschritt in diesem Programm wird zurückgesetzt. Einträge im Kalender bleiben.', 'Zurücksetzen', true))) return; p.done = {}; p.count = {}; p.ended = 0; }
+      else if (v === 'reset') { if (!(await confirmDialog('Von vorn beginnen?', 'Dein Fortschritt in diesem Programm wird zurückgesetzt. Einträge im Kalender bleiben.', 'Zurücksetzen', true))) return; p.done = {}; p.count = {}; p.tests = {}; p.ended = 0; }
       else if (v === 'end') { p.ended = Date.now(); save(true); toast('Beendet – du findest es unter „Abgeschlossen“'); return go('/program', true); }
       else if (v === 'del') { if (!(await confirmDialog('Programm löschen?', 'Einträge im Kalender bleiben erhalten.', 'Löschen', true))) return; state.programs = list().filter((x) => x.id !== p.id); invalidate(); save(true); return go('/program', true); }
       else return;
@@ -228,7 +308,7 @@ export const programView = {
 };
 function startDay(p, d) {
   const pl = planOf(p, d), m = meta(p);
-  begin({ title: `${m.name} · Tag ${d}`, color: m.color, plan: pl, prog: { id: p.id, day: d }, mob: m.mobility || isRest(p.key, d) ? 1 : 0, met: m.mobility || isRest(p.key, d) ? 3 : { sanft: 4.5, core: 5, ober: 5, beine: 6, ganz: 7 }[p.key] || 5 });
+  begin({ title: `${m.name} · Tag ${d}`, color: m.color, plan: pl, prog: { id: p.id, day: d }, mob: m.mobility || rest(p, d) ? 1 : 0, met: m.mobility || rest(p, d) ? 3 : { sanft: 4.5, core: 5, ober: 5, beine: 6, ganz: 7 }[p.key] || 5 });
 }
 
 /* ---------- Übung ansehen ---------- */
@@ -393,8 +473,8 @@ function doneHTML(s) {
   const p = s.prog && find(s.prog.id), a = state.activities.find((x) => x.id === s.act), n = p ? nDone(p) : 0;
   if (!s.enough) return `<div class="ps done" style="--c:${esc(s.color)}"><div class="ps-end"><div class="pg-emo big">👋</div><h1>Bis bald</h1><p>Du hast weniger als die Hälfte gemacht, deshalb wird nichts eingetragen.</p><button class="btn btn-primary wide lg" data-act="ps-exit">Fertig</button><button class="btn btn-ghost wide" data-act="ps-redo">Noch einmal</button></div></div>`;
   return `<div class="ps done" style="--c:${esc(s.color)}"><div class="ps-end">
-    ${p ? `<span class="pg-prog xl">${progRing(n / DAYS, 150, 12, s.color)}<b>${n}<i>von ${DAYS}</i></b></span>` : '<div class="pg-emo big">🎉</div>'}
-    <h1>${p && n === DAYS ? '30 Tage geschafft' : 'Geschafft'}</h1><p>${esc(s.title)}</p>
+    ${p ? `<span class="pg-prog xl">${progRing(n / N(p), 150, 12, s.color)}<b>${n}<i>von ${N(p)}</i></b></span>` : '<div class="pg-emo big">🎉</div>'}
+    <h1>${p && n === N(p) ? `${N(p)} Tage geschafft` : 'Geschafft'}</h1><p>${esc(s.title)}</p>
     <div class="pg-facts"><div><b>${s.min}</b><small>Minuten</small></div><div><b>${s.doneIds.length}</b><small>Übungen</small></div>${a && kcalOf(a) ? `<div><b>${kcalOf(a)}</b><small>kcal, geschätzt</small></div>` : ''}</div>
     ${p && p.key !== 'hundred' ? `<div class="pg-feel"><small>Wie war's?</small><div class="seg pg-seg">${[['-1', 'Zu schwer'], ['0', 'Passt'], ['1', 'Zu leicht']].map(([v, t]) => `<button data-act="ps-feel" data-v="${v}" class="${String(s.feel ?? '') === v ? 'on' : ''}">${t}</button>`).join('')}</div></div>` : ''}
     <button class="btn btn-primary wide lg" data-act="ps-exit">Fertig</button>

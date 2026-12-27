@@ -242,8 +242,30 @@ function draw(svg, pose, pat, lv, tension, uid) {
 const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
 const easeOut = (t) => 1 - Math.pow(1 - t, 2.2);
 
+// Übungen ohne Geräte bekommen die passende Figur aus figures.js (erst bei Bedarf geladen). Erster Treffer gilt.
+const FIGS = [
+  [/sprungkniebeugen/, 'squatJump'], [/koerpergewicht-sumo/, 'sumo'], [/^bw-squat$|^x-kniebeugen-koerpergewicht|^x-hindu-squats/, 'squat'], [/^wall-sit$/, 'wallsit'], [/^x-deep-squat-hold$/, 'deepSquat'],
+  [/^x-ausfallschritte-(rueckwaerts|curtsy)-koerpergewicht/, 'lungeBack'], [/^x-(ausfallschritte-seitlich|lateral-lunges)-koerpergewicht/, 'sideLunge'], [/^x-ausfallschritte(-gehend|-mit-sprung)?-koerpergewicht/, 'lunge'],
+  [/^x-cossack-squats-koerpergewicht/, 'cossack'], [/^calf-bw$/, 'calf'], [/^x-einbeiniges-kreuzheben-koerpergewicht/, 'hinge1'], [/^x-glute-bridge-einbeinig-koerpergewicht/, 'bridge1'], [/^glute-bridge$|^x-frog-pumps$/, 'bridge'],
+  [/^x-eselstritte.*koerpergewicht/, 'donkey'], [/^x-glute-kickbacks.*koerpergewicht/, 'kickback'], [/^x-seitliches-beinheben-stehend-koerpergewicht/, 'legOut'], [/^x-(seitliches-beinheben|abduktoren-liegend).*koerpergewicht/, 'sideLeg'],
+  [/^x-liegestuetze-auf-knien/, 'kneePush'], [/^pushup-incline$/, 'inclinePush'], [/^(x-)?pike-push/, 'pike'], [/^bench-dips$/, 'dip'],
+  [/^x-seitstuetz-mit-hueftheben/, 'sidePlankDip'], [/^side-plank$|^x-seitstuetz/, 'sidePlank'], [/^mountain$/, 'mountain'], [/^x-mountain-climbers/, 'mountainSlow'], [/^x-bear-/, 'bear'], [/^x-bird-dog$/, 'birddog'], [/^plank$/, 'plank'],
+  [/^burpee$|^x-burpees-(mit-liegestuetz|ohne-sprung)$/, 'burpee'], [/^x-schwimmer-pilates/, 'swimmer'], [/^x-crunches-reverse-crunches-koerpergewicht/, 'revCrunch'], [/^x-crunches-fahrrad/, 'bicycle'], [/^situp$/, 'situp'], [/^dead-bug$/, 'deadbug'],
+  [/^hollow$|^x-hollow/, 'hollow'], [/(flutter|scissor)-kicks-koerpergewicht/, 'scissor'], [/^russian-twist$/, 'twist'], [/^x-inchworm/, 'inchworm'], [/^x-hampelmaenner/, 'jack'], [/^x-high-knees/, 'highKnees'], [/^x-shadow-boxing$/, 'shadowBox'],
+  [/^x-katze-kuh/, 'catcow'], [/^x-kindhaltung/, 'child'], [/^x-herabschauender-hund/, 'downdog'], [/^x-beinbeuger-dehnung/, 'forwardFold'], [/^x-brustdehnung/, 'chestOpen'], [/couch-stretch/, 'couch'], [/^x-hueftbeuger-dehnung/, 'hipFlexor'],
+  [/^x-mobility-huefte/, 'hipCircle'], [/^x-mobility-schultern/, 'towelPass'], [/^x-mobility-wirbel/, 'catcow'], [/^x-mobility(-ganzkoerper)?$/, 'greatest'], [/^x-dehnen-spagat/, 'straddle'], [/^x-dehnen-oberkoerper/, 'crossArm'], [/^x-dehnen/, 'forwardFold'], [/^x-schulterkreisen-koerpergewicht/, 'armCircle'],
+];
+export const figureOf = (id) => FIGS.find(([re]) => re.test(id))?.[1] || '';
+function lazyFigure(el, ex, p) {
+  let f = null, on = false;
+  import('./figures.js').then((m) => { if (!el.isConnected) return; f = m.mountFigure(el, { p, ex, name: ex.name }); if (on) f.play(); }).catch(() => {});
+  return { play() { on = true; f?.play(); }, stop() { on = false; f?.stop(); } };
+}
+
 /** Rendert den Athleten in el. Gibt {play, stop} zurück. */
 export function mountMove(el, ex) {
+  const own = figureOf(ex.id);
+  if (own) return lazyFigure(el, ex, own);
   const key = patternOf(ex);
   const pat = P[key] || P.squat;
   const uid = 'mv' + (++uidN);

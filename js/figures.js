@@ -1,6 +1,7 @@
 // Animierte Figuren für Home- und Mobilitätsübungen: Bewegungen aus mehreren Schlüsselposen,
 // von der Seite (S) oder von vorn (F).
 import { athlete, athleteFront, G } from './athlete.js';
+import { esc } from './util.js';
 import { exerciseLevels } from './anatomy.js';
 import { ik, solve, dir, add } from './moves.js';
 
@@ -225,8 +226,8 @@ const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
 /** Figur in el zeichnen; item = { p: Muster, muscle, secondary }. Gibt {play, stop} zurück. */
 export function mountFigure(el, item) {
   const key = S[item.p] || F[item.p] ? item.p : 'breath';
-  const pat = S[key] || F[key], uid = 'fg' + (++n), lv = exerciseLevels({ id: '_', name: '', muscle: item.muscle || 'ganzkoerper', secondary: item.secondary || [] });
-  el.innerHTML = `<svg class="move-svg" viewBox="${VB[pat.zoom] || '-4 -8 108 114'}" preserveAspectRatio="xMidYMax meet" role="img" aria-label="${item.name || 'Übung'}"><defs><g class="defs-live"></g></defs>
+  const pat = S[key] || F[key], uid = 'fg' + (++n), lv = exerciseLevels(item.ex || { id: '_', name: '', muscle: item.muscle || 'ganzkoerper', secondary: item.secondary || [] });
+  el.innerHTML = `<svg class="move-svg" viewBox="${VB[pat.zoom] || '-4 -8 108 114'}" preserveAspectRatio="xMidYMax meet" role="img" aria-label="${esc(item.name || 'Übung')}"><defs><g class="defs-live"></g></defs>
     <line x1="-4" y1="101" x2="104" y2="101" class="g-ground"/><g class="fig"></g></svg>`;
   const svg = el.firstElementChild;
   const frames = pat.pp ? [...pat.f, ...pat.f.slice(1, -1).reverse()] : pat.f;

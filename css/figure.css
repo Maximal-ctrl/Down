@@ -8,14 +8,14 @@
   --mm-off: #4A4137; --mm-ink: #120F0C; --sil: #2E2822; --sil-ink: #0B0907;
 }
 [data-theme="light"] {
-  --floor-a: #CFC4B2; --floor-b: #B5A891;
+  --floor-a: #DAD6CE; --floor-b: #C9C4BA;
   --mm-off: #D9CDB8; --mm-ink: #5A4A38; --sil: #EADFCB; --sil-ink: #3B2E22;
 }
 
 /* ---------- Athlet ---------- */
 .move-box { position: relative; width: 100%; aspect-ratio: 1; overflow: hidden; border-radius: var(--r-sm, 14px);
   background: radial-gradient(120% 90% at 50% 20%, var(--move-bg-a, #2B251F), var(--move-bg-b, #15120F)); }
-[data-theme="light"] .move-box { --move-bg-a: #F2EADC; --move-bg-b: #D8CBB4; }
+[data-theme="light"] .move-box { --move-bg-a: #F7F6F3; --move-bg-b: #EAE7E1; }
 .move-svg { display: block; width: 100%; height: 100%; }
 .sk-hi { stop-color: var(--skin-hi); } .sk-mid { stop-color: var(--skin); } .sk-lo { stop-color: var(--skin-lo); }
 .sh-hi { stop-color: var(--shorts-hi); } .sh-mid { stop-color: var(--shorts); } .sh-lo { stop-color: var(--shorts-lo); }
