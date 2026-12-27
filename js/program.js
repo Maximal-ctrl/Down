@@ -24,7 +24,7 @@ const doneToday = (p) => Object.values(p.done || {}).some((t) => dk(t) === dk())
 const skipIds = () => S().noMove || [];
 const planOf = (p, d) => p.key === 'own' ? ownPlan(p.mix, p.min, d, p.level, skipIds()) : dayPlan(p.key, d, p.level, skipIds());
 const mins = (pl) => Math.max(1, Math.round(planSec(pl) / 60));
-const meta = (p) => (p.key === 'hundred' ? { name: move(p.item)?.name || '100er-Challenge', icon: '💯', color: '#8B5CF6', desc: '' } : p.key === 'own' ? OWNM : PROGRAMS[p.key] || PROGRAMS.ganz);
+const meta = (p) => (p.key === 'hundred' ? { name: move(p.item)?.name || '100er-Challenge', icon: '💯', color: '#8B5CF6', desc: '' } : p.key === 'own' ? (p.name ? { ...OWNM, name: p.name } : OWNM) : PROGRAMS[p.key] || PROGRAMS.ganz);
 const mscl = (m) => ({ p: m.p, muscle: m.muscle, secondary: m.secondary, name: m.name });
 const title = (p) => (p.key === 'hundred' ? `100er: ${meta(p).name}` : meta(p).name);
 const buzz = (v) => { if (S().vibrate) navigator.vibrate?.(v); };
@@ -242,6 +242,34 @@ function addCount(p, n) {
   save(true); refresh();
 }
 
+/* ---------- Gemeinsam: Programm als Link weitergeben (steckt komplett im Link, kein Server nötig) ---------- */
+export const joinCode = (p) => ['mit-' + p.key, N(p), p.level, ...(p.key === 'hundred' ? [p.item] : p.key === 'own' ? [p.min, p.mix.map((x) => x[0] + x.slice(2)).join('-')] : [])].join('_');
+export function parseJoin(code) {
+  const [k, days, level, a, b] = String(code).replace(/^mit-/, '').split('_');
+  const p = { key: k, days: +days, level: +level };
+  if (![7, 14, 30].includes(p.days) || ![0, 1, 2].includes(p.level)) return null;
+  if (k === 'hundred') return HUNDREDS.includes(a) ? { ...p, item: a, days: 30, count: {} } : null;
+  if (k === 'own') {
+    const mix = [...new Set((b || '').split('-').map((x) => `${x[0]}:${x.slice(1)}`))].filter((x) => (x[0] === 'k' ? Object.hasOwn(OWN, x.slice(2)) : x[0] === 'm' && Object.hasOwn(AREAS, x.slice(2))));
+    return mix.length && [5, 10, 15].includes(+a) ? { ...p, min: +a, mix } : null;
+  }
+  return Object.hasOwn(PROGRAMS, k) ? p : null;
+}
+async function invite(p) {
+  const url = `${location.origin}${location.pathname}#/program/${joinCode(p)}`, text = `Mach mit: ${N(p)} Tage „${meta(p).name}“ in Down.`;
+  if (navigator.share) { try { await navigator.share({ title: 'Down', text, url }); return; } catch (e) { if (e.name === 'AbortError') return; } }
+  try { await navigator.clipboard.writeText(`${text} ${url}`); toast('Link kopiert'); } catch { toast('Teilen geht auf diesem Gerät nicht'); }
+}
+const ownDesc = (p) => p.mix.map((x) => (x[0] === 'k' ? OWN : AREAS)[x.slice(2)]).join(', ');
+function joinHTML(code) {
+  const p = parseJoin(code);
+  if (!p) return `${bar('Einladung', '/program')}<div class="empty">${icon('info')}<p>Dieser Link ist unvollständig. Lass ihn dir noch einmal schicken.</p></div>`;
+  const m = meta(p);
+  return `${bar('Einladung', '/program')}<section class="card pg-fin" style="--c:${m.color}"><div class="pg-emo big">${m.icon}</div><h3>${esc(m.name)}</h3><p>${esc(p.key === 'own' ? ownDesc(p) : p.key === 'hundred' ? 'Eine Bewegung, in kleinen Portionen über den Tag.' : m.desc)}</p>
+    <div class="pg-facts"><div><b>${N(p)}</b><small>Tage</small></div>${p.key === 'hundred' ? `<div><b>${hundredGoal(1, p.level)}</b><small>am ersten Tag</small></div>` : `<div><b>${mins(planOf(p, 1))}</b><small>Minuten</small></div>`}<div><b>${LEVELS[p.level][0]}</b><small>Stufe</small></div></div>
+    <button class="btn btn-primary wide lg" data-act="pg-join" data-code="${esc(code)}">Mitmachen</button><p class="fine">Freiwillig. Die Stufe kannst du später jederzeit ändern.</p></section>`;
+}
+
 /* ---------- Programm-Seite ---------- */
 let fig = null, figs = [];
 const loadFig = () => import('./figures.js');
@@ -250,6 +278,7 @@ const planList = (pl) => { let part = ''; return pl.map((s) => { const m = move(
 
 export const programView = {
   render(id) {
+    if (id?.startsWith('mit-')) return joinHTML(id);
     const p = find(id);
     if (!p) { setTimeout(() => go('/program', true)); return ''; }
     const m = meta(p), d = nextDay(p), n = nDone(p);
@@ -284,6 +313,14 @@ export const programView = {
     'pg-back': (el) => back(el.dataset.to),
     'pg-add': (el) => addCount(find(el.dataset.id), +el.dataset.n),
     'pg-move': (el) => moveSheet(el.dataset.m),
+    'pg-invite': (el) => invite(find(el.dataset.id)),
+    'pg-join': (el) => {
+      const j = parseJoin(el.dataset.code); if (!j) return;
+      const same = running().find((p) => nextDay(p) && joinCode({ ...p, level: 0 }) === joinCode({ ...j, level: 0 }));
+      if (same) { toast('Läuft bei dir schon'); return go('/program/' + same.id, true); }
+      const p = { ...j, id: uid(), created: Date.now(), done: {} };
+      list().push(p); save(true); toast('Du bist dabei'); go('/program/' + p.id, true);
+    },
     'pg-check': (el) => askCheck(find(el.dataset.id), +el.dataset.d),
     'pg-go': (el) => { const p = find(el.dataset.id), s = state.session; if (s && !s.finished && s.prog?.id === p.id) { unlockAudio(); return go('/session'); } startDay(p, +el.dataset.d); },
     'pg-again': (el) => { const o = find(el.dataset.id), p = { ...o, id: uid(), level: Math.min(2, o.level + 1), created: Date.now(), done: {}, count: {}, tests: {}, ended: 0 }; list().push(p); save(true); go('/program/' + p.id); },
@@ -299,11 +336,15 @@ export const programView = {
       const p = find(el.dataset.id);
       const v = await actionSheet(title(p), [
         ...(p.key === 'hundred' ? [] : LEVELS.map(([n, t], i) => ({ label: `Stufe: ${n} (${t})`, value: 'l' + i, icon: p.level === i ? 'check' : 'bolt' }))),
+        { label: 'Freunde einladen', value: 'invite', icon: 'share' },
+        ...(p.key === 'own' ? [{ label: 'Umbenennen', value: 'name', icon: 'edit' }] : []),
         { label: 'Von vorn beginnen', value: 'reset', icon: 'refresh' },
         ...(p.ended ? [] : [{ label: 'Programm beenden', value: 'end', icon: 'archive' }]),
         { label: 'Löschen', value: 'del', icon: 'trash', danger: true },
       ]);
       if (v?.[0] === 'l') { p.level = +v[1]; S().homeLevel = p.level; }
+      else if (v === 'invite') return invite(p);
+      else if (v === 'name') { const t = await promptDialog('Programm benennen', { value: p.name || OWNM.name }); if (t == null) return; p.name = t.trim().slice(0, 40); }
       else if (v === 'reset') { if (!(await confirmDialog('Von vorn beginnen?', 'Dein Fortschritt in diesem Programm wird zurückgesetzt. Einträge im Kalender bleiben.', 'Zurücksetzen', true))) return; p.done = {}; p.count = {}; p.tests = {}; p.ended = 0; }
       else if (v === 'end') { p.ended = Date.now(); save(true); toast('Beendet – du findest es unter „Abgeschlossen“'); return go('/program', true); }
       else if (v === 'del') { if (!(await confirmDialog('Programm löschen?', 'Einträge im Kalender bleiben erhalten.', 'Löschen', true))) return; state.programs = list().filter((x) => x.id !== p.id); invalidate(); save(true); return go('/program', true); }
