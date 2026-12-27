@@ -150,7 +150,7 @@ export function suggestion(exId, excludeId, u = unit()) {
     const up = u === 'lbs' ? Math.max(Math.round((w + inc) / 2.5) * 2.5, w + 2.5) : w + inc;
     const last = `${fmt(w)} ${u} × ${fmt(r)}`;
     if (r >= 12) return { last, next: `${fmt(up)} ${u} × ${fmt(Math.max(r - 3, 6))}` };
-    return { last, next: `${fmt(w)} ${u} × ${fmt(r + 1)}  oder  ${fmt(up)} ${u} × ${fmt(r)}` };
+    return { last, next: `${fmt(w)}\u00a0${u}\u00a0×\u00a0${fmt(r + 1)} oder ${fmt(up)}\u00a0${u}\u00a0×\u00a0${fmt(r)}` };
   }
   if (ex.type === 'b') {
     const r = Math.max(...work.map((s) => num(s.reps) || 0));
