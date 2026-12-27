@@ -16,6 +16,9 @@ Oldschool-Eisen mit Natur: Berge, Tannenwald, Sonne und Mond in Gold- und Eisent
 
 - **Zuhause & Mobilität (freiwillig):** Sieben 30-Tage-Programme ohne Geräte – Ganzkörper, Bauch & Core, Beine & Po, Oberkörper, Sanfter Einstieg, Beweglich, Schreibtisch-Pause. Rund 10 Minuten am Tag (Schreibtisch-Pause 5), drei Stufen, wöchentliche Steigerung, Erholungstage. Verpasste Tage verfallen nicht.
 - **Geführte Einheit:** Countdown, bewegte Figur, Ansage auf Deutsch, Seitenwechsel, Pause verlängern oder überspringen. Unterbrechen und später fortsetzen geht jederzeit; danach passt „zu leicht / zu schwer“ die Stufe an.
+- **Länge & Mix frei wählbar:** 7, 14 oder 30 Tage – oder „Mein Programm“ aus Kraft- und Mobilitätsbereichen mit 5, 10 oder 15 Minuten. Freiwilliger Kurz-Check am Anfang, in der Mitte und am Ende zeigt den Unterschied.
+- **Rund ums Krafttraining:** „Aufwärmen, 3 Minuten“ vor dem ersten Satz und „Runterkommen, 5 Minuten“ danach, passend zu den trainierten Muskeln.
+- **Passende Figuren** für 95 Übungen ohne Geräte in der Übungsliste.
 - **100er-Challenge:** Eine Bewegung, z. B. das Handtuch hinter den Rücken, in kleinen Portionen über den Tag – in 30 Tagen bis auf 100.
 - **102 Mobilitätsübungen** nach Körperbereich mit Suche, Favoriten und spontaner Runde.
 - **Gewohnheit „10 Minuten zu Hause“** hakt sich selbst ab und erinnert zur Wunschzeit.

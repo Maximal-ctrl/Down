@@ -240,6 +240,32 @@ export function dayPlan(key, day, level = 1, skip = []) {
   out[out.length - 1].rest = 0;
   return out;
 }
+/** Eigenes Programm: gewählte Bereiche + Minuten. Kraft und Mobilität gewählt = im Wechsel, nur Kraft = jeder vierte Tag Erholung. */
+export const OWN = { cardio: 'Ausdauer', beine: 'Beine', po: 'Po', core: 'Bauch', druck: 'Brust & Arme', rueck: 'Rücken' };
+export function ownKind(mix, day) {
+  const f = mix.some((x) => x[0] === 'k'), m = mix.some((x) => x[0] === 'm');
+  return !f ? 'mob' : m ? (day % 2 ? 'kraft' : 'mob') : day % 4 === 0 ? 'rest' : 'kraft';
+}
+export function ownPlan(mix, min, day, level = 1, skip = []) {
+  const kind = ownKind(mix, day), of = (c) => mix.filter((x) => x[0] === c).map((x) => x.slice(2));
+  if (kind !== 'kraft') return quickPlan(kind === 'rest' ? ['huefte', 'ruecken', 'schultern'] : of('m'), kind === 'rest' ? Math.min(6, min) : min, day * 2, skip);
+  const ok = (x) => !skip.includes(x.id), used = new Set(), out = [], areas = of('k');
+  const week = Math.min(3, Math.floor((day - 1) / 7)), work = [25, 30, 35][level] + week * 2;
+  const warm = ['gz9', 'hf9', 'sh3', 'be13', 'rk8', 'gz5', 'sh6'], cool = ['rk2', 'hf1', 'be1', 'hf4', 'sh11', 'be2', 'rk13'];
+  const nw = min > 5 ? 3 : 2, nc = min > 5 ? 2 : 1, n = Math.max(3, Math.round((min * 60 - nw * 35 - nc * 45) / 45));
+  for (let i = 0; i < nw; i++) out.push({ id: warm[(day + i * 2) % 7], sec: 30, rest: 5, part: 'Aufwärmen' });
+  for (let i = 0; i < n; i++) {
+    const all = HOME.filter((x) => x.area === areas[(i + day) % areas.length]);
+    let pool = all.filter((x) => x.lvl <= level + 1 && ok(x));
+    if (!pool.length) pool = all;
+    const start = day * 2 + i, turn = [...pool.keys()].map((j) => pool[(start + j) % pool.length]);
+    const last = out[out.length - 1]?.id, x = turn.find((y) => !used.has(y.id)) || turn.find((y) => y.id !== last) || turn[0];
+    used.add(x.id); out.push({ id: x.id, sec: work, rest: 45 - work, part: 'Training' });
+  }
+  for (let i = 0; i < nc; i++) out.push({ id: cool[(day + i * 3) % 7], sec: 40, rest: 5, part: 'Dehnen' });
+  out[out.length - 1].rest = 0;
+  return out;
+}
 /** Einzelne Einheit ohne Programm: Bereiche + Minuten */
 export function quickPlan(areas, min, seed = 0, skip = []) {
   const pools = areas.map((a) => MOBILITY.filter((x) => x.area === a && !skip.includes(x.id))).filter((l) => l.length);

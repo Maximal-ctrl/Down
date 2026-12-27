@@ -33,7 +33,7 @@ import { ACCENTS, accentHex, applyAccent } from './theme.js';
 import { openPicker } from './picker.js';
 import { communityView, userView, groupView, friendNews, warmFriendFeed } from './community.js';
 import { circuitView } from './circuit.js';
-import { programCard, programActions, programsView, programView, mobilityView, sessionView } from './program.js';
+import { programCard, programActions, programsView, programView, mobilityView, sessionView, extraRow, startExtra } from './program.js';
 import { activitySheet, activityCard, activityMenu, sortedActivities } from './activity.js';
 import { notifySupported, notifyOn, enableNotify, disableNotify, testNotify, APP_VERSION, appOutdated, needsAppUpdate, nativeAllowed, openNotifySettings, APK_DIRECT } from './notify.js';
 import { winterOn, WINTER_QUOTES, applyWinter } from './winter.js';
@@ -675,10 +675,12 @@ const active = {
         <div><small>Volumen</small><b id="live-vol">${fmtVol(st.vol)}</b></div>
         <div><small>Sätze</small><b id="live-sets">${st.sets}/${st.total}</b></div>
       </div>
+      ${w.exercises.length && !w.circuit && !st.sets ? extraRow(w, 'warm') : ''}
       ${editorHTML(activeCtx())}`;
   },
   mount() { keepAwake(true); },
   actions: {
+    'pg-extra': (el) => startExtra(state.active, el.dataset.k),
     ...editorActions(activeCtx),
     rename: async () => {
       const v = await promptDialog('Training benennen', { value: state.active.name });
@@ -739,6 +741,7 @@ const summary = {
         ${w.circuit ? `<div class="stat"><span>Runden</span><b>${w.circuit.rounds}</b></div>` : `<div class="stat"><span>Volumen</span><b>${fmtVol(st.vol)}</b></div>`}
         <div class="stat"><span>Sätze</span><b>${st.sets}</b></div>
       </div>
+      ${Date.now() - w.end < 3 * 36e5 ? extraRow(w, 'cool') : ''}
       ${postSection(w)}
       ${w.prs?.length ? `<h2 class="sec"><span class="sec-l">${icon('trophy')} Neue Rekorde</span></h2><div class="list">${w.prs.map((p) => `<div class="row"><span class="row-ic pr">${icon('trophy')}</span><span class="row-txt"><b>${esc(getExercise(p.exId).name)}</b><small>${esc(p.label)}</small></span><b class="accent">${esc(p.value)}</b></div>`).join('')}</div>` : ''}
       ${(w.goalsHit || []).map((gid) => (state.goals || []).find((g) => g.id === gid)).filter(Boolean).map((g) => `<section class="card goal-hit">${icon('target')}<div><b>Ziel erreicht: ${esc(goalTitle(g))}</b><small>Gesagt. Getan. Setz dir das nächste – höher.</small></div></section>`).join('')}
@@ -759,6 +762,7 @@ const summary = {
     showPhotos(root);
   },
   actions: {
+    'pg-extra': (el) => startExtra(currentWorkout(), el.dataset.k),
     'post-new': () => postSheet(currentWorkout()),
     'post-edit': () => postSheet(currentWorkout()),
     share: () => shareWorkout(currentWorkout()),
@@ -1083,6 +1087,9 @@ const statsView = {
     const countItems = weeks.map((ts, i) => ({ value: counts.get(ts) || 0, label: lbl(ts, i), hl: ts === ws0 }));
     const volItems = weeks.map((ts, i) => ({ value: Math.round(volByWeek.get(ts) || 0), label: lbl(ts, i), hl: ts === ws0 }));
 
+    const homeByWeek = new Map();
+    for (const a of state.activities || []) if ((a.mini || a.mob) && a.dur && a.ts >= since) { const k = weekStart(a.ts); homeByWeek.set(k, (homeByWeek.get(k) || 0) + a.dur); }
+
     // Top-Übungen
     const usage = usageCount();
     const top = Object.entries(usage).sort((a, b) => b[1] - a[1]).slice(0, 6).map(([id]) => getExercise(id)).filter((e) => !e.missing);
@@ -1104,6 +1111,9 @@ const statsView = {
 
       <section class="card chart-card"><div class="cc-head"><b>Volumen pro Woche</b><small>Gewicht × Wiederholungen, ohne Aufwärmsätze</small></div>
         ${barChart(volItems, { fmtY: (v) => (v >= 1000 ? fmt(v / 1000, 1) + 'k' : v) })}</section>
+
+      ${homeByWeek.size ? `<section class="card chart-card"><div class="cc-head"><b>Zuhause & Mobilität</b><small>Minuten pro Woche</small></div>
+        ${barChart(weeks.map((ts, i) => ({ value: homeByWeek.get(ts) || 0, label: lbl(ts, i), hl: ts === ws0 })))}</section>` : ''}
 
       ${muscleAnalysis()}
 
