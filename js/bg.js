@@ -161,6 +161,12 @@ function scene() {
   </svg>`;
 }
 
+/** Querformat, Tablet, Desktop: Ausschnitt mit Bergen und Himmel statt nur Wiese */
+function frame() {
+  const h = (W * innerHeight) / innerWidth, svg = document.querySelector('#bg .bg-svg');
+  svg?.setAttribute('viewBox', h > 560 ? `0 0 ${W} ${H}` : `0 ${Math.round(Math.max(0, 600 - h))} ${W} ${Math.round(h)}`);
+}
+
 let layers = [];
 function parallax() {
   const y = Math.min(window.scrollY, 1200);
@@ -237,6 +243,7 @@ export function restartSky() { clearInterval(iv); applySky(); iv = setInterval(a
 export function initBackground() {
   const el = document.getElementById('bg');
   el.innerHTML = scene();
+  frame(); window.addEventListener('resize', frame);
   layers = [['.bg-l0', 0.02], ['.bg-l1', 0.05], ['.bg-l2', 0.09], ['.bg-l3', 0.14], ['.bg-l4', 0.2], ['.bg-stars', 0.01], ['.bg-clouds', 0.03], ['.bg-birds', 0.06]].map(([s, k]) => [el.querySelector(s), k]);
   let ticking = false;
   let idle = 0;
