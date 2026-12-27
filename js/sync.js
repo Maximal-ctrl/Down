@@ -115,13 +115,14 @@ async function run() {
 /* Datenvolumen sparen: erst nur die Versionsnummer abfragen. Ist das Konto unverändert,
    wird nichts heruntergeladen; geänderte lokale Daten werden direkt hochgeladen. */
 async function syncData(me) {
-  if (meta.base && meta.rev) {
+  // Kennt diese Version eine Liste, die der letzte Abgleich noch nicht kannte (App-Update), dann einmal vollständig abgleichen
+  if (meta.base && meta.rev && LISTS.every((k) => meta.base[k])) {
     const head = await rest('user_data', `select=rev&user_id=eq.${me.id}`);
     if (head?.[0]?.rev === meta.rev) {
       const local = pick(state);
       const h = hash(local);
       if (h === meta.h) return; // nichts geändert – nichts zu tun
-      const body = { data: local, rev: meta.rev + 1, updated_at: new Date().toISOString() };
+      const body = { data: { ...meta.extra, ...local }, rev: meta.rev + 1, updated_at: new Date().toISOString() };
       const res = await rest('user_data', `user_id=eq.${me.id}&rev=eq.${meta.rev}&select=rev`, { method: 'PATCH', body, headers: { Prefer: 'return=representation' } });
       if (res && res.length) { meta.base = baseOf(local); meta.rev = body.rev; meta.h = h; return; }
       // dazwischen hat ein anderes Gerät gespeichert → vollständiger Abgleich
@@ -132,7 +133,11 @@ async function syncData(me) {
     const row = rows?.[0];
     const local = pick(state);
     const remote = row ? pick(row.data || {}) : null;
-    const merged = remote ? merge(local, remote, meta.base || {}) : local;
+    // Ein Gerät mit älterer App lädt neue Listen nicht mit hoch: „fehlt ganz“ heißt nicht „gelöscht“
+    const base = Object.fromEntries(Object.entries(meta.base || {}).filter(([k]) => !row || !LISTS.includes(k) || row.data?.[k] !== undefined));
+    // Umgekehrt: Felder einer neueren App unverändert mitführen
+    meta.extra = Object.fromEntries(Object.entries(row?.data || {}).filter(([k]) => !LISTS.includes(k) && !MAPS.includes(k)));
+    const merged = remote ? merge(local, remote, base) : local;
     // lokal übernehmen
     applying = true;
     for (const k of LISTS) state[k] = merged[k];
@@ -141,9 +146,9 @@ async function syncData(me) {
     save(true);
     applying = false;
     window.dispatchEvent(new Event('down:remote'));
-    const changed = !remote || hash(merged) !== hash(remote);
+    const changed = !remote || hash(merged) !== hash(remote) || LISTS.some((k) => row.data?.[k] === undefined);
     if (!changed) { meta.base = baseOf(merged); meta.rev = row.rev; meta.h = hash(pick(state)); return; }
-    const body = { data: merged, rev: (row?.rev || 0) + 1, updated_at: new Date().toISOString() };
+    const body = { data: { ...meta.extra, ...merged }, rev: (row?.rev || 0) + 1, updated_at: new Date().toISOString() };
     let res;
     if (!row) res = await rest('user_data', 'select=rev', { method: 'POST', body: { user_id: me.id, ...body }, headers: { Prefer: 'return=representation' } }).catch((e) => (e.status === 409 ? [] : Promise.reject(e)));
     else res = await rest('user_data', `user_id=eq.${me.id}&rev=eq.${row.rev}&select=rev`, { method: 'PATCH', body, headers: { Prefer: 'return=representation' } });

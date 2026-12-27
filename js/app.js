@@ -156,7 +156,7 @@ window.addEventListener('down:save-error', () => toast('Speicher voll – bitte 
 
 /* ---------- Konto-Sync ---------- */
 // Daten von anderem Gerät angekommen → aktuelle Ansicht neu zeichnen (nicht mitten im Training)
-window.addEventListener('down:remote', () => { if (!current?.focus && !document.querySelector('.modal')) render(true); });
+window.addEventListener('down:remote', () => { setFigure(state.settings.figure); if (!current?.focus && !document.querySelector('.modal')) render(true); });
 window.addEventListener('down:auth', () => { if (!current?.focus) render(true); });
 
 /* ---------- Start ---------- */
