@@ -33,7 +33,7 @@ import { ACCENTS, accentHex, applyAccent } from './theme.js';
 import { openPicker } from './picker.js';
 import { communityView, userView, groupView, friendNews, warmFriendFeed } from './community.js';
 import { circuitView } from './circuit.js';
-import { programCard, programActions, programsView, programView, mobilityView, sessionView, extraRow, startExtra } from './program.js';
+import { programCard, programActions, programsView, programView, mobilityView, sessionView, extraRow, startExtra, figureSheet } from './program.js';
 import { activitySheet, activityCard, activityMenu, sortedActivities } from './activity.js';
 import { notifySupported, notifyOn, enableNotify, disableNotify, testNotify, APP_VERSION, appOutdated, needsAppUpdate, nativeAllowed, openNotifySettings, APK_DIRECT } from './notify.js';
 import { winterOn, WINTER_QUOTES, applyWinter } from './winter.js';
@@ -1456,6 +1456,7 @@ const profile = {
       <div class="list">
         ${row('sun', 'Licht', theme, 'theme')}
         <button class="row" data-act="accent"><span class="row-ic">${icon('drop')}</span><span class="row-txt"><b>Akzentfarbe</b></span><span class="row-val"><i class="swatch-dot" style="background:${acc}"></i></span>${icon('chev', 'faint')}</button>
+        ${row('user', 'Figur in den Übungen', s.figure === 'w' ? 'Frau' : 'Mann', 'figure')}
         ${winterOn() ? `<div class="row"><span class="row-ic">${icon('snow')}</span><span class="row-txt"><b>Schneefall</b><small>Winter-Edition – bis Silvester</small></span>${sw(s.snow !== false, 'tg-snow')}</div>` : ''}
       </div>
 
@@ -1491,6 +1492,7 @@ const profile = {
       if (v) { state.settings.theme = v; save(); window.dispatchEvent(new Event('down:theme')); refresh(); }
     },
     accent: () => accentSheet(),
+    figure: () => figureSheet(),
     login: () => authSheet(),
     sync: () => { if (!navigator.onLine) return toast('Offline – Sync startet automatisch, sobald du online bist'); syncNow({ friends: true }); },
     logout: async () => {

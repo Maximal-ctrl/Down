@@ -25,6 +25,8 @@ Oldschool-Eisen mit Natur: Berge, Tannenwald, Sonne und Mond in Gold- und Eisent
 - **Zusammen:** Programme als Link verschicken, Freunde machen mit einem Tipp mit.
 - **„Heute anpassen“:** Bausteine der Startseite ausblenden und sortieren.
 - **Schneller Verlauf:** lange Verläufe laden beim Scrollen nach.
+- **Figur wählbar:** Eine Frau oder ein Mann macht dir alle Übungen vor (Profil → Aussehen).
+- **Sicherer Abgleich:** Ein zweites Gerät mit älterer App-Version löscht keine neuen Daten mehr.
 - **Klareres Design:** Systemschrift statt Plakatschrift, größere Rundungen, Kapsel-Knöpfe, weiße bzw. neutrale Flächen; der Naturhintergrund bleibt auf „Heute“ kräftig und tritt sonst zurück.
 
 ## Neu in 5.6

@@ -8,6 +8,7 @@ import { go, refresh, back } from './nav.js';
 import { kcalOf } from './activity.js';
 import { dk, invalidate, miniReminder, miniTime, pushReminders } from './habits.js';
 import { getExercise } from './exercises.js';
+import { setFigure } from './athlete.js';
 import { AREAS, MOBILITY, PROGRAMS, HUNDREDS, LEVELS, move, dayPlan, quickPlan, planSec, isRest, hundredGoal, OWN, ownPlan, ownKind } from './homedata.js';
 
 const N = (p) => p?.days || 30;
@@ -81,6 +82,13 @@ export function programCard() {
 }
 
 /* ---------- Übersicht ---------- */
+/** Wer die Übungen vormacht (gilt überall in der App) */
+export async function figureSheet() {
+  const c = S().figure || 'm';
+  const v = await actionSheet('Wer macht dir die Übungen vor?', [{ label: 'Frau', value: 'w', icon: c === 'w' ? 'check' : 'user' }, { label: 'Mann', value: 'm', icon: c === 'm' ? 'check' : 'user' }]);
+  if (!v || v === c) return;
+  S().figure = v; setFigure(v); save(true); refresh();
+}
 /** Jeden Tag eine andere, ohne Matte machbare Übung */
 const moveOfDay = () => { const l = MOBILITY.filter((m) => m.desk && !skipIds().includes(m.id)), p = l.length ? l : MOBILITY; return p[(Math.floor((Date.now() - new Date().getTimezoneOffset() * 6e4) / 864e5) * 7) % p.length]; };
 export const programsView = {
@@ -88,7 +96,7 @@ export const programsView = {
   unmount() { io?.disconnect(); },
   render() {
     const run = running().filter(nextDay), fin = list().filter((p) => p.ended || !nextDay(p));
-    return `${bar('Zuhause & Mobilität', '/training')}
+    return `${bar('Zuhause & Mobilität', '/training', `<button class="icon-btn" data-act="pg-figure" aria-label="Figur wählen">${icon('user')}</button>`)}
     <p class="pg-lead">Kurze Einheiten ohne Geräte. Alles freiwillig – such dir aus, was heute passt.</p>
     ${run.length || (state.session && !state.session.finished) ? `<h2 class="sec">Läuft gerade</h2><div class="pg-list">${programCard()}</div>` : ''}
     <h2 class="sec">Nur heute</h2>
@@ -112,6 +120,7 @@ export const programsView = {
     'pg-new': (el) => startSheet(el.dataset.k),
     'pg-hund': () => hundredSheet(),
     'pg-own': () => ownSheet(),
+    'pg-figure': () => figureSheet(),
     'pg-add': (el) => addCount(find(el.dataset.id), +el.dataset.n),
     'pg-quick': (el) => quickSheet(el.dataset.k, el.dataset.n),
   },
