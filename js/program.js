@@ -159,6 +159,7 @@ export const programsView = {
     <h2 class="sec">Beweglichkeit</h2>
     ${testRow()}
     <button class="card pg-hund" data-go="/mobility"><span class="pg-emo">📚</span><span class="pg-t"><b>${MOBILITY.length} Mobilitätsübungen</b><small>Mit bewegter Figur und kurzer Anleitung, nach Körperbereich</small></span>${icon('chev')}</button>
+    <button class="card pg-hund" data-act="pg-restmob" role="switch" aria-checked="${!!S().restMob}"><span class="pg-emo">⏱️</span><span class="pg-t"><b>In der Satzpause</b><small>Beim Krafttraining ab 60 s Pause eine Übung im Stehen vorschlagen</small></span><span class="switch ${S().restMob ? 'on' : ''}"></span></button>
     ${fin.length ? `<h2 class="sec">Abgeschlossen</h2><div class="list">${fin.map((p) => `<button class="row" data-go="/program/${p.id}"><span class="pg-emo">${meta(p).icon}</span><span class="row-txt"><b>${esc(title(p))}</b><small>${nDone(p)} von ${N(p)} Tagen</small></span>${icon('chev', 'faint')}</button>`).join('')}</div>` : ''}
     <p class="fine pg-safe">Bewege dich nur im schmerzfreien Bereich. Bei Verletzungen, Schwangerschaft oder Beschwerden vorher ärztlich abklären.</p>`;
   },
@@ -169,6 +170,7 @@ export const programsView = {
     'pg-hund': () => hundredSheet(),
     'pg-own': () => ownSheet(),
     'mob-test': () => testSheet(),
+    'pg-restmob': (el) => { const on = S().restMob = !S().restMob; save(true); el.setAttribute('aria-checked', on); el.querySelector('.switch').classList.toggle('on', on); },
     'pg-figure': () => figureSheet(),
     'pg-add': (el) => addCount(find(el.dataset.id), +el.dataset.n),
     'pg-quick': (el) => quickSheet(el.dataset.k, el.dataset.n),
@@ -418,14 +420,14 @@ function startDay(p, d) {
 }
 
 /* ---------- Übung ansehen ---------- */
-async function moveSheet(id) {
+export async function moveSheet(id) {
   const m = move(id);
   let f = null;
   const fav = () => (S().favMob || []).includes(id), off = () => skipIds().includes(id);
   const foot = () => `${m.mob ? `<button class="btn btn-soft" data-act="fav">${icon(fav() ? 'check' : 'star')} ${fav() ? 'In Favoriten' : 'Favorit'}</button>` : ''}<button class="btn btn-soft" data-act="off">${icon(off() ? 'eye' : 'x')} ${off() ? 'Wieder zeigen' : 'Auslassen'}</button>`;
   const s = openSheet(`<div class="pg-mv"><div class="pg-fig big" id="mv-fig"></div><h3>${esc(m.name)}</h3>
     <div class="pg-tags">${[AREAS[m.area], m.hold ? 'Halten' : 'In Bewegung', m.side && 'Je Seite', m.towel && 'Handtuch', m.desk && 'Im Büro möglich', m.quiet === false && 'Mit Sprung'].filter(Boolean).map((t) => `<span>${esc(t)}</span>`).join('')}</div>
-    <p>${esc(m.text)}</p>${m.mob && m.area !== 'becken' && !(state.session && !state.session.finished) ? `<button class="btn btn-primary wide" data-act="one">${icon('play')} 60 Sekunden machen</button>` : ''}<div class="row2 tight" id="mv-foot">${m.area === 'becken' ? '' : foot()}</div>
+    <p>${esc(m.text)}</p>${m.mob && m.area !== 'becken' && !state.active && !(state.session && !state.session.finished) ? `<button class="btn btn-primary wide" data-act="one">${icon('play')} 60 Sekunden machen</button>` : ''}<div class="row2 tight" id="mv-foot">${m.area === 'becken' ? '' : foot()}</div>
     ${m.area === 'becken' ? '' : '<p class="fine center">„Auslassen“ nimmt die Übung aus deinen Programmen.</p>'}</div>`, {
     onClose: () => f?.stop(),
     onAction: (a, el, close) => {

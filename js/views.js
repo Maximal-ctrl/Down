@@ -1558,6 +1558,7 @@ export const globalActions = {
   'rest-minus': () => adjustRest(-15),
   'rest-plus': () => adjustRest(15),
   'rest-skip': () => stopRest(),
+  'rest-mob': (el) => import('./program.js').then((m) => m.moveSheet(el.dataset.id)),
 };
 
 export const views = {

@@ -15,6 +15,7 @@ Oldschool-Eisen mit Natur: Berge, Tannenwald, Sonne und Mond in Gold- und Eisent
 ## Neu in 5.8
 
 - **Beckenboden:** Achtes Programm, rund 8 Minuten mit Taktansage „Anspannen / Loslassen“; die Haltezeit wächst bis 10 Sekunden.
+- **Mobilität in der Satzpause:** Auf Wunsch schlägt der Pausentimer eine Übung im Stehen für einen Bereich vor, der gerade nicht arbeitet.
 - **Beweglichkeits-Check:** Sechs kurze Selbsttests vom Nacken bis zu den Füßen, Vergleich mit dem letzten Mal und ein 14-Tage-Programm für die zwei schwächsten Bereiche.
 - **Länge & Mix frei wählbar:** 7, 14 oder 30 Tage – oder „Mein Programm“ aus Kraft- und Mobilitätsbereichen mit 5, 10 oder 15 Minuten. Freiwilliger Kurz-Check am Anfang, in der Mitte und am Ende zeigt den Unterschied.
 - **Rund ums Krafttraining:** „Aufwärmen, 3 Minuten“ vor dem ersten Satz und „Runterkommen, 5 Minuten“ danach, passend zu den trainierten Muskeln.

@@ -582,7 +582,7 @@ body:not(.focus).has-mini #rest { bottom: calc(var(--tabs-h) + var(--safe-b) + 7
 .rest-bar { position: absolute; left: 0; right: 0; top: 0; height: 3px; background: var(--line); }
 .rest-bar i { display: block; height: 100%; background: var(--accent); transform-origin: left; transition: transform .25s linear; }
 .rest-btn { height: 44px; min-width: 56px; border-radius: 22px; background: color-mix(in srgb, var(--text) 9%, transparent); font: 600 15px var(--font); text-align: center; }
-.rest-mid { flex: 1; display: flex; flex-direction: column; align-items: center; }
+.rest-mid { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; }
 .rest-mid small { font: 500 12px var(--font); color: var(--muted); }
 .rest-mid b { font-size: 30px; font-weight: 600; line-height: 1.1; }
 .rest-card.free .rest-btn, .rest-card.free .rest-bar { display: none; }
@@ -1919,3 +1919,7 @@ h2.sec { flex-wrap: wrap; row-gap: 8px; }
 .mt-bars i { grid-column: 1 / -1; height: 8px; border-radius: 4px; background: color-mix(in srgb, var(--text) 8%, transparent); overflow: hidden; } .mt-bars em { display: block; height: 100%; border-radius: 4px; background: #22A6A0; } .mt-bars .v0 em { background: #E0762C; } .mt-bars .v1 em { background: #D9A43B; }
 .ps[data-pulse] #ps-lab { font-size: 19px; } .ps[data-pulse] #ps-ring { transition: transform .5s cubic-bezier(.3, .7, .3, 1); } .ps[data-pulse="on"] #ps-ring { transform: scale(1.08); } .ps[data-pulse="off"] #ps-ring { transform: scale(.94); }
 @media (prefers-reduced-motion: reduce) { .ps[data-pulse] #ps-ring { transform: none !important; transition: none; } }
+#rest .rest-mob { display: flex; align-items: center; gap: 8px; width: fit-content; max-width: 100%; margin: 0 auto 8px; min-height: 44px; padding: 0 14px; border-radius: 22px; background: var(--surface); color: var(--text); font: 500 14px var(--font); box-shadow: 0 8px 24px -10px rgba(0, 0, 0, .45); }
+#rest .rest-mob[hidden] { display: none; } .rest-mob span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .rest-mob svg { width: 18px; height: 18px; flex: none; color: #22A6A0; } .rest-mob svg:last-child { color: var(--faint); }
+.pg-hund > .switch { flex: none; pointer-events: none; }
+.rest-btn, .rest-skip { flex: none; } .rest-mid small { max-width: 100%; } .rest-next { overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; text-align: center; }
