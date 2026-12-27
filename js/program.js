@@ -215,7 +215,7 @@ function startSheet(k) {
       <div class="pg-emo big">${m.icon}</div><h3>${esc(m.name)}</h3><p>${esc(m.desc)}</p>
       <div class="pg-facts"><div><b>${days}</b><small>Tage</small></div><div><b>${mins(pl)}</b><small>Minuten</small></div><div><b>0</b><small>Geräte</small></div></div>
       ${daySeg(days)}${levelSeg(lv)}
-      <p class="fine">${m.mobility ? 'Jeden Tag ein anderer Bereich. Mit der Stufe wächst nur die Haltezeit.' : `${[25, 30, 35][lv]} s Arbeit, ${[20, 15, 10][lv]} s Pause. Jede Woche etwas mehr Arbeit, die Einheit bleibt gleich lang. Jeder vierte Tag ist zur Erholung.`}</p>
+      <p class="fine">${m.note ? esc(m.note) : m.mobility ? 'Jeden Tag ein anderer Bereich. Mit der Stufe wächst nur die Haltezeit.' : `${[25, 30, 35][lv]} s Arbeit, ${[20, 15, 10][lv]} s Pause. Jede Woche etwas mehr Arbeit, die Einheit bleibt gleich lang. Jeder vierte Tag ist zur Erholung.`}</p>
       ${remField(time)}
       <button class="btn btn-primary wide lg" data-act="go">${days} Tage starten</button>
       <p class="fine center">Verpasst du einen Tag, geht es einfach dort weiter. Nichts verfällt.</p></div>`; };
@@ -425,8 +425,8 @@ async function moveSheet(id) {
   const foot = () => `${m.mob ? `<button class="btn btn-soft" data-act="fav">${icon(fav() ? 'check' : 'star')} ${fav() ? 'In Favoriten' : 'Favorit'}</button>` : ''}<button class="btn btn-soft" data-act="off">${icon(off() ? 'eye' : 'x')} ${off() ? 'Wieder zeigen' : 'Auslassen'}</button>`;
   const s = openSheet(`<div class="pg-mv"><div class="pg-fig big" id="mv-fig"></div><h3>${esc(m.name)}</h3>
     <div class="pg-tags">${[AREAS[m.area], m.hold ? 'Halten' : 'In Bewegung', m.side && 'Je Seite', m.towel && 'Handtuch', m.desk && 'Im Büro möglich', m.quiet === false && 'Mit Sprung'].filter(Boolean).map((t) => `<span>${esc(t)}</span>`).join('')}</div>
-    <p>${esc(m.text)}</p>${m.mob && !(state.session && !state.session.finished) ? `<button class="btn btn-primary wide" data-act="one">${icon('play')} 60 Sekunden machen</button>` : ''}<div class="row2 tight" id="mv-foot">${foot()}</div>
-    <p class="fine center">„Auslassen“ nimmt die Übung aus deinen Programmen.</p></div>`, {
+    <p>${esc(m.text)}</p>${m.mob && m.area !== 'becken' && !(state.session && !state.session.finished) ? `<button class="btn btn-primary wide" data-act="one">${icon('play')} 60 Sekunden machen</button>` : ''}<div class="row2 tight" id="mv-foot">${m.area === 'becken' ? '' : foot()}</div>
+    ${m.area === 'becken' ? '' : '<p class="fine center">„Auslassen“ nimmt die Übung aus deinen Programmen.</p>'}</div>`, {
     onClose: () => f?.stop(),
     onAction: (a, el, close) => {
       const tog = (k) => { const l = S()[k] || []; S()[k] = l.includes(id) ? l.filter((x) => x !== id) : [...l, id]; save(true); s.el.querySelector('#mv-foot').innerHTML = foot(); };
@@ -507,7 +507,7 @@ const leftMs = (s) => (s.endAt ? s.endAt - Date.now() : s.left);
 
 function play() { const s = state.session; if (!s || s.endAt || s.finished) return; s.endAt = Date.now() + s.left; s.run = true; save(); keepAwake(true); }
 function pause() { const s = state.session; if (!s || !s.endAt) return; s.left = Math.max(400, s.endAt - Date.now()); s.endAt = 0; save(true); keepAwake(false); try { speechSynthesis?.cancel(); } catch { /* egal */ } }
-function setPhase(phase, sec) { const s = state.session, r = !!s.endAt; s.phase = phase; s.total = sec; s.left = sec * 1000; s.endAt = r ? Date.now() + s.left : 0; s.half = false; lastSec = -1; save(); draw(); }
+function setPhase(phase, sec) { const s = state.session, r = !!s.endAt; s.phase = phase; s.total = sec; s.left = sec * 1000; s.endAt = r ? Date.now() + s.left : 0; s.half = false; lastSec = -1; lastPulse = null; save(); draw(); }
 function goStep(i, phase = 'rest', sec = 5) { const s = state.session; s.i = Math.max(0, Math.min(s.plan.length - 1, i)); setPhase(phase, sec); announce(); }
 function announce() {
   const s = state.session, m = move(cur().id);
@@ -525,6 +525,20 @@ function advance(skipped = false) {
   if (!skipped) { tone(620, 0.3, 0.3); buzz([60, 60, 60]); }
   setPhase('rest', skipped ? 5 : Math.max(5, r)); announce();
 }
+// Übungen mit Takt (Beckenboden): wechselt zwischen Anspannen und Lösen
+let lastPulse = null;
+const pulseNow = (s) => { const u = s.phase === 'work' && s.plan[s.i].pulse; return u ? ((s.total - leftMs(s) / 1000) % (u[0] + u[1])) < u[0] : null; };
+function pulseTick(s) {
+  const on = pulseNow(s);
+  if (on === null || on === lastPulse) return;
+  lastPulse = on;
+  const el = root.querySelector('.ps'), l = root.querySelector('#ps-lab');
+  if (el) el.dataset.pulse = on ? 'on' : 'off';
+  if (l) l.textContent = on ? 'Anspannen' : 'Loslassen';
+  if (leftMs(s) < 900) return;
+  tone(on ? 740 : 494, 0.16, 0.22); buzz(on ? 60 : 25);
+  if (cur().pulse[0] >= 3) say(on ? 'Anspannen' : 'Loslassen');
+}
 function tick() {
   const s = state.session;
   if (!s || s.finished || !root?.isConnected) return;
@@ -533,6 +547,7 @@ function tick() {
     s.endAt = 0; s.left = s.phase === 'work' ? Math.min(s.total, 10) * 1000 : 5000; save(true); draw(); toast('Pausiert, solange du weg warst'); return;
   }
   if (s.endAt && ms <= 0) { advance(); return; }
+  if (s.endAt) pulseTick(s);
   const sec = Math.max(0, Math.ceil(ms / 1000));
   const T = root.querySelector('#ps-time');
   if (T && T.textContent !== String(sec)) T.textContent = sec;
@@ -541,7 +556,7 @@ function tick() {
   if (!s.endAt || sec === lastSec) return;
   lastSec = sec;
   if (sec <= 3 && sec > 0) tone(880, 0.1, 0.2);
-  if (sec === 10 && s.phase === 'work' && s.total >= 25 && !move(cur().id).side) say('Noch zehn Sekunden');
+  if (sec === 10 && s.phase === 'work' && s.total >= 25 && !cur().pulse && !move(cur().id).side) say('Noch zehn Sekunden');
   if (s.phase === 'work' && move(cur().id).side && !s.half && ms <= (s.total * 1000) / 2) { s.half = true; tone(1040, 0.25, 0.3); buzz([40, 50, 40]); say('Seite wechseln'); const h = root.querySelector('#ps-hint'); if (h) h.textContent = 'Jetzt die andere Seite'; }
 }
 function finish() {
@@ -571,7 +586,7 @@ function html() {
     <header class="ps-top"><button class="icon-btn" data-act="ps-close" aria-label="Pausieren und schließen">${icon('close')}</button><div><b>${esc(s.title)}</b><small>${s.i + 1} von ${s.plan.length} · ${esc(cur().part)}</small></div><button class="icon-btn ${voiceOn() ? '' : 'mute'}" data-act="ps-voice" aria-label="Ton und Ansage">${icon('sound')}</button></header>
     ${segs(s)}
     <div class="ps-fig" id="ps-fig" data-act="ps-info"></div>
-    <div class="ps-txt"><small>${work ? (m.hold ? 'Halten' : 'Los') : s.i === 0 && !s.worked ? 'Mach dich bereit' : 'Pause · als Nächstes'}</small><h2>${esc(m.name)}</h2><p id="ps-hint">${work && s.half ? 'Jetzt die andere Seite' : esc(m.text)}</p></div>
+    <div class="ps-txt"><small id="ps-lab">${work && cur().pulse ? (pulseNow(s) ? 'Anspannen' : 'Loslassen') : work ? (m.hold ? 'Halten' : 'Los') : s.i === 0 && !s.worked ? 'Mach dich bereit' : 'Pause · als Nächstes'}</small><h2>${esc(m.name)}</h2><p id="ps-hint">${work && s.half ? 'Jetzt die andere Seite' : esc(m.text)}</p></div>
     <div class="ps-clock" id="ps-ring">${progRing(1, 132, 9, 'var(--c)')}<div><b id="ps-time">${Math.ceil(leftMs(s) / 1000)}</b>${m.side && work ? '<small>je Seite</small>' : ''}</div></div>
     <div class="ps-ctl"><button class="icon-btn" data-act="ps-prev" aria-label="Vorherige Übung" ${s.i ? '' : 'disabled'}>${icon('back')}</button><button class="ps-play" data-act="ps-toggle" aria-label="${s.endAt ? 'Pause' : 'Weiter'}">${icon(s.endAt ? 'pause' : 'play')}</button><button class="icon-btn" data-act="ps-next" aria-label="${work ? 'Übung überspringen' : 'Pause überspringen'}">${icon('chev')}</button></div>
     <div class="ps-foot">${work ? `<span>${nx ? `Danach: ${esc(move(nx.id).name)}` : 'Letzte Übung'}</span>` : `<button class="btn btn-soft sm" data-act="ps-more">+15 s Pause</button>`}</div>

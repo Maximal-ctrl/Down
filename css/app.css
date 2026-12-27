@@ -1917,3 +1917,5 @@ h2.sec { flex-wrap: wrap; row-gap: 8px; }
 .mt .pg-fig.big { max-width: 230px; min-height: 215px; margin: 10px auto 4px; } .mt-a { display: grid; gap: 8px; margin-bottom: 10px; }
 .mt-bars { display: grid; gap: 14px; margin: 18px 0; text-align: left; } .mt-bars > div { display: grid; grid-template-columns: 1fr auto; gap: 6px 10px; font: 600 15px var(--font); } .mt-bars small { color: var(--muted); font-weight: 500; font-size: 13px; }
 .mt-bars i { grid-column: 1 / -1; height: 8px; border-radius: 4px; background: color-mix(in srgb, var(--text) 8%, transparent); overflow: hidden; } .mt-bars em { display: block; height: 100%; border-radius: 4px; background: #22A6A0; } .mt-bars .v0 em { background: #E0762C; } .mt-bars .v1 em { background: #D9A43B; }
+.ps[data-pulse] #ps-lab { font-size: 19px; } .ps[data-pulse] #ps-ring { transition: transform .5s cubic-bezier(.3, .7, .3, 1); } .ps[data-pulse="on"] #ps-ring { transform: scale(1.08); } .ps[data-pulse="off"] #ps-ring { transform: scale(.94); }
+@media (prefers-reduced-motion: reduce) { .ps[data-pulse] #ps-ring { transform: none !important; transition: none; } }
