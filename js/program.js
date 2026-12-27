@@ -491,6 +491,7 @@ function tick() {
   if (!s.endAt || sec === lastSec) return;
   lastSec = sec;
   if (sec <= 3 && sec > 0) tone(880, 0.1, 0.2);
+  if (sec === 10 && s.phase === 'work' && s.total >= 25 && !move(cur().id).side) say('Noch zehn Sekunden');
   if (s.phase === 'work' && move(cur().id).side && !s.half && ms <= (s.total * 1000) / 2) { s.half = true; tone(1040, 0.25, 0.3); buzz([40, 50, 40]); say('Seite wechseln'); const h = root.querySelector('#ps-hint'); if (h) h.textContent = 'Jetzt die andere Seite'; }
 }
 function finish() {
